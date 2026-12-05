@@ -213,6 +213,12 @@ Later, when a second app needs them: I/O ports, privacy masks, overlay text and 
 
 ### 5.3 Live view
 
+*Built, December 2026: `ui/components/live.js` with `live/rtsp.js`, `live/frames.js` and
+`live/worker.js`. Paths 1 and 3 below are built and play on the dev camera; path 2 (Media Source
+Extensions) is not built. Of the controls, picture in picture and sound are not built. The source
+list takes the sizes and codecs the app gives it; reading them from the camera waits for
+`acapkit-vdo` and `ak-source`.*
+
 What exists: all four copies use RTSP over WebSocket with H.264 through Media Source Extensions,
 by way of a third-party library. None has a fallback, and reconnect is written four times.
 

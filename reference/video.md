@@ -16,6 +16,31 @@ live picture.
 
 ## 1. Live video in a browser
 
+### 1.0 What acapkit does (measured December 2026 on the dev camera, AXIS OS 12, Edge)
+
+`<ak-live>` uses no library. `ui/components/live/rtsp.js` speaks RTSP inside the camera's
+WebSocket, `frames.js` puts the RTP packets back into pictures, `worker.js` decodes them with
+WebCodecs and draws on an offscreen canvas. Measured through `examples/events` with `camcheck`:
+
+- The socket is opened with the subprotocol `binary`. Requests go out as binary messages of RTSP
+  text; answers and packets come back as one byte stream (a message boundary means nothing), with
+  packets framed as `$`, channel, two bytes of length (RFC 2326, interleaved).
+- OPTIONS, DESCRIBE, SETUP with `Transport: RTP/AVP/TCP;unicast;interleaved=0-1`, PLAY. No login
+  inside RTSP: the socket carries the browser's login. The session is kept alive with OPTIONS at
+  half its timeout.
+- H.264 arrives as single units, STAP-A and FU-A. A `VideoDecoder` configured with the codec string
+  from the sequence parameter set and no description takes the pictures with start codes (Annex B).
+- 1280x720 H.264: first picture well under a second, 50 pictures a second, 0.8 ms to decode,
+  nothing dropped. The module worker loads as a file under the camera's content policy (a worker
+  made from text would not).
+- A headless Edge started with `--disable-gpu` has no H.265 decoder: `<ak-live>` asked for H.265,
+  was told so by `VideoDecoder.isConfigSupported`, and went back to H.264 by itself. H.265 on a
+  browser that can decode it is not yet seen working.
+- MJPEG from `/axis-cgi/mjpg/video.cgi?camera=1&resolution=1280x720` plays in an `<img>` with the
+  browser's login.
+- Not measured: delay from the lens to the screen, sound, more than one stream at a time, Firefox
+  and Safari.
+
 ### 1.1 The camera's endpoint: `/rtsp-over-websocket`
 
 - It is the camera's own endpoint at the root of the web server, not a route of the app

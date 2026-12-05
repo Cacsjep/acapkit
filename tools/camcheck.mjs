@@ -77,6 +77,30 @@ export async function run(dirArg, args) {
       await shot(app.name + '-picker');
       await ev(`document.querySelector('ak-event-picker').close()`);
     }
+    // The live picture: wait for it to play, then read its figures over a few seconds.
+    if (await ev(`!!document.querySelector('ak-live')`)) {
+      const live = `document.querySelector('ak-live')`;
+      for (let i = 0; i < 40 && (await ev(`${live}.state`)) !== 'playing'; i++) await sleep(500);
+      console.log('live: ' + (await ev(`${live}.state + ' ' + ${live}.error`)));
+      await sleep(3500);
+      console.log('live figures: ' + JSON.stringify(await ev(`${live}.stats`)));
+      console.log('live size: ' + JSON.stringify(await ev(`${live}.size`)));
+      console.log('live snapshot: ' + (await ev(`${live}.snapshot().then((b) => b.type + ' ' + b.size + ' bytes', (e) => 'failed: ' + e.message)`)));
+      await shot(app.name + '-live-picture');
+      if (process.argv.includes('--h265')) {
+        await ev(`${live}.setSource({ codec: 'h265' })`);
+        await sleep(6000);
+        console.log('live h265: ' + (await ev(`${live}.state + ' ' + ${live}.error`)) + ' ' + JSON.stringify(await ev(`${live}.stats`)));
+        await ev(`${live}.setSource({ codec: 'h264' })`);
+      }
+      if (process.argv.includes('--mjpeg')) {
+        await ev(`${live}.setAttribute('path', 'mjpeg')`);
+        await sleep(5000);
+        console.log('live mjpeg: ' + (await ev(`${live}.state + ' ' + ${live}.error`)) + ' ' + JSON.stringify(await ev(`${live}.stats`)));
+        await ev(`${live}.removeAttribute('path')`);
+      }
+      await ev(`${live}.stop()`);
+    }
     // The example's own events: a real click on the switch, then the event watched live in the insight.
     if (await ev(`!!document.getElementById('switch')`)) {
       const at = await ev(`(() => { const b = document.getElementById('switch'); b.scrollIntoView({ block: 'center' }); const r = b.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; })()`);

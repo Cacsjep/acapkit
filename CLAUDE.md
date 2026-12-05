@@ -139,6 +139,11 @@ add it to `template/`, not to one project. Words in the template written as `__N
   new address each time: use `watch()` from `ui/core/http.js`.
 - A subscription to an event with a state gets the current state right away, without anything
   having happened (measured).
+- Live video: `<ak-live>`. It speaks RTSP in the camera's WebSocket itself and decodes in a
+  worker; never add a video library. Its worker is a file (`ui/components/live/worker.js`): the
+  camera's policy allows no worker made from text.
+- A check in a headless browser must keep its page in front (`Page.bringToFront`): a hidden page
+  gets no animation frames, and a dialog's close event waits for one.
 - A request to the camera is answered with 401 first and 200 after the login round. `get()` and
   `fetch` in a browser handle that; in `curl` use `--anyauth`.
 - The Bash tool mangles heredocs that contain quotes or backslashes. Write files with the Write

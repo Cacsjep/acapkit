@@ -14,6 +14,9 @@
       <div class="surface"><div class="scroll pad"><main>
         <h1>Event picker on a camera</h1>
         <p class="sec">The picker reads <code>api/op/events</code>, which needs an operator. The rows below show which of the app's levels your user reaches.</p>
+        <div class="cap">Live</div>
+        <ak-live id="live" resolutions="1920x1080,1280x720,640x360" codecs="h264,h265" resolution="1280x720"></ak-live>
+        <p class="hint" id="livesaid"></p>
         <div class="cap">Trigger</div>
         <div class="group">
           <div class="row"><span class="grow"><span class="title">Event</span><span class="sub">With key values and insight</span></span><ak-event-picker id="picker" src="../api/op/events" keys label="Trigger"></ak-event-picker></div>

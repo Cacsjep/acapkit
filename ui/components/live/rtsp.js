@@ -110,7 +110,10 @@ export class Rtsp {
     clearInterval(this.#alive);
     try {
       if (this.#ws.readyState === 1 && this.#session) this.#send('TEARDOWN', this.#url, {});
-      this.#ws.close();
+      // A socket that is still opening is closed once it is open: closing it earlier makes the
+      // browser write a warning into the console.
+      if (this.#ws.readyState === 0) this.#ws.onopen = () => this.#ws.close();
+      else this.#ws.close();
     } catch { /* already gone */ }
     for (const w of this.#waiting.values()) w.fail(new Error('Stopped'));
     this.#waiting.clear();
