@@ -1,10 +1,10 @@
-# Publishes the kit's website to GitHub Pages: the gallery, the docs for agents, the reference
-# and the documentation of the crates.
+# Publishes the kit's website to GitHub Pages: a front page, the guide, the gallery, the crates
+# with their API, the reference and the docs for agents.
 name: pages
 on:
   push:
     branches: [main]
-    paths: ['ui/**', 'gallery/**', 'docs/**', 'reference/**', 'crates/**', 'tools/**', '.github/workflows/pages.yml']
+    paths: ['site/**', 'ui/**', 'gallery/**', 'docs/**', 'reference/**', 'crates/**', 'tools/**', '.github/workflows/pages.yml']
   workflow_dispatch:
 permissions:
   contents: read

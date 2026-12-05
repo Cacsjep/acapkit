@@ -112,7 +112,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
     else if (cmd === 'camcheck') await (await import('./camcheck.mjs')).run(arg, process.argv.slice(4));
     else if (cmd === 'new') await (await import('./site.mjs')).create(arg, process.argv.slice(4));
     else if (cmd === 'site') await (await import('./site.mjs')).site(arg);
-    else if (cmd === 'pages') await (await import('./site.mjs')).pages();
+    else if (cmd === 'pages') await (await import('./pages.mjs')).pages(process.argv.slice(3));
     else if (cmd === 'testusers') await (await import('./users.mjs')).testusers(arg, process.argv.slice(4));
     else if (cmd === 'levels') await (await import('./users.mjs')).levels(arg, process.argv.slice(4));
     else if (cmd === 'camask') await (await import('./users.mjs')).camask(arg, process.argv.slice(4));

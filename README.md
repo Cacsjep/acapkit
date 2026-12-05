@@ -1,6 +1,6 @@
 # acapkit
 
-Gallery of every element and component, the crates' docs and the reference:
+The website, with a guide, every element and component, the crates and the reference:
 <https://cacsjep.github.io/acapkit/>
 
 A new project: `node tools/acap.mjs new <folder> --name <app> --friendly "<Name>"`. It comes with

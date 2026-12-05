@@ -1,0 +1,101 @@
+<header class="hero stagger">
+  <span class="badge on">Open source, MIT</span>
+  <h1>Camera apps from parts that already fit together</h1>
+  <p class="lead-text">acapkit is a toolkit for apps that run on Axis network cameras (ACAP). It holds the look, the web components, the Rust crates behind them, and the tools that build, install and check an app. A new app starts as a working app, and you add what yours needs.</p>
+  <div class="wrap">
+    <a class="pill primary" href="guide/">Get started</a>
+    <a class="pill" href="gallery/">Explore the UI</a>
+    <a class="pill" href="crates/">Explore Rust</a>
+    <a class="pill" href="{{repo}}">GitHub</a>
+  </div>
+  <div class="wrap facts">
+    <span class="badge">{{tags}} web components</span><span class="badge">{{crates}} Rust crates</span><span class="badge">AXIS OS 12 and newer</span><span class="badge">Works without internet</span><span class="badge">No framework</span>
+  </div>
+</header>
+
+<section>
+  <h2>What is this for?</h2>
+  <p>An Axis camera is a small Linux computer. An <strong>ACAP</strong> is an app you install on it: a program that runs on the camera, with a page of its own inside the camera's web interface. Such an app can show live video, react to the camera's events, draw into the picture, keep files on the SD card, and more.</p>
+  <p>Every such app needs the same groundwork: a web server that fits behind the camera's own, pages that obey the camera's strict rules, user levels, settings, a build for the camera's processor, a package. acapkit is that groundwork, written once and checked on a real camera.</p>
+</section>
+
+<section>
+  <h2>What you get</h2>
+  <div class="cards">
+    <a class="card" href="gallery/">
+      <b>A design and {{tags}} web components</b>
+      <span>Switches, fields, dialogs, a colour and a date picker, tables, and whole components: live video, shapes drawn on the picture, an event picker, a settings form, a file list, a log. Plain custom elements with the prefix <code>ak-</code>, no framework and no build step.</span>
+      <em>Open the gallery</em>
+    </a>
+    <a class="card" href="crates/">
+      <b>{{crates}} Rust crates</b>
+      <span>The app's HTTP server with user levels, settings and files, the camera's events, its own API from inside, overlays in the video, the SD card. Small, with few dependencies; the camera's libraries are opened at run time.</span>
+      <em>See the crates</em>
+    </a>
+    <a class="card" href="guide/#build-and-install">
+      <b>One tool for the whole way</b>
+      <span><code>acap.mjs</code> makes a new project, builds the package in a container, installs it on a camera, reads its log, and opens its page in a headless browser to check it.</span>
+      <em>Read the guide</em>
+    </a>
+    <a class="card" href="reference/">
+      <b>What is known about the platform</b>
+      <span>The camera's web server and its rules, the manifest, the build, the native libraries, video, overlays, storage: written down with sources and measurements, so that nothing has to be found out twice.</span>
+      <em>Open the reference</em>
+    </a>
+  </div>
+</section>
+
+<section>
+  <h2>Try it</h2>
+  <p>These are the kit's own elements, running on this page. Everything works with the keyboard, follows the light and the dark theme, and comes in three densities.</p>
+  <div class="try">
+    <div class="group">
+      <div class="row"><span class="grow">Record on motion<span class="sub">A switch takes effect at once</span></span><ak-switch label="Record on motion" checked></ak-switch></div>
+      <div class="row"><span class="grow">Quality</span><ak-seg label="Quality" value="mid"><option value="low">Low</option><option value="mid">Balanced</option><option value="high">High</option></ak-seg></div>
+      <div class="row"><span class="grow">Resolution</span><ak-select label="Resolution" value="1080"><option value="2160">3840 x 2160</option><option value="1080">1920 x 1080</option><option value="720">1280 x 720</option></ak-select></div>
+      <div class="row"><span class="grow">Marker colour</span><ak-color label="Marker colour" value="#ffcc00" swatches="#ffffff #ffcc00 #e5484d #30a46c #0091ff"></ak-color></div>
+      <div class="row"><span class="grow">Start at</span><ak-date label="Start at" type="time" value="06:30"></ak-date></div>
+      <div class="row"><span class="grow">Threshold</span><ak-slider label="Threshold" value="60" unit="%"></ak-slider></div>
+    </div>
+    <ak-tiles label="Stream"><li data-value="25" data-unit="fps">Frame rate</li><li data-value="4.2" data-unit="Mbit/s">Bitrate</li><li data-value="62" data-unit="%" data-kind="ok">Processor</li><li data-value="107" data-unit="GB">Free on the card</li></ak-tiles>
+  </div>
+  <p class="hint">All of them, with every state and their attributes, events and keys: <a href="gallery/">the gallery</a>.</p>
+</section>
+
+<section>
+  <h2>How an app is put together</h2>
+  <div class="group flow">
+    <div class="row"><span class="step">1</span><span class="grow">The page in the browser<span class="sub">Plain HTML with <code>ak-</code> components. It asks the app with <code>get()</code> and <code>send()</code>.</span></span></div>
+    <div class="row"><span class="step">2</span><span class="grow">The camera's web server<span class="sub">It checks the user and passes the request on. A path belongs to a level: viewer, operator or administrator. The app never sees a password.</span></span></div>
+    <div class="row"><span class="step">3</span><span class="grow">Your app, in Rust<span class="sub">Routes with the level that may call them. The build writes the camera's manifest from that table.</span></span></div>
+    <div class="row"><span class="step">4</span><span class="grow">The camera<span class="sub">Video, events, overlays, storage, its own API. The kit's crates open these libraries at run time and say in a sentence what a device does not have.</span></span></div>
+  </div>
+</section>
+
+<section>
+  <h2>Start</h2>
+  <pre><code>git clone {{repo}}
+cd acapkit
+node tools/acap.mjs gallery                       look at every component, no camera needed
+node tools/acap.mjs new ../myapp --name myapp --friendly "My App"
+cd ../myapp
+node acapkit/tools/acap.mjs build .               the package for the camera
+node acapkit/tools/acap.mjs deploy . --env camera.env</code></pre>
+  <p>The <a href="guide/">guide</a> goes through each step and says what you need on your machine.</p>
+</section>
+
+<section>
+  <h2>Where to go next</h2>
+  <div class="cards three">
+    <a class="card" href="guide/"><b>I want to build an app</b><span>From nothing to an app on your camera, step by step.</span><em>Guide</em></a>
+    <a class="card" href="gallery/"><b>I work on the page</b><span>Every component with its states, and the design it is made of.</span><em>UI</em></a>
+    <a class="card" href="crates/"><b>I work on the backend</b><span>The crates, what each is for, and their API.</span><em>Rust</em></a>
+    <a class="card" href="guide/#working-with-an-ai-agent"><b>I work with an AI agent</b><span>The kit describes itself for agents: one text file and one JSON file, generated from the source.</span><em>For agents</em></a>
+    <a class="card" href="reference/pitfalls.html"><b>Something does not work</b><span>A list of everything that cost time: symptom, cause, fix.</span><em>Pitfalls</em></a>
+    <a class="card" href="{{repo}}"><b>I want the source</b><span>Read it, report a problem, or take a part of it. MIT licence.</span><em>GitHub</em></a>
+  </div>
+</section>
+
+<footer>
+  <p>acapkit is an independent open-source project under the MIT licence. Axis, AXIS and ACAP are trademarks of Axis Communications AB; this project is not affiliated with it.</p>
+</footer>

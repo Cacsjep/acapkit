@@ -1,7 +1,6 @@
 // What goes to GitHub Pages, and starting a new project.
 //   node tools/acap.mjs new <folder> --name <appname> --friendly "<Name>" [--port 2740] [--about "<sentence>"] [--kit <git address>]
 //   node tools/acap.mjs site <app folder>     the app's website into <app>/build/site
-//   node tools/acap.mjs pages                 the kit's own website into out/pages: gallery, docs, reference, rustdoc
 import { execFileSync, spawnSync } from 'node:child_process';
 import { cp, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
@@ -78,23 +77,6 @@ export async function site(dirArg) {
 `;
   await writeFile(join(out, 'index.html'), html);
   console.log(`site: ${join(dir, 'build/site')} (${d.routes.length} routes, ${shots.length} pictures)`);
-}
-
-// ---------- the kit's website
-
-export async function pages() {
-  const out = join(root, 'out/pages');
-  await rm(out, { recursive: true, force: true });
-  await mkdir(out, { recursive: true });
-  for (const d of ['gallery', 'ui', 'docs', 'reference']) await cp(join(root, d), join(out, d), { recursive: true });
-  await cp(join(root, 'tools/site/kit-index.html'), join(out, 'index.html'));
-  // GitHub Pages must serve the folders as they are, without its own site builder.
-  await writeFile(join(out, '.nojekyll'), '');
-  const r = spawnSync('cargo', ['doc', '--no-deps', '--workspace', '--exclude', 'akevents'], { cwd: root, encoding: 'utf8' });
-  if (r.status !== 0) throw new Error(`cargo doc failed:\n${r.stderr}`);
-  const target = process.env.CARGO_TARGET_DIR || join(root, 'target');
-  await cp(join(target, 'doc'), join(out, 'rust'), { recursive: true });
-  console.log(`pages: ${out} (gallery/, ui/, docs/, reference/, rust/)`);
 }
 
 // ---------- a new project

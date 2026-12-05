@@ -833,6 +833,36 @@ ${complaints}`); }
     check(await ev(`(() => { const r = document.querySelector('#el-ak-switch ak-switch .ak-mark').getBoundingClientRect(); return r.height === 20 && r.width === 36; })()`), 'a switch is 36 by 20 at the default density');
     await shot('gallery-side');
 
+    console.log('The website');
+    await (await import('./pages.mjs')).pages(['--no-rust']);
+    const site = `http://127.0.0.1:${port}/out/pages/`;
+    await send('Page.navigate', { url: site + 'index.html' });
+    await until(`document.readyState === 'complete' && !!document.querySelector('.hero h1') && !!customElements.get('ak-switch') && !!document.querySelector('ak-tiles .ak-tile')`, 'the front page');
+    check(await ev(`document.querySelectorAll('.sitenav a').length === 5 && [...document.querySelectorAll('.notch.tr a')].some((a) => a.href.startsWith('https://github.com/')) && document.querySelectorAll('.hero a.pill').length === 4 && document.querySelectorAll('.card').length === 10`), 'the front page says what the kit is, with ways to the guide, the UI, Rust and GitHub');
+    const dead = await ev(`Promise.all([...new Set([...document.querySelectorAll('a[href]')].map((a) => a.href).filter((h) => h.startsWith(location.origin)).map((h) => h.split('#')[0]))].map((h) => fetch(h.endsWith('/') ? h + 'index.html' : h).then((r) => (r.ok ? '' : h), () => h))).then((l) => l.filter(Boolean).join(', '))`);
+    check(dead === '', 'every link of the front page leads somewhere' + (dead ? ': not ' + dead : ''));
+    await click(`document.querySelector('.try ak-switch')`);
+    check(await ev(`!document.querySelector('.try ak-switch').checked && document.querySelector('.try ak-color').value === '#ffcc00'`), 'the elements on the front page are the real ones and work');
+    await shot('site-home');
+    await send('Page.navigate', { url: site + 'guide/index.html' });
+    await until(`document.readyState === 'complete' && document.querySelectorAll('#side a').length >= 10 && !!document.querySelector('#side [aria-current]')`, 'the guide');
+    const gdead = await ev(`Promise.all([...new Set([...document.querySelectorAll('main a[href]')].map((a) => a.href).filter((h) => h.startsWith(location.origin)).map((h) => h.split('#')[0]))].map((h) => fetch(h.endsWith('/') ? h + 'index.html' : h).then((r) => (r.ok ? '' : h), () => h))).then((l) => l.filter(Boolean).join(', '))`);
+    check(gdead === '' && await ev(`document.querySelectorAll('main pre').length >= 6 && document.querySelectorAll('main table').length === 2 && document.querySelector('.sitenav [aria-current]').textContent === 'Guide' && [...document.querySelectorAll('#side a')].every((a) => !!document.getElementById(a.getAttribute('href').slice(1)))`), 'the guide has its parts at the left, code and tables, and no dead link' + (gdead ? ': ' + gdead : ''));
+    await shot('site-guide');
+    await send('Page.navigate', { url: site + 'crates/index.html' });
+    await until(`document.readyState === 'complete' && document.querySelectorAll('.crates .row').length >= 13`, 'the crates');
+    check(await ev(`document.querySelectorAll('.crates').length === 4 && !document.body.textContent.includes('{{')`), 'the Rust page lists every crate in four groups');
+    await shot('site-rust');
+    await send('Page.navigate', { url: site + 'reference/pitfalls.html' });
+    await until(`document.readyState === 'complete' && document.querySelectorAll('#side a').length === 13`, 'the reference');
+    const rdead = await ev(`Promise.all([...new Set([...document.querySelectorAll('a[href]')].map((a) => a.getAttribute('href')).filter((h) => !h.includes(':') && !h.startsWith('#') && !h.startsWith('.')).map((h) => h.split('#')[0]))].map((h) => fetch(h).then((r) => (r.ok ? '' : h), () => h))).then((l) => l.filter(Boolean).join(', '))`);
+    check(rdead === '' && await ev(`document.querySelector('#side [aria-current]').textContent.length > 3 && !!document.querySelector('main h1') && document.querySelectorAll('main table, main li').length > 5`), 'a reference page is drawn from its text, with the other pages at the left' + (rdead ? ': dead ' + rdead : ''));
+    await shot('site-reference');
+    await send('Page.navigate', { url: site + 'gallery/index.html#elements/ak-switch' });
+    await until(`document.readyState === 'complete' && document.querySelectorAll('.sitenav a').length === 5 && !!document.querySelector('#el-ak-switch ak-switch .ak-mark') && document.querySelectorAll('#side a').length > 20`, 'the gallery inside the site');
+    check(await ev(`document.querySelector('.sitenav [aria-current]').textContent === 'UI' && !!document.getElementById('theme') && getComputedStyle(document.querySelector('#el-ak-switch h2')).fontSize === '17px'`), 'the gallery has the site\'s navigation and keeps its own look');
+    await shot('site-gallery');
+
     check(trouble.length === 0, 'no errors in the console' + (trouble.length ? ': ' + trouble.join(' | ') : ''));
     check(outside.length === 0, 'nothing was loaded from another host' + (outside.length ? ': ' + outside.join(', ') : ''));
   } catch (e) {

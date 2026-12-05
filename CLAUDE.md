@@ -76,7 +76,9 @@ node tools/acap.mjs logs examples/events --env <camera.env>    the app's lines i
 node tools/acap.mjs levels examples/events --env <camera.env>  every level's path as admin, operator and viewer
 node tools/acap.mjs new <folder> --name <app> --friendly "<Name>" --about "<sentence>"   a new project from template/
 node tools/acap.mjs site <app>      an app's website into <app>/build/site
-node tools/acap.mjs pages           the kit's website into out/pages (gallery, docs, reference, rustdoc)
+node tools/acap.mjs pages           the kit's website into out/pages: front page, guide, gallery, crates, reference, rustdoc
+node tools/acap.mjs pages --serve   the same without rustdoc, served on http://localhost:5190
+                                    (its texts: site/home.html, site/guide.md, site/rust.md; reference/*.md are drawn as pages)
 ```
 
 ## How to add a route
