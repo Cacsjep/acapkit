@@ -1,0 +1,326 @@
+//! An app's routes, each with the lowest user level that may call it.
+//!
+//! The camera's web server checks who the user is; the app never sees a password. The app is
+//! reached through one proxy path per level, all leading to the same local port:
+//!
+//! ```text
+//! /local/<app>/ui/...          the pages
+//! /local/<app>/api/view/...    routes for a viewer and above
+//! /local/<app>/api/op/...      routes for an operator and above
+//! /local/<app>/api/admin/...   routes for an administrator
+//! ```
+//!
+//! A route exists under the path of its own level only, so the path a request came through is
+//! the level the camera has verified. The proxy entries of `manifest.json` are written from this
+//! table (`App::describe`), so code and manifest cannot drift apart.
+
+use crate::{same_origin, Answer, Request, Response};
+use acapkit_json as json;
+
+/// The user levels of AXIS OS, lowest first.
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
+pub enum Level {
+    Viewer,
+    Operator,
+    Admin,
+}
+
+impl Level {
+    pub const ALL: [Level; 3] = [Level::Viewer, Level::Operator, Level::Admin];
+
+    /// The word the manifest uses for `access`.
+    pub fn access(self) -> &'static str {
+        match self {
+            Level::Viewer => "viewer",
+            Level::Operator => "operator",
+            Level::Admin => "admin",
+        }
+    }
+
+    /// The path part after `api/`.
+    pub fn segment(self) -> &'static str {
+        match self {
+            Level::Viewer => "view",
+            Level::Operator => "op",
+            Level::Admin => "admin",
+        }
+    }
+
+    fn of_segment(segment: &str) -> Option<Level> {
+        Level::ALL.into_iter().find(|l| l.segment() == segment)
+    }
+}
+
+/// A handler gets the request and the path parts that matched `*` in the route's path.
+pub type Handler = Box<dyn Fn(&Request, &[&str]) -> Answer + Send + Sync>;
+
+struct Route {
+    method: &'static str,
+    level: Level,
+    /// Parts of the path after `api/<level>/`. `*` matches one part, a last `**` matches the rest.
+    path: Vec<String>,
+    about: String,
+    handler: Handler,
+}
+
+/// The files of the built pages, as `acapkit-assets` embeds them: (name, gzip-compressed bytes).
+pub type Pages = &'static [(&'static str, &'static [u8])];
+
+/// An app: its name, its local port, its pages and its routes.
+pub struct App {
+    name: String,
+    version: String,
+    port: u16,
+    pages: Option<(Level, Pages)>,
+    routes: Vec<Route>,
+}
+
+/// `{"error": "<sentence>"}` with a status. The sentence is shown to the user as it is.
+pub fn error(status: u16, sentence: &str) -> Answer {
+    Answer::Full(Response::json(status, format!("{{\"error\":{}}}", json::string(sentence))))
+}
+
+/// `{"ok": true}`: a change that worked and has nothing to tell.
+pub fn ok() -> Answer {
+    Answer::Full(Response::json(200, "{\"ok\":true}"))
+}
+
+/// A JSON document with status 200.
+pub fn document(body: impl Into<Vec<u8>>) -> Answer {
+    Answer::Full(Response::json(200, body))
+}
+
+impl App {
+    /// `name` is the app's name in the manifest (`appName`): the part of the address after `/local/`.
+    pub fn new(name: &str, version: &str, port: u16) -> App {
+        App { name: name.into(), version: version.into(), port, pages: None, routes: Vec::new() }
+    }
+
+    /// The built pages, and the lowest level that may open them.
+    pub fn pages(mut self, level: Level, table: Pages) -> App {
+        self.pages = Some((level, table));
+        self
+    }
+
+    /// Adds a route. `path` is what follows `api/<level>/`, for example `events` or `files/*`.
+    /// `about` is one sentence for the documentation.
+    pub fn route(mut self, method: &'static str, level: Level, path: &str, about: &str, handler: impl Fn(&Request, &[&str]) -> Answer + Send + Sync + 'static) -> App {
+        let path: Vec<String> = path.split('/').filter(|p| !p.is_empty()).map(String::from).collect();
+        assert!(!path.is_empty(), "a route needs a path");
+        assert!(!about.trim().is_empty(), "the route {method} {} needs a sentence that says what it does", path.join("/"));
+        self.routes.push(Route { method, level, path, about: about.into(), handler: Box::new(handler) });
+        self
+    }
+
+    pub fn get(self, level: Level, path: &str, about: &str, handler: impl Fn(&Request, &[&str]) -> Answer + Send + Sync + 'static) -> App {
+        self.route("GET", level, path, about, handler)
+    }
+    pub fn post(self, level: Level, path: &str, about: &str, handler: impl Fn(&Request, &[&str]) -> Answer + Send + Sync + 'static) -> App {
+        self.route("POST", level, path, about, handler)
+    }
+    pub fn put(self, level: Level, path: &str, about: &str, handler: impl Fn(&Request, &[&str]) -> Answer + Send + Sync + 'static) -> App {
+        self.route("PUT", level, path, about, handler)
+    }
+    pub fn delete(self, level: Level, path: &str, about: &str, handler: impl Fn(&Request, &[&str]) -> Answer + Send + Sync + 'static) -> App {
+        self.route("DELETE", level, path, about, handler)
+    }
+
+    /// Every app answers `GET api/view/info`: its name and version, and what is missing with the
+    /// reason (a library that could not be opened, a feature this device does not have).
+    pub fn info(self, missing: Vec<(String, String)>) -> App {
+        let (name, version) = (self.name.clone(), self.version.clone());
+        self.get(Level::Viewer, "info", "The app's name and version, and what is missing on this device with the reason.", move |_, _| {
+            let list: Vec<String> = missing.iter().map(|(what, why)| format!("{{\"what\":{},\"why\":{}}}", json::string(what), json::string(why))).collect();
+            document(format!("{{\"name\":{},\"version\":{},\"missing\":[{}]}}", json::string(&name), json::string(&version), list.join(",")))
+        })
+    }
+
+    /// The levels that have at least one route.
+    fn levels(&self) -> Vec<Level> {
+        Level::ALL.into_iter().filter(|l| self.routes.iter().any(|r| r.level == *l)).collect()
+    }
+
+    /// The proxy entries the manifest needs: (apiPath, target, access).
+    /// The target has no sub-path: the camera forwards the full path.
+    pub fn proxy(&self) -> Vec<(String, String, &'static str)> {
+        let target = format!("http://localhost:{}", self.port);
+        let mut out = Vec::new();
+        if let Some((level, _)) = self.pages {
+            out.push(("ui".to_string(), target.clone(), level.access()));
+        }
+        for level in self.levels() {
+            out.push((format!("api/{}", level.segment()), target.clone(), level.access()));
+        }
+        out
+    }
+
+    /// The app as JSON, for the build: the proxy entries for the manifest and every route for the docs.
+    pub fn describe(&self) -> String {
+        let proxy: Vec<String> = self.proxy().iter().map(|(path, target, access)| format!("{{\"apiPath\":{},\"target\":{},\"access\":{}}}", json::string(path), json::string(target), json::string(access))).collect();
+        let routes: Vec<String> = self
+            .routes
+            .iter()
+            .map(|r| format!("{{\"method\":{},\"path\":{},\"level\":{},\"about\":{}}}", json::string(r.method), json::string(&format!("api/{}/{}", r.level.segment(), r.path.join("/"))), json::string(r.level.access()), json::string(&r.about)))
+            .collect();
+        format!("{{\"name\":{},\"version\":{},\"port\":{},\"reverseProxy\":[{}],\"routes\":[{}]}}", json::string(&self.name), json::string(&self.version), self.port, proxy.join(","), routes.join(","))
+    }
+
+    /// Answers one request. The camera forwards the full path, so `/local/<app>/` is taken off first.
+    pub fn handle(&self, request: Request) -> Answer {
+        let mount = format!("/local/{}/", self.name);
+        let rest = request.path.strip_prefix(&mount).or_else(|| request.path.strip_prefix('/')).unwrap_or(&request.path).to_string();
+        let parts: Vec<&str> = rest.split('/').filter(|p| !p.is_empty()).collect();
+        match parts.as_slice() {
+            ["ui", file @ ..] => match self.pages {
+                Some((_, table)) if request.method == "GET" => Answer::Full(crate::pages::file(table, &file.join("/"))),
+                Some(_) => error(405, "The pages can only be read"),
+                None => error(404, "This app has no pages"),
+            },
+            ["api", segment, path @ ..] => {
+                let Some(level) = Level::of_segment(segment) else { return error(404, "There is no such path") };
+                let mut other_method = false;
+                for route in self.routes.iter().filter(|r| r.level == level) {
+                    let Some(args) = matched(&route.path, path) else { continue };
+                    if route.method != request.method {
+                        other_method = true;
+                        continue;
+                    }
+                    // A change must come from a page of this camera, not from another site in the user's browser.
+                    if request.method != "GET" && !same_origin(&request) {
+                        return error(403, "This request did not come from a page of this camera");
+                    }
+                    return (route.handler)(&request, &args);
+                }
+                if other_method {
+                    error(405, "This path does not take this kind of request")
+                } else {
+                    error(404, "There is no such path")
+                }
+            }
+            _ => error(404, "There is no such path"),
+        }
+    }
+
+    /// Runs the app. `--describe` prints the app as JSON and returns; `--addr <ip:port>` listens
+    /// elsewhere than `127.0.0.1:<port>`. Returns only on an error or after `--describe`.
+    pub fn run(self) -> std::io::Result<()> {
+        let args: Vec<String> = std::env::args().collect();
+        if args.iter().any(|a| a == "--describe") {
+            println!("{}", self.describe());
+            return Ok(());
+        }
+        let addr = args.iter().position(|a| a == "--addr").and_then(|i| args.get(i + 1)).cloned().unwrap_or_else(|| format!("127.0.0.1:{}", self.port));
+        eprintln!("{} {} listens on {addr}", self.name, self.version);
+        crate::serve(&addr, move |request| self.handle(request))
+    }
+}
+
+/// The parts that `*` and `**` matched, or None when the path is another one.
+fn matched<'a>(pattern: &[String], path: &[&'a str]) -> Option<Vec<&'a str>> {
+    let mut args = Vec::new();
+    for (i, want) in pattern.iter().enumerate() {
+        if want == "**" && i == pattern.len() - 1 {
+            args.extend_from_slice(&path[i.min(path.len())..]);
+            return Some(args);
+        }
+        let have = path.get(i)?;
+        if want == "*" {
+            args.push(*have);
+        } else if want != have {
+            return None;
+        }
+    }
+    (path.len() == pattern.len()).then_some(args)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn app() -> App {
+        static PAGES: Pages = &[("index.html", b"gz")];
+        App::new("demo", "1.2.3", 2730)
+            .pages(Level::Operator, PAGES)
+            .info(vec![("overlay".into(), "libaxoverlay.so.1 could not be opened".into())])
+            .get(Level::Operator, "events", "Lists the camera's events.", |_, _| document("{\"events\":[]}"))
+            .get(Level::Operator, "files/*", "Reads one file.", |_, args| document(format!("{{\"file\":{}}}", json::string(args[0]))))
+            .get(Level::Admin, "tree/**", "Reads a folder.", |_, args| document(format!("{{\"parts\":{}}}", args.len())))
+            .put(Level::Admin, "config", "Saves the settings.", |r, _| if r.body.is_empty() { error(400, "The settings are missing") } else { ok() })
+    }
+
+    fn ask(method: &str, target: &str, headers: &[(&str, &str)], body: &[u8]) -> (u16, String) {
+        match app().handle(Request::new(method, target, headers, body)) {
+            Answer::Full(r) => (r.status, String::from_utf8_lossy(&r.body).into_owned()),
+            Answer::Stream(_) => (200, "stream".into()),
+        }
+    }
+
+    #[test]
+    fn routes_live_under_their_level() {
+        assert_eq!(ask("GET", "/local/demo/api/op/events", &[], b""), (200, "{\"events\":[]}".into()));
+        // The same route through the viewer's path does not exist: a viewer cannot reach it.
+        assert_eq!(ask("GET", "/local/demo/api/view/events", &[], b"").0, 404);
+        assert_eq!(ask("GET", "/local/demo/api/admin/events", &[], b"").0, 404);
+        assert_eq!(ask("GET", "/local/demo/api/root/events", &[], b"").0, 404);
+        assert_eq!(ask("GET", "/local/demo/api/op/files/a.txt", &[], b""), (200, "{\"file\":\"a.txt\"}".into()));
+        assert_eq!(ask("GET", "/local/demo/api/op/files/a/b", &[], b"").0, 404);
+        assert_eq!(ask("GET", "/local/demo/api/admin/tree/a/b/c", &[], b""), (200, "{\"parts\":3}".into()));
+        assert_eq!(ask("GET", "/local/demo/api/admin/tree", &[], b""), (200, "{\"parts\":0}".into()));
+    }
+
+    #[test]
+    fn info_says_what_is_missing() {
+        let (status, body) = ask("GET", "/local/demo/api/view/info?n=1", &[], b"");
+        assert_eq!(status, 200);
+        assert_eq!(body, "{\"name\":\"demo\",\"version\":\"1.2.3\",\"missing\":[{\"what\":\"overlay\",\"why\":\"libaxoverlay.so.1 could not be opened\"}]}");
+    }
+
+    #[test]
+    fn a_change_must_come_from_this_camera() {
+        let here = [("Origin", "https://cam.example"), ("X-Forwarded-Host", "cam.example")];
+        let there = [("Origin", "https://evil.example"), ("X-Forwarded-Host", "cam.example")];
+        assert_eq!(ask("PUT", "/local/demo/api/admin/config", &here, b"{}"), (200, "{\"ok\":true}".into()));
+        assert_eq!(ask("PUT", "/local/demo/api/admin/config", &there, b"{}").0, 403);
+        assert_eq!(ask("PUT", "/local/demo/api/admin/config", &here, b""), (400, "{\"error\":\"The settings are missing\"}".into()));
+        assert_eq!(ask("POST", "/local/demo/api/admin/config", &here, b"{}").0, 405);
+        assert_eq!(ask("PUT", "/local/demo/api/op/events", &here, b"").0, 405);
+    }
+
+    #[test]
+    fn pages_are_served_and_only_read() {
+        match app().handle(Request::new("GET", "/local/demo/ui/", &[], b"")) {
+            Answer::Full(r) => {
+                assert_eq!((r.status, r.content_type, r.encoding, r.keep), (200, "text/html; charset=utf-8", Some("gzip"), false));
+            }
+            _ => panic!("the page is a whole response"),
+        }
+        assert_eq!(ask("GET", "/local/demo/ui/missing.js", &[], b"").0, 404);
+        assert_eq!(ask("POST", "/local/demo/ui/", &[], b"").0, 405);
+        assert_eq!(ask("GET", "/local/demo/", &[], b"").0, 404);
+    }
+
+    #[test]
+    fn the_manifest_comes_from_the_routes() {
+        let a = app();
+        assert_eq!(
+            a.proxy(),
+            vec![
+                ("ui".to_string(), "http://localhost:2730".to_string(), "operator"),
+                ("api/view".to_string(), "http://localhost:2730".to_string(), "viewer"),
+                ("api/op".to_string(), "http://localhost:2730".to_string(), "operator"),
+                ("api/admin".to_string(), "http://localhost:2730".to_string(), "admin"),
+            ]
+        );
+        let text = a.describe();
+        assert!(text.contains("{\"apiPath\":\"api/op\",\"target\":\"http://localhost:2730\",\"access\":\"operator\"}"), "{text}");
+        assert!(text.contains("{\"method\":\"PUT\",\"path\":\"api/admin/config\",\"level\":\"admin\",\"about\":\"Saves the settings.\"}"), "{text}");
+    }
+
+    #[test]
+    fn nothing_is_cached() {
+        let mut out = Vec::new();
+        crate::write(&mut out, &Response::json(200, "{}")).unwrap();
+        let head = String::from_utf8(out).unwrap();
+        assert!(head.contains("Cache-Control: no-store\r\n"), "{head}");
+    }
+}

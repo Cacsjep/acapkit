@@ -1,0 +1,8 @@
+[package]
+name = "acapkit-sys"
+description = "What the system tells: load, memory, disk space, and the request to stop."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]

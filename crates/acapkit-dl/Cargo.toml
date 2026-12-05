@@ -1,0 +1,9 @@
+[package]
+name = "acapkit-dl"
+description = "Opens camera libraries at run time, never linked."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+libloading.workspace = true

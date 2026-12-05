@@ -1,0 +1,9 @@
+[package]
+name = "acapkit-glib"
+description = "The one GLib main loop, and what GLib-based camera libraries hand back."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+acapkit-dl.workspace = true

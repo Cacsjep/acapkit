@@ -1,0 +1,8 @@
+[package]
+name = "acapkit-json"
+description = "JSON text written by hand."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
