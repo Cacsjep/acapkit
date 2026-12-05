@@ -20,6 +20,7 @@ const demos = {
     { title: 'Fails once, then works', note: 'Press “Try again” in the dialog.', html: '<ak-event-picker src="fake/events-flaky"></ak-event-picker>' },
     { title: 'Not allowed', note: 'A viewer opens a picker that needs an operator.', html: '<ak-event-picker src="fake/events-denied"></ak-event-picker>' },
     { title: 'Disabled', html: '<ak-event-picker src="fake/events" disabled></ak-event-picker>' },
+    { title: 'Compact', note: 'density="compact" on the picker, or on anything around it.', html: '<ak-event-picker src="fake/events" keys density="compact"></ak-event-picker>' },
   ],
 };
 
@@ -54,7 +55,29 @@ function designPage() {
       <div class="row"><span class="grow">Frames per second</span><span class="val">25</span></div>
       <div class="row"><span class="grow">State</span><span class="badge on">Running</span></div>
     </div>
-    <p class="hint">A hint under a group says what the rows cannot.</p>`;
+    <p class="hint">A hint under a group says what the rows cannot.</p>
+    <h2>Density</h2>
+    <p class="lead-text">Three densities, as an attribute on any element: <code>density="default"</code>, <code>"comfortable"</code>, <code>"compact"</code>. Everything inside follows, also inside components. Use compact where much must fit, default where fingers press.</p>
+    <div class="densities">${['default', 'comfortable', 'compact'].map((d) => `
+      <div density="${d}" data-density="${d}">
+        <div class="cap">${d}</div>
+        <div class="group">
+          <div class="row"><span class="grow">Codec</span><span class="val">H.264</span></div>
+          <div class="row"><span class="grow">State</span><span class="badge on">Running</span></div>
+          <div class="row"><span class="grow">Action</span><button class="pill small">Restart</button></div>
+        </div>
+        <div class="wrap"><button class="pill primary">Save</button><button class="pill icon" aria-label="Refresh">${icon('refresh')}</button></div>
+      </div>`).join('')}
+    </div>
+    <h2>Motion</h2>
+    <p class="lead-text">An animation says where something comes from or where it went. Three durations (<code>--t1</code> 120 ms for a press, <code>--t2</code> 200 ms for something that appears, <code>--t3</code> 320 ms for a whole view) and three curves (<code>--ease</code>, <code>--ease-out</code>, <code>--ease-spring</code>). A user who asked the system for less motion gets none; <code>motion="off"</code> on an element does the same.</p>
+    <div class="wrap"><button class="pill" id="replay">Play again</button></div>
+    <div class="group stagger" id="motion">
+      <div class="row"><span class="grow">.stagger</span><span class="val">children appear one after the other</span></div>
+      <div class="row"><span class="grow">.in</span><span class="val">one thing appears: fades and rises</span></div>
+      <div class="row"><span class="grow">.pop</span><span class="val">a small thing appears: fades and grows</span></div>
+      <div class="row"><span class="grow">Pills</span><span class="val">give way when pressed</span></div>
+    </div>`;
 }
 
 function table(title, rows, cols) {
@@ -114,6 +137,15 @@ themeButton.addEventListener('click', () => {
   else document.documentElement.removeAttribute('data-theme');
   try { localStorage.setItem('acapkit.theme', light ? 'light' : 'dark'); } catch { /* storage is off */ }
   paintTheme();
+});
+
+// Plays the appearing of the motion example again: the animation restarts when the class returns.
+document.addEventListener('click', (e) => {
+  if (!e.target.closest?.('#replay')) return;
+  const box = document.getElementById('motion');
+  box.classList.remove('stagger');
+  box.offsetWidth; // the browser must see the class gone before it comes back
+  box.classList.add('stagger');
 });
 
 addEventListener('hashchange', show);

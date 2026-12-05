@@ -52,30 +52,30 @@
 
   /* Pills: the button of the design. */
   .pill {
-    height: 44px; min-width: 44px; box-sizing: border-box; padding: 0 20px; border-radius: 22px; background: var(--surface);
+    height: var(--ctl); min-width: var(--ctl); box-sizing: border-box; padding: 0 var(--ctl-pad); border-radius: calc(var(--ctl) / 2); background: var(--surface);
     display: inline-flex; align-items: center; justify-content: center; gap: 8px; font-weight: 600; white-space: nowrap; text-decoration: none; color: var(--text);
-    transition: background 0.15s, color 0.15s, transform 0.15s;
+    transition: background var(--t1) var(--ease), color var(--t1) var(--ease), transform var(--t1) var(--ease-spring);
   }
   .pill:hover:not(:disabled) { background: var(--surface-hover); }
   .pill:active:not(:disabled) { transform: scale(0.96); }
   .pill svg { width: 20px; height: 20px; }
-  .pill.icon { padding: 0; width: 44px; }
+  .pill.icon { padding: 0; width: var(--ctl); }
   .pill.lead { padding-left: 14px; }
   .pill.primary { background: var(--fill); color: var(--on-fill); }
   .pill.primary:hover:not(:disabled) { background: var(--fill-hover); }
   .pill.danger, .pill.danger:hover:not(:disabled) { background: var(--danger); color: var(--on-danger); }
   .pill[aria-pressed='true'] { background: var(--on-bg); color: var(--on-fg); }
-  .pill.small { height: 36px; min-width: 36px; padding: 0 16px; border-radius: 18px; font-size: 14px; }
-  .pill.small.icon { padding: 0; width: 36px; }
-  .pill.tiny { height: 28px; min-width: 28px; padding: 0 12px; border-radius: 14px; gap: 6px; font-size: 12px; }
-  .pill.tiny.icon { padding: 0; width: 28px; }
+  .pill.small { height: var(--ctl-s); min-width: var(--ctl-s); padding: 0 calc(var(--ctl-pad) - 4px); border-radius: calc(var(--ctl-s) / 2); font-size: 14px; }
+  .pill.small.icon { padding: 0; width: var(--ctl-s); }
+  .pill.tiny { height: var(--ctl-xs); min-width: var(--ctl-xs); padding: 0 12px; border-radius: calc(var(--ctl-xs) / 2); gap: 6px; font-size: 12px; }
+  .pill.tiny.icon { padding: 0; width: var(--ctl-xs); }
   .pill.tiny svg { width: 16px; height: 16px; }
 
   /* Groups of rows: the settings list. A row has a label that grows and a value or a control. */
   .cap { margin: 22px 0 8px 14px; font-size: 13px; font-weight: 500; color: var(--sec); }
   .cap:first-child { margin-top: 0; }
   .group { display: flex; flex-direction: column; gap: 2px; border-radius: var(--r); overflow: hidden; }
-  .row { min-height: 48px; box-sizing: border-box; padding: 6px 6px 6px 16px; display: flex; align-items: center; gap: 12px; background: var(--group); }
+  .row { min-height: var(--row); box-sizing: border-box; padding: calc((var(--row) - var(--ctl-s)) / 2) 6px calc((var(--row) - var(--ctl-s)) / 2) 16px; display: flex; align-items: center; gap: 12px; background: var(--group); }
   .row .grow { flex: 1; min-width: 0; }
   .row .title { display: block; }
   .row .sub { display: block; font-size: 12px; color: var(--sec); margin-top: 1px; }
@@ -83,7 +83,7 @@
   .hint { margin: 8px 14px 0; font-size: 12px; color: var(--sec); }
 
   /* A small status with a dot. */
-  .badge { height: 28px; padding: 0 12px; border-radius: 14px; display: inline-flex; align-items: center; gap: 7px; background: var(--surface); font-size: 12px; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .badge { height: var(--ctl-xs); padding: 0 12px; border-radius: calc(var(--ctl-xs) / 2); display: inline-flex; align-items: center; gap: 7px; background: var(--surface); font-size: 12px; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
   .badge::before { content: ''; width: 8px; height: 8px; border-radius: 4px; background: var(--sec); }
   .badge.on::before { background: var(--green); }
   .badge.warn::before { background: var(--orange); }
@@ -94,4 +94,20 @@
   p { margin: 0 0 10px; }
   code { font-family: var(--mono); font-size: 0.9em; letter-spacing: 0; }
   pre { margin: 0; padding: 12px 14px; border-radius: var(--r); background: var(--label); overflow: auto; font: 12.5px/1.5 var(--mono); letter-spacing: 0; }
+
+  /* Motion. An animation says where something comes from or where it went; it moves and fades,
+     it never changes a size that pushes other things around.
+     .in: a thing that appears. .stagger: its children appear one after the other. */
+  @keyframes ak-in { from { opacity: 0; transform: translateY(8px); } }
+  @keyframes ak-pop { from { opacity: 0; transform: scale(0.96); } }
+  @keyframes ak-turn { to { transform: rotate(360deg); } }
+  .in { animation: ak-in var(--t2) var(--ease-out) backwards; }
+  .pop { animation: ak-pop var(--t2) var(--ease-spring) backwards; }
+  .stagger > * { animation: ak-in var(--t3) var(--ease-out) backwards; }
+  .stagger > :nth-child(2) { animation-delay: 30ms; }
+  .stagger > :nth-child(3) { animation-delay: 60ms; }
+  .stagger > :nth-child(4) { animation-delay: 90ms; }
+  .stagger > :nth-child(5) { animation-delay: 120ms; }
+  .stagger > :nth-child(n + 6) { animation-delay: 150ms; }
+  .row, .badge, .badge::before { transition: background var(--t2) var(--ease), color var(--t2) var(--ease); }
 }

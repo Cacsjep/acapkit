@@ -19,3 +19,6 @@ table.api td:nth-child(2) { font-family: var(--mono); letter-spacing: 0; color: 
 .wrap { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .stage.onpage { background: var(--bg); }
 .frame { position: relative; height: 200px; display: flex; }
+.densities { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; align-items: start; }
+.densities .wrap { margin-top: 10px; }
+#motion { margin-top: 12px; }

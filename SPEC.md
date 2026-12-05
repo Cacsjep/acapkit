@@ -91,6 +91,47 @@ Class names keep the words the projects already use. All rules sit in the cascad
 so an app's own stylesheet always wins without `!important`. Names that mean different things in
 different projects today (`.split`, `.tile`, `.bar`, `.menu`, `.side`, `.head`) get one meaning.
 
+### 4.3 Density
+
+Like Vuetify's `density`, but as an attribute that works on any element and is inherited:
+`density="default"`, `"comfortable"`, `"compact"`. It sets five values that every element and
+component takes its sizes from. No component has its own density code, and no size of a control is
+a typed number.
+
+| | `--ctl` | `--ctl-s` | `--ctl-xs` | `--row` | `--ctl-pad` |
+| --- | --- | --- | --- | --- | --- |
+| default | 44 | 36 | 28 | 48 | 20 |
+| comfortable | 40 | 32 | 26 | 42 | 18 |
+| compact | 32 | 28 | 24 | 34 | 14 |
+
+`--ctl` is a button or a search field, `--ctl-s` a control inside a row or a small button,
+`--ctl-xs` a badge or a tiny button, `--row` a row of a list. Radii follow as half the height.
+Because custom properties are inherited into shadow roots, `density` on the page, on a pane or on
+one component all work. The default is for fingers; compact is for a side column or a table with
+much in it.
+
+### 4.4 Motion
+
+Motion is part of the design, not decoration added later. Rules:
+
+- Every change a user causes is animated: something appears, leaves, moves, or gives way to a press.
+  An animation says where a thing comes from or where it went (a step of a dialog comes in from
+  the side it lies on, and leaves to that side).
+- Three durations and three curves, as tokens: `--t1` 120 ms (press, hover), `--t2` 200 ms
+  (a thing appears), `--t3` 320 ms (a whole view); `--ease`, `--ease-out`, `--ease-spring`.
+  Nothing a user waits for is longer than `--t3`.
+- Only transform and opacity are animated, so nothing is laid out again while it moves and the
+  live picture never stutters because of a menu.
+- An animation never blocks: a click during it works, and a new one starts from where the old is.
+- A user who asked the system for less motion gets none (the tokens become zero);
+  `motion="off"` on an element does the same for a part of a page.
+- Ready-made: `.in`, `.pop`, `.stagger`; dialogs and menus open and close animated by themselves;
+  views change with the browser's view transitions where it has them.
+- Each component shows its motion in the gallery, and the browser check looks that it is there.
+
+To come with the elements: a number that counts to its new value, a list whose rows move to their
+new place, a value that flashes when it changed, the skeleton while data is read.
+
 ## 5. UI library
 
 Web components, written by hand, no build step required to use them.

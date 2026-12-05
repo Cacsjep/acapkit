@@ -89,6 +89,9 @@ export async function run() {
     await until(`document.querySelector('.swatches')`, 'the design page');
     check(await ev(`getComputedStyle(document.querySelector('.pill.primary')).backgroundColor === 'rgb(255, 204, 51)'`), 'the primary pill has the accent colour');
     check(await ev(`document.querySelectorAll('.frame .notch').length === 6`), 'six notch positions are shown');
+    check(await ev(`['default', 'comfortable', 'compact'].map((d) => document.querySelector('[data-density=' + d + '] .pill.primary').offsetHeight + '/' + document.querySelector('[data-density=' + d + '] .row').offsetHeight).join() === '44/48,40/42,32/34'`), 'the three densities give three heights of controls and rows');
+    check(await ev(`getComputedStyle(document.querySelector('#motion .row')).animationName === 'ak-in' && getComputedStyle(document.documentElement).getPropertyValue('--t2').trim() === '200ms'`), 'things that appear are animated with the motion tokens');
+    check(await ev(`(() => { const b = document.createElement('div'); b.setAttribute('motion', 'off'); document.body.append(b); const t = getComputedStyle(b).getPropertyValue('--t2').trim(); b.remove(); return t === '0.01ms'; })()`), 'motion="off" takes the motion away');
     await shot('design-dark');
     await click(`document.getElementById('theme')`);
     check(await ev(`document.documentElement.dataset.theme === 'light' && getComputedStyle(document.body).backgroundColor === 'rgb(233, 233, 238)'`), 'the light theme switches on');
@@ -227,6 +230,8 @@ export async function run() {
     await click(S(10, '.field'));
     await sleep(200);
     check(await ev(`!${open(10)} && ${S(10, '.field')}.disabled`), 'a disabled picker does not open');
+    check(await ev(`${S(11, '.field')}.offsetHeight === 28 && ${S(0, '.field')}.offsetHeight === 36`), 'density="compact" on a component makes its field smaller');
+    check(await ev(`getComputedStyle(${S(0, 'dialog')}).transitionDuration.includes('0.2s')`), 'the dialog opens and closes with an animation');
 
     await ev(`${P(0)}.open()`);
     await until(open(0), 'open() from other code');

@@ -7,6 +7,12 @@
     --accent: #ffcc33; --fill: #ffcc33; --fill-hover: #ffd75c; --on-fill: #000; --danger: #c4001a; --on-danger: #fff;
     --orange: #ff9f0a; --red: #ff6961; --green: #5ed88a; --blue: #64d2ff;
     --gap: 12px; --inset: 5px; --r: 14px; --pr: 22px;
+    /* Density: the heights of controls and rows. Set density="comfortable" or "compact" on any
+       element; everything inside follows, also inside components. */
+    --ctl: 44px; --ctl-s: 36px; --ctl-xs: 28px; --row: 48px; --ctl-pad: 20px;
+    /* Motion: three durations and three curves. Nothing else is used for an animation. */
+    --t1: 120ms; --t2: 200ms; --t3: 320ms;
+    --ease: cubic-bezier(0.2, 0, 0, 1); --ease-out: cubic-bezier(0.16, 1, 0.3, 1); --ease-spring: cubic-bezier(0.34, 1.4, 0.64, 1);
     --font: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI Variable Text', 'Segoe UI', 'Helvetica Neue', system-ui, sans-serif;
     --mono: ui-monospace, 'SF Mono', 'Cascadia Mono', 'Cascadia Code', Consolas, 'Liberation Mono', monospace;
     --shadow: 0 8px 28px rgba(0, 0, 0, 0.5), 0 0 0 1px var(--sep);
@@ -19,5 +25,13 @@
     --accent: #8a6500; --orange: #a84e00; --red: #c4001a; --green: #1a7f4b; --blue: #0058b8;
     --shadow: 0 8px 28px rgba(0, 0, 0, 0.16), 0 0 0 1px var(--sep);
     color-scheme: light;
+  }
+  [density='default'] { --ctl: 44px; --ctl-s: 36px; --ctl-xs: 28px; --row: 48px; --ctl-pad: 20px; }
+  [density='comfortable'] { --ctl: 40px; --ctl-s: 32px; --ctl-xs: 26px; --row: 42px; --ctl-pad: 18px; }
+  [density='compact'] { --ctl: 32px; --ctl-s: 28px; --ctl-xs: 24px; --row: 34px; --ctl-pad: 14px; }
+  /* A user who asked the system for less motion gets none, and so does motion="off" on any element. */
+  [motion='off'] { --t1: 0.01ms; --t2: 0.01ms; --t3: 0.01ms; }
+  @media (prefers-reduced-motion: reduce) {
+    :root { --t1: 0.01ms; --t2: 0.01ms; --t3: 0.01ms; }
   }
 }

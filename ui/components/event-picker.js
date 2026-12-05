@@ -13,8 +13,13 @@ const styles = sheet(`
   .spin { animation: turn 0.8s linear infinite; }
   @keyframes turn { to { transform: rotate(360deg); } }
   @media (prefers-reduced-motion: reduce) { .spin { animation-duration: 2.4s; } }
+  /* A step of the dialog that appears comes in from the side it lies on. */
+  @keyframes step { from { opacity: 0; transform: translateX(14px); } }
+  @keyframes back { from { opacity: 0; transform: translateX(-14px); } }
+  .keys:not([hidden]), .about:not([hidden]) { animation: step var(--t2) var(--ease-out); }
+  .list:not([hidden]) { animation: back var(--t2) var(--ease-out); }
 
-  .field { flex: 1; min-width: 0; min-height: 36px; padding: 0 10px 0 14px; border-radius: 18px; background: var(--surface); display: flex; align-items: center; gap: 8px; text-align: left; transition: background 0.15s; }
+  .field { flex: 1; min-width: 0; min-height: var(--ctl-s); padding: 0 10px 0 14px; border-radius: calc(var(--ctl-s) / 2); background: var(--surface); display: flex; align-items: center; gap: 8px; text-align: left; transition: background var(--t1) var(--ease); }
   .field:hover:not(:disabled) { background: var(--surface-hover); }
   .field:disabled { cursor: default; opacity: 0.4; }
   .field .label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -22,20 +27,26 @@ const styles = sheet(`
   .field .with { flex: none; max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: var(--sec); }
   .field svg { width: 18px; height: 18px; color: var(--sec); }
 
-  .info { flex: none; width: 36px; height: 36px; border-radius: 18px; background: var(--surface); display: grid; place-items: center; color: var(--sec); transition: background 0.15s, color 0.15s; }
+  .info { flex: none; width: var(--ctl-s); height: var(--ctl-s); border-radius: 50%; background: var(--surface); display: grid; place-items: center; color: var(--sec); transition: background var(--t1) var(--ease), color var(--t1) var(--ease); animation: pop var(--t2) var(--ease-spring); }
+  @keyframes pop { from { opacity: 0; transform: scale(0.6); } }
   .info:hover { background: var(--surface-hover); color: var(--text); }
   .info svg { width: 18px; height: 18px; }
 
-  dialog { width: min(560px, calc(100vw - 24px)); height: min(640px, calc(100vh - 24px)); max-width: none; max-height: none; padding: 0; border: 0; border-radius: 22px; background: var(--panel); color: var(--text); box-shadow: var(--shadow); overflow: hidden; }
-  dialog[open] { display: flex; flex-direction: column; }
-  dialog::backdrop { background: rgba(0, 0, 0, 0.55); }
+  dialog { width: min(560px, calc(100vw - 24px)); height: min(640px, calc(100vh - 24px)); max-width: none; max-height: none; padding: 0; border: 0; border-radius: 22px; background: var(--panel); color: var(--text); box-shadow: var(--shadow); overflow: hidden;
+    opacity: 0; transform: translateY(10px) scale(0.98);
+    transition: opacity var(--t2) var(--ease), transform var(--t2) var(--ease-out), overlay var(--t2) allow-discrete, display var(--t2) allow-discrete; }
+  dialog[open] { display: flex; flex-direction: column; opacity: 1; transform: none; }
+  @starting-style { dialog[open] { opacity: 0; transform: translateY(10px) scale(0.98); } }
+  dialog::backdrop { background: rgba(0, 0, 0, 0.55); opacity: 0; transition: opacity var(--t2) var(--ease), overlay var(--t2) allow-discrete, display var(--t2) allow-discrete; }
+  dialog[open]::backdrop { opacity: 1; }
+  @starting-style { dialog[open]::backdrop { opacity: 0; } }
   .head { flex: none; display: flex; align-items: center; gap: 10px; padding: 10px 16px 6px 10px; }
-  .round { width: 36px; height: 36px; border-radius: 18px; background: var(--surface); display: grid; place-items: center; }
+  .round { width: var(--ctl-s); height: var(--ctl-s); border-radius: 50%; background: var(--surface); display: grid; place-items: center; transition: background var(--t1) var(--ease); }
   .round:hover { background: var(--surface-hover); }
   .title { flex: 1; min-width: 0; font-weight: 650; font-size: 17px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .count { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--sec); font-variant-numeric: tabular-nums; }
   .count svg { width: 14px; height: 14px; }
-  .search { flex: none; margin: 4px 10px 8px; height: 44px; padding: 0 14px; border-radius: 22px; background: var(--field); display: flex; align-items: center; gap: 10px; color: var(--sec); }
+  .search { flex: none; margin: 4px 10px 8px; height: var(--ctl); padding: 0 14px; border-radius: calc(var(--ctl) / 2); background: var(--field); display: flex; align-items: center; gap: 10px; color: var(--sec); }
   .search:focus-within { outline: 2px solid var(--accent); outline-offset: -2px; }
   .search input { flex: 1; min-width: 0; height: 100%; border: 0; outline: 0; background: none; color: var(--text); }
   .search input::placeholder { color: var(--sec); }
@@ -43,7 +54,7 @@ const styles = sheet(`
   .error button { margin-left: auto; padding: 4px 12px; border-radius: 12px; background: var(--surface); color: var(--text); font-size: 12px; font-weight: 600; }
   .list { flex: 1; min-height: 0; overflow-y: auto; padding: 0 10px 10px; }
   .gname { position: sticky; top: 0; z-index: 1; padding: 10px 6px 6px; background: var(--panel); font-size: 12px; font-weight: 600; color: var(--sec); }
-  .opt { min-height: 44px; padding: 6px 12px 6px 14px; border-radius: 12px; display: flex; align-items: center; gap: 10px; cursor: pointer; }
+  .opt { min-height: var(--ctl); padding: 4px 12px 4px 14px; border-radius: 12px; display: flex; align-items: center; gap: 10px; cursor: pointer; transition: background var(--t1) var(--ease); }
   .opt.active { background: var(--group-hover); }
   .opt[aria-selected='true'] { color: var(--accent); }
   .opt .name { flex: 1; min-width: 0; }
@@ -58,22 +69,23 @@ const styles = sheet(`
 
   .keys { flex: 1; min-height: 0; overflow-y: auto; padding: 4px 10px 10px; }
   .keys p { margin: 0 6px 12px; font-size: 13px; color: var(--sec); }
-  .krow { min-height: 48px; padding: 6px 6px 6px 16px; display: flex; align-items: center; gap: 12px; background: var(--group); margin-bottom: 2px; }
+  .krow { min-height: var(--row); padding: calc((var(--row) - var(--ctl-s)) / 2) 6px calc((var(--row) - var(--ctl-s)) / 2) 16px; display: flex; align-items: center; gap: 12px; background: var(--group); margin-bottom: 2px; }
   .krow:first-of-type { border-radius: 14px 14px 0 0; }
   .krow:last-of-type { border-radius: 0 0 14px 14px; }
   .krow:only-of-type { border-radius: 14px; }
   .krow label { flex: 1; min-width: 0; }
   .krow label small { display: block; font-size: 12px; color: var(--sec); }
-  .krow select, .krow input { width: 180px; height: 36px; padding: 0 12px; border: 0; border-radius: 18px; background: var(--surface); }
+  .krow select, .krow input { width: 180px; height: var(--ctl-s); padding: 0 12px; border: 0; border-radius: calc(var(--ctl-s) / 2); background: var(--surface); }
   .foot { flex: none; display: flex; justify-content: flex-end; gap: 8px; padding: 8px 10px 10px; }
-  .pill { height: 44px; padding: 0 20px; border-radius: 22px; background: var(--surface); font-weight: 600; }
+  .pill { height: var(--ctl); padding: 0 var(--ctl-pad); border-radius: calc(var(--ctl) / 2); background: var(--surface); font-weight: 600; transition: background var(--t1) var(--ease), transform var(--t1) var(--ease-spring); }
+  .pill:active { transform: scale(0.96); }
   .pill.primary { background: var(--fill); color: var(--on-fill); }
   .pill.primary:hover { background: var(--fill-hover); }
 
   /* The insight: everything the camera says about one event. */
   .about { flex: 1; min-height: 0; overflow-y: auto; padding: 4px 10px 12px; }
   .about h3 { margin: 18px 6px 8px; font-size: 12px; font-weight: 600; color: var(--sec); }
-  .fact { min-height: 44px; padding: 8px 14px; display: flex; align-items: baseline; gap: 14px; background: var(--group); margin-bottom: 2px; }
+  .fact { min-height: var(--ctl); padding: 8px 14px; display: flex; align-items: baseline; gap: 14px; background: var(--group); margin-bottom: 2px; }
   .fact:first-child { border-radius: 14px 14px 0 0; }
   .fact:last-child { border-radius: 0 0 14px 14px; }
   .fact > span:first-child { flex: none; width: 76px; font-size: 13px; color: var(--sec); }
