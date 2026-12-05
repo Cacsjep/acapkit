@@ -615,6 +615,27 @@ ${complaints}`); }
     check(await ev(`[...${PA(2)}.querySelectorAll('ak-field, ak-number, ak-select, ak-switch')].every((c) => c.hasAttribute('disabled'))`), 'read only disables every control');
     check(await ev(`${PA(3)}.innerText.includes('The camera did not answer') && (() => { const x = ${PA(4)}; x.reload(); return x.getAttribute('aria-busy') === 'true'; })() && ${PA(5)}.innerText.includes('no settings')`), 'failed, reading and empty are designed');
 
+    console.log('Log');
+    await ev(`location.hash = '#ak-log'`);
+    const G = (n) => `document.querySelectorAll('ak-log')[${n}]`;
+    await until(`document.querySelectorAll('ak-log').length === 4 && ${G(0)}.lines.length >= 8 && !!${G(2)}.querySelector('[role=alert]') && !!${G(3)}.querySelector('[role=alert]')`, 'the log page');
+    check(await ev(`(() => { const g = ${G(0)}; const l = g.lines; return l[6].kind === 'bad' && l[6].text.includes('caused by: No such file') && l[4].kind === 'warn' && l[0].pid === '4711' && g.querySelectorAll('.ak-lday').length === 2 && g.querySelectorAll('.ak-ll.bad b')[0].textContent === 'ERR'; })()`), 'the lines are read with time, level and text; a line of two belongs together; days are set apart');
+    check(await ev(`!${G(0)}.innerText.includes('b8a44f') && !JSON.stringify(${G(0)}.lines).includes('b8a44f')`), 'the camera\'s host name, which holds the serial number, is not shown or given out');
+    await click(`${G(0)}.querySelectorAll('ak-seg button')[2]`);
+    check(await ev(`${G(0)}.querySelectorAll('.ak-ll').length === 1 && ${G(0)}.querySelector('.badge').textContent.startsWith('1 of ')`), 'Errors shows the errors only and says how many of how many');
+    await click(`${G(0)}.querySelectorAll('ak-seg button')[0]`);
+    await click(`${G(0)}.querySelector('ak-field input')`);
+    await type('stream');
+    check(await ev(`${G(0)}.querySelectorAll('.ak-ll').length === 2`), 'the search narrows the lines while typing');
+    await ev(`(() => { const i = ${G(0)}.querySelector('ak-field input'); i.value = ''; i.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+    const linesBefore = await ev(`${G(0)}.lines.length`);
+    await until(`${G(0)}.lines.length > ${linesBefore}`, 'the next reading', 9000);
+    check(true, 'it reads again by itself');
+    await click(`${G(0)}.querySelector('[data-do=pause]')`);
+    check(await ev(`${G(0)}.hasAttribute('paused') && ${G(0)}.querySelector('[data-do=pause]').textContent === 'Resume'`), 'Pause stops the readings');
+    await shot('log');
+    check(await ev(`${G(1)}.querySelector('.ak-lr').dataset.empty === 'The app wrote nothing yet' && ${G(2)}.innerText.includes('Only an administrator may read the log') && ${G(3)}.innerText.includes('The camera did not answer') && !!${G(3)}.querySelector('[data-do=again]')`), 'empty, not allowed and no answer are designed');
+
     check(trouble.length === 0, 'no errors in the console' + (trouble.length ? ': ' + trouble.join(' | ') : ''));
     check(outside.length === 0, 'nothing was loaded from another host' + (outside.length ? ': ' + outside.join(', ') : ''));
   } catch (e) {

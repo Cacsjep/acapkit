@@ -26,7 +26,11 @@ export async function run(dirArg, args) {
   }
   const exe = BROWSERS.find((p) => p && existsSync(p));
   if (!exe) throw new Error('No browser found. Set ACAPKIT_BROWSER.');
-  const hide = (text) => String(text).replaceAll(cam.ip, '<camera>');
+  // Nothing that names the camera is printed: not its address, not its serial number (which is
+  // also in its host name). Everything this check prints goes through here.
+  const hide = (text) => String(text).replaceAll(cam.ip, '<camera>').replace(/axis-[0-9a-f]{12}/gi, '<camera>').replace(/[0-9A-F]{12}/g, '<serial>');
+  const print = console.log;
+  console.log = (...parts) => print(...parts.map(hide));
   const debug = 9392;
   const profile = await mkdtemp(join(tmpdir(), 'acapkit-cam-'));
   const out = join(root, 'out/camcheck');
@@ -148,6 +152,14 @@ export async function run(dirArg, args) {
         console.log('the number field: ' + (await ev(`(() => { const n = document.querySelector('ak-params ak-number'); const i = n.querySelector('input'); return 'disabled ' + i.disabled + ', opacity ' + getComputedStyle(n).opacity + '/' + getComputedStyle(i).opacity + ', colour ' + getComputedStyle(i).color; })()`)));
         await shot(app.name + '-settings');
       }
+    }
+    // The app's log, read by the page several times in a row: does the camera go on answering?
+    if (await ev(`!!document.querySelector('ak-log')`)) {
+      await ev(`(() => { const g = document.querySelector('ak-log'); g.scrollIntoView({ block: 'center' }); window.__logs = []; g.addEventListener('loaded', () => window.__logs.push('read')); g.addEventListener('error', (e) => window.__logs.push('failed: ' + e.detail)); g.setAttribute('every', '6'); })()`);
+      await sleep(40000);
+      console.log('log readings in 40 s: ' + (await ev(`window.__logs.join(', ')`)));
+      console.log('log: ' + (await ev(`(() => { const g = document.querySelector('ak-log'); const l = g.lines; return g.querySelector('.badge').textContent + ' / last: ' + (l.length ? l[l.length - 1].level + ' ' + l[l.length - 1].text : 'none'); })()`)));
+      await shot(app.name + '-log');
     }
   } catch (e) {
     failure = e;

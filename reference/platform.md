@@ -419,6 +419,9 @@ services (this app's own API, the VAPIX service-account address 127.0.0.12) trus
 - Log: the apps write to stderr with `eprintln!` (Rust) or `log.Printf` (Go, with
   `log.SetFlags(0)` because "syslog adds the time"), and read it back at
   `https://<camera>/axis-cgi/admin/systemlog.cgi?appname=<appName>`
+  (measured on AXIS OS 12.11: a line is `<time> <host name> [ LEVEL ] <app>[<pid>]: <text>`; the
+  host name holds the serial number, so `<ak-log>` leaves it out; six readings of this address
+  six seconds apart were all answered)
   (interstream/crates/acap/src/main.rs:138, cameravms/backend/main.go:19, cameravms/CLAUDE.md:145-146).
   No project calls syslog itself.
 - Start order: an app can start before the camera's web server is ready. NAVE retries its first

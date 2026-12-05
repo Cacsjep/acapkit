@@ -190,6 +190,20 @@
   @keyframes ak-pin { from { transform: scale(0.4); opacity: 0; } }
   ak-status { display: flex; }
   ak-status .val { flex: none; }
+  ak-log { display: flex; flex-direction: column; border-radius: var(--r); background: var(--group); overflow: hidden; }
+  ak-log .ak-lh { flex-wrap: wrap; }
+  ak-log .ak-lh ak-field { width: 160px; }
+  ak-log .ak-lh .ak-fl { display: none; }
+  ak-log .ak-lr { height: 320px; }
+  .ak-ll { flex-wrap: nowrap; align-items: baseline; }
+  .ak-ll span { white-space: pre-wrap; overflow-wrap: anywhere; min-width: 0; }
+  .ak-ll b { flex: none; font-weight: 600; font-size: 11px; }
+  .ak-ll.warn b { color: var(--orange); }
+  .ak-ll.bad b { color: var(--red); }
+  .ak-ll.bad { background: color-mix(in srgb, var(--red) 12%, var(--surface)); }
+  .ak-ll.dim span { color: var(--sec); }
+  .ak-lday { flex: none; padding: 8px 8px 2px; font-size: 11px; color: var(--sec); }
+  .ak-lfail { margin: auto; display: flex; flex-direction: column; align-items: center; gap: 12px; font-size: 14px; }
   ak-event-log { display: flex; flex-direction: column; border-radius: var(--r); background: var(--group); overflow: hidden; }
   .ak-lh { display: flex; align-items: center; gap: 8px; min-height: var(--row); box-sizing: border-box; padding: 6px 10px 6px 12px; }
   .ak-lh .grow { flex: 1; }

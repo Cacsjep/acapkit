@@ -1649,6 +1649,94 @@
       "example": "<ak-params src=\"../api/admin/settings\"></ak-params>"
     },
     {
+      "tag": "ak-log",
+      "purpose": "What the app wrote to the camera's log (with eprintln!), read again every few seconds. With a search, a choice of warnings or errors, pause and copy. The camera's host name is not shown.",
+      "level": "admin",
+      "crate": "none",
+      "routes": [
+        {
+          "method": "GET",
+          "path": "/axis-cgi/admin/systemlog.cgi?appname=<app>",
+          "answer": "The camera's own: the log lines of one app as text. Only an administrator may read it. It takes no other query."
+        }
+      ],
+      "attributes": [
+        {
+          "name": "app",
+          "type": "string",
+          "description": "The app's name on the camera (appName of the manifest)."
+        },
+        {
+          "name": "src",
+          "type": "string",
+          "description": "Another address to read the text from, instead of the camera's log of `app`."
+        },
+        {
+          "name": "every",
+          "type": "number",
+          "default": "10",
+          "description": "Seconds between two readings; 0 reads once. Never faster than every 6 seconds."
+        },
+        {
+          "name": "max",
+          "type": "number",
+          "default": "500",
+          "description": "The most lines kept, the newest."
+        },
+        {
+          "name": "paused",
+          "type": "boolean",
+          "description": "Does not read again by itself."
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "default": "The app's log",
+          "description": "The accessible name of the list."
+        }
+      ],
+      "properties": [
+        {
+          "name": "lines",
+          "type": "{ time, level, kind, pid, text }[]",
+          "readonly": true,
+          "description": "The lines as they were read, oldest first."
+        }
+      ],
+      "methods": [
+        {
+          "name": "reload()",
+          "returns": "Promise<void>",
+          "description": "Reads the log again now."
+        }
+      ],
+      "events": [
+        {
+          "name": "loaded",
+          "detail": "lines",
+          "description": "The log was read."
+        },
+        {
+          "name": "error",
+          "detail": "string",
+          "description": "The log could not be read. The detail is a sentence for the user."
+        }
+      ],
+      "slots": [],
+      "parts": [],
+      "states": [
+        "reading",
+        "lines with warnings and errors",
+        "filtered",
+        "nothing written yet",
+        "not allowed",
+        "the camera does not answer",
+        "paused"
+      ],
+      "keyboard": "Tab reaches the search, the choice, the buttons and the list; the list scrolls with the arrow keys.",
+      "example": "<ak-log app=\"myapp\"></ak-log>"
+    },
+    {
       "tag": "ak-event-picker",
       "purpose": "Lets the user choose one of the camera's events, and optionally values of its keys. Closed, it is a field that shows the choice; open, it is a dialog with search, where the events are listed by group. Opening reads the camera's events again, because an app that started since the last read brings its own.",
       "level": "operator",

@@ -57,6 +57,7 @@ async function docs() {
   }
   lines.push('## Helpers', '', 'From `ui/kit.js`, besides the tags:', '',
     '- `get(path)`, `send(method, path, data)`: requests to the app. They throw an Error whose message is a sentence for the user.',
+    '- `getText(path)`: a text instead of JSON, such as an answer of the camera itself. No changing query is added.',
     '- `watch(path, onEvent, onState)`: a stream of server-sent events that reconnects by itself. Returns a function that stops it.',
     '- `setFake(fn)`: answers requests from fake data, for building a page without a camera.',
     '- `toast(text, { kind, action, stay })`: a short message at the bottom. `kind` is "ok", "warn" or "bad".',

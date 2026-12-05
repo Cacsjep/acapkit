@@ -364,6 +364,22 @@ Events: loaded, change, error.
 Route: GET api/admin/settings answers { "fields": [ { "key", "label", "kind": "text" | "number" | "flag" | "choice", "hint"?, "group"?, "default", and per kind: "max", "lines"? | "min", "max", "step", "unit"? | "options": [ { "value", "label" } ] } ], "values": { key: value } }. Added by acapkit_data::routes.
 Route: PUT api/admin/settings answers Body: { key: value } with the keys to change. Answers like GET with the values as they are kept now. 422 with { "error": sentence } when a value does not fit; nothing changes then.
 
+### <ak-log>
+
+What the app wrote to the camera's log (with eprintln!), read again every few seconds. With a search, a choice of warnings or errors, pause and copy. The camera's host name is not shown.
+
+Level: admin. Crate: none.
+
+```html
+<ak-log app="myapp"></ak-log>
+```
+
+Attributes: app (string), src (string), every (number), max (number), paused (boolean), label (string).
+Properties: lines.
+Methods: reload().
+Events: loaded, error.
+Route: GET /axis-cgi/admin/systemlog.cgi?appname=<app> answers The camera's own: the log lines of one app as text. Only an administrator may read it. It takes no other query.
+
 ### <ak-event-picker>
 
 Lets the user choose one of the camera's events, and optionally values of its keys. Closed, it is a field that shows the choice; open, it is a dialog with search, where the events are listed by group. Opening reads the camera's events again, because an app that started since the last read brings its own.
@@ -386,6 +402,7 @@ Route: GET api/op/events/watch?topic=<topic>&<key>=<value> answers server-sent e
 From `ui/kit.js`, besides the tags:
 
 - `get(path)`, `send(method, path, data)`: requests to the app. They throw an Error whose message is a sentence for the user.
+- `getText(path)`: a text instead of JSON, such as an answer of the camera itself. No changing query is added.
 - `watch(path, onEvent, onState)`: a stream of server-sent events that reconnects by itself. Returns a function that stops it.
 - `setFake(fn)`: answers requests from fake data, for building a page without a camera.
 - `toast(text, { kind, action, stay })`: a short message at the bottom. `kind` is "ok", "warn" or "bad".

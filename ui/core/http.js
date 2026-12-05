@@ -29,6 +29,33 @@ export function send(method, path, data, { signal } = {}) {
   return ask(method, path, data, signal);
 }
 
+/**
+ * GET a text, such as the camera's log or its parameters. The address is asked as it is, with no
+ * changing query added: some of the camera's own addresses refuse one. Failures are as with `get`.
+ */
+export async function getText(path, { signal } = {}) {
+  if (fake) {
+    const hit = await fake('GET', path);
+    if (signal?.aborted) throw new DOMException('Stopped', 'AbortError');
+    if (hit instanceof Error) throw hit;
+    if (hit !== undefined) return typeof hit === 'string' ? hit : JSON.stringify(hit);
+  }
+  let res;
+  try {
+    res = await fetch(path, { signal, cache: 'no-store' });
+  } catch (e) {
+    if (e.name === 'AbortError') throw e;
+    throw new Error('The camera did not answer');
+  }
+  if (!res.ok) {
+    const denied = res.status === 401 || res.status === 403;
+    const err = new Error(denied ? 'Your user is not allowed to see this' : `The camera answered with an error (${res.status})`);
+    err.status = res.status;
+    throw err;
+  }
+  return res.text();
+}
+
 async function ask(method, path, data, signal) {
   if (fake) {
     const hit = await fake(method, path, data);

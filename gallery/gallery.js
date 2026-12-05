@@ -5,8 +5,9 @@ import { esc } from '../ui/core/dom.js';
 import { fakeEvents } from '../ui/fake/events.js';
 import { fakeInfo } from '../ui/fake/info.js';
 import { fakeSettings } from '../ui/fake/settings.js';
+import { fakeLog } from '../ui/fake/log.js';
 
-setFake(async (method, path, data) => (await fakeEvents(method, path, data)) ?? (await fakeInfo(method, path, data)) ?? fakeSettings(method, path, data));
+setFake(async (method, path, data) => (await fakeEvents(method, path, data)) ?? (await fakeInfo(method, path, data)) ?? (await fakeSettings(method, path, data)) ?? fakeLog(method, path, data));
 
 // The states shown per tag. `html` is what an app would write; it is shown as code and run as is.
 const RES = '<option value="2160">3840 x 2160</option><option value="1080">1920 x 1080</option><option value="720">1280 x 720</option><option value="480" disabled>640 x 480</option>';
@@ -101,6 +102,12 @@ const demos = {
     { title: 'Reading failed', html: '<ak-params class="grow" src="fake/settings-error"></ak-params>' },
     { title: 'Reading takes long', html: '<ak-params class="grow" src="fake/settings-slow"></ak-params>' },
     { title: 'No settings', html: '<ak-params class="grow" src="fake/settings-none"></ak-params>' },
+  ],
+  'ak-log': [
+    { title: 'Lines of two days', note: 'A warning, an error of two lines. Each reading adds a line here.', html: '<ak-log class="grow" src="fake/log" every="6"></ak-log>' },
+    { title: 'Nothing written yet', html: '<ak-log class="grow" src="fake/log-empty" every="0"></ak-log>' },
+    { title: 'Not an administrator', html: '<ak-log class="grow" src="fake/log-denied" every="0"></ak-log>' },
+    { title: 'The camera does not answer', html: '<ak-log class="grow" src="fake/log-error" every="0"></ak-log>' },
   ],
   'ak-event-picker': [
     { title: 'Nothing chosen', note: 'Open it: search, arrow keys, Enter, Escape.', html: '<ak-event-picker src="fake/events"></ak-event-picker>' },
