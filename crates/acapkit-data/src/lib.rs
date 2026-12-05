@@ -5,9 +5,14 @@
 //!
 //! [`Settings`] is what the user sets: fields with a kind, limits and a default. The values are
 //! kept in a file, checked on every change, and served to `<ak-params>` by [`routes`].
+//!
+//! [`Files`] is a folder of files the user brings (clips, pictures), with limits, filled in
+//! pieces and served to `<ak-files>` by [`file_routes`].
 
+mod files;
 mod settings;
 
+pub use files::{file_routes, Entry, Files, Limits, PIECE};
 pub use settings::{routes, Field, Settings};
 
 use std::fs;

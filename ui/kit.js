@@ -9,6 +9,7 @@ import { Live } from './components/live.js';
 import { Draw } from './components/draw.js';
 import { Params } from './components/params.js';
 import { Log } from './components/log.js';
+import { Files } from './components/files.js';
 import { Status, EventLog } from './components/status.js';
 
 export { get, getText, send, watch, setFake } from './core/http.js';
@@ -17,4 +18,4 @@ export { openPopup } from './core/popup.js';
 export { toast, confirmDialog } from './elements/overlay.js';
 
 /** Every element and component, for the docs and the gallery. Elements first, then the camera components. */
-export const all = [Switch, Check, Seg, Radio, Tabs, Field, NumberField, Slider, Select, Menu, Dialog, Icon, Spinner, Progress, Empty, Banner, Theme, Status, EventLog, Live, Draw, Params, Log, EventPicker];
+export const all = [Switch, Check, Seg, Radio, Tabs, Field, NumberField, Slider, Select, Menu, Dialog, Icon, Spinner, Progress, Empty, Banner, Theme, Status, EventLog, Live, Draw, Params, Log, Files, EventPicker];

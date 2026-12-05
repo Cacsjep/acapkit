@@ -263,6 +263,7 @@ mod tests {
         match app().handle(Request::new(method, target, headers, body)) {
             Answer::Full(r) => (r.status, String::from_utf8_lossy(&r.body).into_owned()),
             Answer::Stream(_) => (200, "stream".into()),
+            Answer::File(_) => (200, "file".into()),
         }
     }
 

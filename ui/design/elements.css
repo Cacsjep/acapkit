@@ -190,6 +190,14 @@
   @keyframes ak-pin { from { transform: scale(0.4); opacity: 0; } }
   ak-status { display: flex; }
   ak-status .val { flex: none; }
+  ak-files { display: flex; position: relative; transition: box-shadow var(--t1) var(--ease); }
+  ak-files[data-drop] { box-shadow: inset 0 0 0 2px var(--accent); }
+  ak-files .row ak-progress { width: 120px; flex: none; }
+  ak-files .ak-fname { display: block; overflow-wrap: anywhere; }
+  ak-files .row > ak-field { width: auto; }
+  ak-files .ak-fkeys { flex: none; margin: 0 10px 0 0; }
+  ak-files .pill svg { width: 18px; height: 18px; }
+  .sub.ak-bad { color: var(--red); }
   ak-log { display: flex; flex-direction: column; border-radius: var(--r); background: var(--group); overflow: hidden; }
   ak-log .ak-lh { flex-wrap: wrap; }
   ak-log .ak-lh ak-field { width: 160px; }

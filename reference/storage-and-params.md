@@ -15,8 +15,10 @@ Sources: `microapp` (param, storage, kv, files), `video_acap` (SD card, upload o
 `write` (beside and renamed, section 2) and `remove`, with names that cannot lead out of the
 folder. `Settings` is a list of fields (text, number, flag, choice) with limits and defaults,
 kept in one file of the folder and changed over `GET` and `PUT api/<level>/settings`; `<ak-params>`
-builds its form from it. Measured on the dev camera (AXIS OS 12.11, December 2026): a change made
-in the form was written to `localdata/settings.json` and read back through the proxy. The value was still there after the app was installed again over itself (an update keeps `localdata`).
+builds its form from it. `Files` is a flat folder of files the user brings, with limits (largest
+file, all together, count, endings), filled in pieces of 2 MB at most over
+`PUT api/<level>/files/<name>?at=&size=`, listed only once whole; `<ak-files>` is its page. Measured on the dev camera (AXIS OS 12.11, December 2026): a change made
+in the form was written to `localdata/settings.json` and read back through the proxy. The value was still there after the app was installed again over itself (an update keeps `localdata`). A file of 5 MB went up through the proxy in three pieces in one second and came back byte for byte, as `application/octet-stream` with `Content-Disposition: attachment`.
 
 ## 1. The app's own folder: `localdata`
 

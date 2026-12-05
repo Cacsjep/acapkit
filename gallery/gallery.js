@@ -6,8 +6,9 @@ import { fakeEvents } from '../ui/fake/events.js';
 import { fakeInfo } from '../ui/fake/info.js';
 import { fakeSettings } from '../ui/fake/settings.js';
 import { fakeLog } from '../ui/fake/log.js';
+import { fakeFiles } from '../ui/fake/files.js';
 
-setFake(async (method, path, data) => (await fakeEvents(method, path, data)) ?? (await fakeInfo(method, path, data)) ?? (await fakeSettings(method, path, data)) ?? fakeLog(method, path, data));
+setFake(async (method, path, data) => (await fakeEvents(method, path, data)) ?? (await fakeInfo(method, path, data)) ?? (await fakeSettings(method, path, data)) ?? (await fakeLog(method, path, data)) ?? fakeFiles(method, path, data));
 
 // The states shown per tag. `html` is what an app would write; it is shown as code and run as is.
 const RES = '<option value="2160">3840 x 2160</option><option value="1080">1920 x 1080</option><option value="720">1280 x 720</option><option value="480" disabled>640 x 480</option>';
@@ -108,6 +109,15 @@ const demos = {
     { title: 'Nothing written yet', html: '<ak-log class="grow" src="fake/log-empty" every="0"></ak-log>' },
     { title: 'Not an administrator', html: '<ak-log class="grow" src="fake/log-denied" every="0"></ak-log>' },
     { title: 'The camera does not answer', html: '<ak-log class="grow" src="fake/log-error" every="0"></ak-log>' },
+  ],
+  'ak-files': [
+    { title: 'Files', note: 'Add files or drop them on the list: they are sent in pieces. Rename, remove (press twice), download.', html: '<ak-files class="grow" src="fake/files"></ak-files>' },
+    { title: 'Nothing there yet', html: '<ak-files class="grow" src="fake/files-empty"></ak-files>' },
+    { title: 'Pictures only, 1 MB at most', note: 'What does not fit is refused before anything is sent.', html: '<ak-files class="grow" src="fake/files-pictures"></ak-files>' },
+    { title: 'The folder is full', note: 'The app refuses; its sentence stands under the file.', html: '<ak-files class="grow" src="fake/files-full"></ak-files>' },
+    { title: 'Read only', html: '<ak-files class="grow" src="fake/files" readonly></ak-files>' },
+    { title: 'Listing failed', html: '<ak-files class="grow" src="fake/files-error"></ak-files>' },
+    { title: 'Listing takes long', html: '<ak-files class="grow" src="fake/files-slow"></ak-files>' },
   ],
   'ak-event-picker': [
     { title: 'Nothing chosen', note: 'Open it: search, arrow keys, Enter, Escape.', html: '<ak-event-picker src="fake/events"></ak-event-picker>' },

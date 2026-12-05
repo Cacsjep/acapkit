@@ -153,6 +153,23 @@ export async function run(dirArg, args) {
         await shot(app.name + '-settings');
       }
     }
+    // The user's files: 5 MB sent in pieces through the proxy, fetched again and compared, renamed, removed.
+    if (await ev(`!!document.querySelector('ak-files')`)) {
+      const F = `document.querySelector('ak-files')`;
+      await ev(`${F}.scrollIntoView({ block: 'center' })`);
+      console.log('files before: ' + (await ev(`${F}.files.map((f) => f.name + ' ' + f.size).join(', ') || 'none'`)) + ' / limits ' + (await ev(`JSON.stringify(${F}.limits)`)));
+      const t0 = Date.now();
+      await ev(`(() => { const b = new Uint8Array(5 * 1024 * 1024 + 123); for (let i = 0; i < b.length; i++) b[i] = (i * 31 + (i >> 8)) & 255; window.__sent = b; window.__ferr = []; ${F}.addEventListener('error', (e) => window.__ferr.push(e.detail)); ${F}.upload([new File([b], 'check clip.bin')]); })()`);
+      for (let i = 0; i < 120 && !(await ev(`${F}.files.some((f) => f.name === 'check clip.bin') || window.__ferr.length > 0`)); i++) await sleep(500);
+      console.log('upload: ' + (await ev(`window.__ferr.join(' | ') || (${F}.files.find((f) => f.name === 'check clip.bin')?.size + ' bytes listed')`)) + ' after ' + ((Date.now() - t0) / 1000).toFixed(1) + ' s');
+      await shot(app.name + '-files');
+      console.log('download: ' + (await ev(`fetch('../api/admin/files/check%20clip.bin', { cache: 'no-store' }).then(async (r) => { const b = new Uint8Array(await r.arrayBuffer()); let same = b.length === window.__sent.length; for (let i = 0; same && i < b.length; i++) same = b[i] === window.__sent[i]; return r.status + ' ' + r.headers.get('content-type') + ' / ' + r.headers.get('content-disposition') + ' / ' + b.length + ' bytes, ' + (same ? 'the same as sent' : 'DIFFERENT'); }, (e) => 'failed: ' + e.message)`)));
+      console.log('too large: ' + (await ev(`(() => { ${F}.upload([new File([new Uint8Array(9 * 1024 * 1024)], 'huge.bin')]); return ${F}.querySelector('.row[data-id] .ak-bad')?.textContent || 'not refused'; })()`)));
+      console.log('rename: ' + (await ev(`fetch('../api/admin/files/check%20clip.bin?to=renamed.bin', { method: 'POST' }).then((r) => r.status)`)) + ', remove: ' + (await ev(`fetch('../api/admin/files/renamed.bin', { method: 'DELETE' }).then((r) => r.status)`)));
+      await ev(`${F}.reload()`);
+      await sleep(1000);
+      console.log('files after: ' + (await ev(`${F}.files.map((f) => f.name + ' ' + f.size).join(', ') || 'none'`)));
+    }
     // The app's log, read by the page several times in a row: does the camera go on answering?
     if (await ev(`!!document.querySelector('ak-log')`)) {
       await ev(`(() => { const g = document.querySelector('ak-log'); g.scrollIntoView({ block: 'center' }); window.__logs = []; g.addEventListener('loaded', () => window.__logs.push('read')); g.addEventListener('error', (e) => window.__logs.push('failed: ' + e.detail)); g.setAttribute('every', '6'); })()`);

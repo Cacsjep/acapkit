@@ -380,6 +380,26 @@ Methods: reload().
 Events: loaded, error.
 Route: GET /axis-cgi/admin/systemlog.cgi?appname=<app> answers The camera's own: the log lines of one app as text. Only an administrator may read it. It takes no other query.
 
+### <ak-files>
+
+The files a user brings to the app (clips, pictures, lists): listed with size and time, added with a button or by dropping them on the list, sent in pieces with progress, renamed, removed and fetched again. The app sets the limits.
+
+Level: admin. Crate: acapkit-data.
+
+```html
+<ak-files src="../api/admin/files"></ak-files>
+```
+
+Attributes: src (string), readonly (boolean), label (string).
+Properties: files, limits.
+Methods: reload(), upload(files).
+Events: loaded, change, error.
+Route: GET api/admin/files answers { "files": [ { "name", "size", "time" } ], "used": bytes, "limits": { "file", "total", "count", "piece", "endings": [] } }. Added by acapkit_data::file_routes.
+Route: GET api/admin/files/<name> answers The file, as a download.
+Route: PUT api/admin/files/<name>?at=<bytes>&size=<bytes> answers Body: one piece of the file, limits.piece bytes at most, starting at `at`. Answers { "have": bytes }. The file is listed once its last piece came. 413 with a sentence when a limit is reached.
+Route: POST api/admin/files/<name>?to=<new name> answers Renames. 409 when the new name is taken.
+Route: DELETE api/admin/files/<name> answers Removes the file.
+
 ### <ak-event-picker>
 
 Lets the user choose one of the camera's events, and optionally values of its keys. Closed, it is a field that shows the choice; open, it is a dialog with search, where the events are listed by group. Opening reads the camera's events again, because an app that started since the last read brings its own.

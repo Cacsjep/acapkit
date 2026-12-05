@@ -50,6 +50,10 @@ node acapkit/tools/acap.mjs site .                         the website into buil
   `settings.on_change(..)` tells when the user changed something.
 - Another file the app keeps: `Folder::app()?.write("name.json", &text)` from `acapkit-data`. It
   writes beside and renames, so a power cut never leaves half a file.
+- Files the user brings (clips, pictures): `Files::open(&folder, "files")` with `Limits`, the routes
+  with `acapkit_data::file_routes(app, Level::Viewer, Level::Admin, files)`, and `<ak-files
+  src="../api/admin/files">` on the page. `files.path(name)` is where a file lies;
+  `files.on_change(..)` tells when the user changed something.
 - The app's log on a page: `<ak-log app="__NAME__">`. The app writes with `eprintln!`; only an
   administrator may read it.
 - Live video: `<ak-live resolutions="camera" codecs="camera">` asks the camera which sizes and

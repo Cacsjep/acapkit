@@ -846,7 +846,7 @@
         {
           "name": "name",
           "type": "string",
-          "description": "Which icon: search, close, check, warn, back, next, info, copy, refresh, down, plus, minus, eye, eyeoff, more, play, pause, fullscreen, fullscreenexit, camera, sound, soundoff, chart, cog, trash, sun, moon, spinner."
+          "description": "Which icon: search, close, check, warn, back, next, info, copy, refresh, down, plus, minus, eye, eyeoff, more, play, pause, fullscreen, fullscreenexit, camera, sound, soundoff, chart, cog, download, upload, folder, trash, sun, moon, spinner."
         },
         {
           "name": "label",
@@ -1735,6 +1735,115 @@
       ],
       "keyboard": "Tab reaches the search, the choice, the buttons and the list; the list scrolls with the arrow keys.",
       "example": "<ak-log app=\"myapp\"></ak-log>"
+    },
+    {
+      "tag": "ak-files",
+      "purpose": "The files a user brings to the app (clips, pictures, lists): listed with size and time, added with a button or by dropping them on the list, sent in pieces with progress, renamed, removed and fetched again. The app sets the limits.",
+      "level": "admin",
+      "crate": "acapkit-data",
+      "routes": [
+        {
+          "method": "GET",
+          "path": "api/admin/files",
+          "answer": "{ \"files\": [ { \"name\", \"size\", \"time\" } ], \"used\": bytes, \"limits\": { \"file\", \"total\", \"count\", \"piece\", \"endings\": [] } }. Added by acapkit_data::file_routes."
+        },
+        {
+          "method": "GET",
+          "path": "api/admin/files/<name>",
+          "answer": "The file, as a download."
+        },
+        {
+          "method": "PUT",
+          "path": "api/admin/files/<name>?at=<bytes>&size=<bytes>",
+          "answer": "Body: one piece of the file, limits.piece bytes at most, starting at `at`. Answers { \"have\": bytes }. The file is listed once its last piece came. 413 with a sentence when a limit is reached."
+        },
+        {
+          "method": "POST",
+          "path": "api/admin/files/<name>?to=<new name>",
+          "answer": "Renames. 409 when the new name is taken."
+        },
+        {
+          "method": "DELETE",
+          "path": "api/admin/files/<name>",
+          "answer": "Removes the file."
+        }
+      ],
+      "attributes": [
+        {
+          "name": "src",
+          "type": "string",
+          "default": "api/admin/files",
+          "description": "Where the files are listed and changed. From a page in ui/ it is \"../api/admin/files\"."
+        },
+        {
+          "name": "readonly",
+          "type": "boolean",
+          "description": "Lists and lets download only. For a page of a lower level, with src at the address that level may read."
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "description": "Not shown; kept for the page's own use."
+        }
+      ],
+      "properties": [
+        {
+          "name": "files",
+          "type": "{ name, size, time }[]",
+          "readonly": true,
+          "description": "The finished files; time in seconds since 1970."
+        },
+        {
+          "name": "limits",
+          "type": "{ file, total, count, piece, endings } | null",
+          "readonly": true,
+          "description": "What the folder may hold, as the app said."
+        }
+      ],
+      "methods": [
+        {
+          "name": "reload()",
+          "returns": "Promise<void>",
+          "description": "Reads the list again."
+        },
+        {
+          "name": "upload(files)",
+          "description": "Sends files, as from a file input or a drop. Each is checked against the limits before anything is sent."
+        }
+      ],
+      "events": [
+        {
+          "name": "loaded",
+          "detail": "files",
+          "description": "The list was read."
+        },
+        {
+          "name": "change",
+          "detail": "files",
+          "description": "The user added, renamed or removed a file, and the app has done it."
+        },
+        {
+          "name": "error",
+          "detail": "string",
+          "description": "Something failed or was refused. The detail is a sentence for the user; the list shows it too."
+        }
+      ],
+      "slots": [],
+      "parts": [],
+      "states": [
+        "reading",
+        "files",
+        "no files yet",
+        "sending with progress",
+        "a file refused before sending",
+        "a file refused by the app",
+        "renaming",
+        "dropping files on it",
+        "read only",
+        "listing failed"
+      ],
+      "keyboard": "Tab reaches \"Add files\" and each file's buttons. Remove asks by a second press. While renaming, Enter keeps the name and Escape gives up.",
+      "example": "<ak-files src=\"../api/admin/files\"></ak-files>"
     },
     {
       "tag": "ak-event-picker",

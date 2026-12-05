@@ -22,7 +22,8 @@ export function get(path, { signal } = {}) {
 }
 
 /**
- * A request that changes something: POST, PUT or DELETE. `data`, when given, is sent as JSON.
+ * A request that changes something: POST, PUT or DELETE. `data`, when given, is sent as JSON;
+ * a Blob (a file or a piece of one) is sent as its bytes.
  * Answers and failures are as with `get`.
  */
 export function send(method, path, data, { signal } = {}) {
@@ -65,10 +66,11 @@ async function ask(method, path, data, signal) {
   }
   const url = method === 'GET' ? path + (path.includes('?') ? '&' : '?') + 'n=' + Date.now().toString(36) : path;
   const headers = { Accept: 'application/json' };
-  if (data !== undefined) headers['Content-Type'] = 'application/json';
+  const bytes = typeof Blob !== 'undefined' && data instanceof Blob;
+  if (data !== undefined) headers['Content-Type'] = bytes ? 'application/octet-stream' : 'application/json';
   let res;
   try {
-    res = await fetch(url, { method, signal, cache: 'no-store', headers, body: data === undefined ? undefined : JSON.stringify(data) });
+    res = await fetch(url, { method, signal, cache: 'no-store', headers, body: data === undefined ? undefined : bytes ? data : JSON.stringify(data) });
   } catch (e) {
     if (e.name === 'AbortError') throw e;
     throw new Error('The camera did not answer');

@@ -87,6 +87,10 @@ pub enum Answer {
     Full(Response),
     /// The handler gets the socket after the response head was sent (Server-Sent Events).
     Stream(Box<dyn FnOnce(&mut TcpStream) + Send>),
+    /// A file of the camera's disk, sent as a download piece by piece, so that a large one never
+    /// has to fit into memory. It is always sent as bytes to keep (never as a page the browser
+    /// would show), whatever its name says: a file a user brought must not run as a page of the camera.
+    File(std::path::PathBuf),
 }
 
 pub fn serve<H>(addr: &str, handler: H) -> std::io::Result<()>
@@ -137,6 +141,22 @@ fn connection(mut stream: TcpStream, handler: &dyn Fn(Request) -> Answer) {
             let _ = stream.set_write_timeout(Some(Duration::from_secs(10)));
             if stream.write_all(head.as_bytes()).is_ok() {
                 run(&mut stream);
+            }
+        }
+        Answer::File(path) => {
+            let opened = std::fs::File::open(&path).and_then(|file| file.metadata().map(|meta| (file, meta)));
+            match opened {
+                Ok((mut file, meta)) if meta.is_file() => {
+                    let head = format!("HTTP/1.1 200 OK\r\nContent-Type: application/octet-stream\r\nContent-Length: {}\r\nContent-Disposition: attachment\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nConnection: close\r\n\r\n", meta.len());
+                    // A reader that stops taking data must not hold the file open forever.
+                    let _ = stream.set_write_timeout(Some(Duration::from_secs(30)));
+                    if stream.write_all(head.as_bytes()).is_ok() {
+                        let _ = std::io::copy(&mut file, &mut stream);
+                    }
+                }
+                _ => {
+                    let _ = write(&mut stream, &Response::json(404, "{\"error\":\"There is no such file\"}"));
+                }
             }
         }
     }

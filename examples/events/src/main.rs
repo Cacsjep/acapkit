@@ -16,8 +16,9 @@
 //!   GET  api/view/settings     the settings, to look at
 //!   GET  api/admin/settings    the settings, for <ak-params>
 //!   PUT  api/admin/settings    changes settings
+//!   GET  api/admin/files       the user's files, for <ak-files>; PUT, POST and DELETE change them
 
-use acapkit_data::{Field, Folder, Settings};
+use acapkit_data::{Field, Files, Folder, Limits, Settings};
 use acapkit_event::{Events, Source};
 use acapkit_http::{document, error, ok, App, Level};
 use acapkit_json as json;
@@ -61,8 +62,14 @@ fn main() {
     let count = AtomicI32::new(0);
 
     // Settings are kept in the app's data folder. Where that cannot be used they live in memory.
+    let mut files = None;
     let settings = match Folder::app() {
         Ok(folder) => {
+            // The user's files live beside the settings, 16 MB at most together in this example.
+            files = Files::open(&folder, "files").map_err(|why| missing.push(("files".to_string(), why))).ok().map(|f| Arc::new(f.limits(Limits { file: 8 * 1024 * 1024, total: 16 * 1024 * 1024, count: 20, endings: Vec::new() })));
+            if let Some(files) = &files {
+                files.tidy();
+            }
             let (settings, wrong) = Settings::open(fields(), &folder, "settings.json");
             if let Some(wrong) = wrong {
                 eprintln!("{wrong}");
@@ -111,6 +118,11 @@ fn main() {
     let app = acapkit_event::routes(app, Level::Operator, Source { vapix, events, stand_in: Some(STAND_IN.to_string()) });
     // The two routes behind <ak-params>.
     let app = acapkit_data::routes(app, Level::Viewer, Level::Admin, settings);
+    // The routes behind <ak-files>, when the data folder can be used.
+    let app = match files {
+        Some(files) => acapkit_data::file_routes(app, Level::Viewer, Level::Admin, files),
+        None => app,
+    };
     if let Err(e) = app.run() {
         eprintln!("akevents could not start: {e}");
         std::process::exit(1);
