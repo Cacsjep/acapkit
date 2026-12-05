@@ -112,6 +112,9 @@ ${complaints}`); }
     // A state is a tone: no dot, and at the end of a strip the badge is a pocket in that tone.
     check(await ev(`(() => { const [plain, on, warn, bad] = [...document.querySelectorAll('#badges .badge')]; const bg = (e) => getComputedStyle(e).backgroundColor; const ink = (e) => getComputedStyle(e).color; return getComputedStyle(on, '::before').content === 'none' && new Set([bg(plain), bg(on), bg(warn), bg(bad)]).size === 4 && new Set([ink(on), ink(warn), ink(bad)]).size === 3 && ink(on) !== ink(plain) && plain.offsetHeight === 28; })()`), 'a badge says its state with a tone: fill and words in the colour, no dot');
     check(await ev(`(() => { const rows = [...document.querySelectorAll('#badgerows .row')]; const panel = getComputedStyle(rows[0].closest('.surface')).backgroundColor; return rows.every((r) => { const b = r.lastElementChild; const box = b.getBoundingClientRect(); const of = r.getBoundingClientRect(); const cs = getComputedStyle(b); return Math.round(box.right) === Math.round(of.right) && Math.round(box.height) === Math.round(of.height) && cs.borderTopLeftRadius === '24px' && cs.borderTopRightRadius === '0px'; }) && getComputedStyle(rows[3].lastElementChild).backgroundColor === panel && getComputedStyle(rows[0].lastElementChild).backgroundColor !== panel; })()`), 'at the end of a strip a badge is a pocket of its own: full height, rounded where it meets the strip, plain without a tone');
+    // The colours below are those of the dark theme; a first visit may have followed the system into the light one.
+    await ev(`document.documentElement.removeAttribute('data-theme')`);
+    await sleep(500);
     check(await ev(`(() => { const of = (c, sel) => getComputedStyle(document.querySelector('[data-contrast=' + c + '] ' + sel)).backgroundColor; const panel = getComputedStyle(document.querySelector('[data-contrast=default]').closest('.surface')).backgroundColor; return ['default', 'strong', 'high'].map((c) => of(c, '.row')).join('|') === 'rgb(12, 12, 12)|rgb(22, 22, 24)|rgb(30, 30, 33)' && ['default', 'strong', 'high'].every((c) => of(c, '.row > ak-select') === panel && of(c, '.cut.end') === panel) && of('high', '.go') === 'rgb(45, 45, 50)'; })()`), 'contrast="strong" and "high" lift the strips and the faces; the pocket keeps the colour of the surface');
     await ev(`document.getElementById('badges').scrollIntoView({ block: 'start' })`);
     await shot('design-badges');
@@ -922,6 +925,15 @@ ${complaints}`); }
     await click(`[...document.querySelectorAll('#side a')].find((a) => a.textContent === 'ak-select')`);
     await until(`location.hash === '#elements/ak-select' && document.querySelector('#side [aria-current]')?.textContent === 'ak-select' && Math.abs(document.getElementById('el-ak-select').getBoundingClientRect().top - document.querySelector('.scroll').getBoundingClientRect().top) < 120`, 'the jump to an element');
     check(true, 'the list at the left jumps to an element and marks it');
+    // The list follows the screen: scrolled with the wheel, the element at the top is the marked one.
+    await send('Input.dispatchMouseEvent', { type: 'mouseWheel', x: 640, y: 400, deltaX: 0, deltaY: 1 });
+    await ev(`document.getElementById('el-ak-slider').scrollIntoView({ block: 'start' })`);
+    await until(`document.querySelector('#side [aria-current]')?.textContent === 'ak-slider' && location.hash === '#elements/ak-select'`, 'the list to follow the screen');
+    await ev(`document.querySelector('.scroll').scrollTop = 0`);
+    await until(`document.querySelector('#side [aria-current]')?.textContent === 'All elements'`, 'the list to go back to the top');
+    check(true, 'the list at the left follows the screen while the page is scrolled');
+    await ev(`[...document.querySelectorAll('#side a')].find((a) => a.textContent === 'ak-files').scrollIntoView({ block: 'center' })`);
+    await sleep(200);
     await click(`[...document.querySelectorAll('#side a')].find((a) => a.textContent === 'ak-files')`);
     await until(`location.hash === '#ak-files' && !!document.querySelector('ak-files [data-do=add]')`, 'the jump to a component');
     check(await ev(`document.querySelector('#side [aria-current]').textContent === 'ak-files'`), 'and to a component');

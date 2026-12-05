@@ -11,7 +11,7 @@
 //! - AXIS OS 12.11 or later, and a manifest with `schemaVersion` 2.2.0 or later.
 //! - `resources.deviceDataHub.enabled` in the manifest: `App::data_hub()` writes it.
 //! - For a topic of its own, an entry in the access list that says who may do what with it:
-//!   `App::data_hub_access(..)`. Topic names start with a domain turned round that is yours
+//!   `App::data_hub_topic(..)`. Topic names start with a domain turned round that is yours
 //!   (`com.example.myapp.state.v1`); `com.axis` belongs to Axis.
 //!
 //! ```no_run

@@ -346,12 +346,36 @@ function paintSide(page, part) {
   document.querySelector('#side [aria-current]')?.scrollIntoView({ block: 'nearest' });
 }
 
+// The list follows the screen: on the elements page the element at the top of the view is the
+// marked one. After a press on the list the pressed one stays marked until the user scrolls.
+let held = false;
+let asked = 0;
+function follow() {
+  asked = 0;
+  if (held || shownPage?.id !== 'elements') return;
+  const view = document.querySelector('.scroll');
+  const top = view.getBoundingClientRect().top + 90;
+  const end = view.scrollTop + view.clientHeight >= view.scrollHeight - 2;
+  const parts = [...document.querySelectorAll('section.element')];
+  const at = end ? parts.at(-1) : parts.filter((s) => s.getBoundingClientRect().top <= top).at(-1);
+  const href = at ? `#elements/${at.id.slice(3)}` : '#elements';
+  const now = document.querySelector('#side [aria-current]');
+  if (now?.getAttribute('href') === href) return;
+  now?.removeAttribute('aria-current');
+  const next = [...document.querySelectorAll('#side a')].find((a) => a.getAttribute('href') === href);
+  next?.setAttribute('aria-current', 'true');
+  next?.scrollIntoView({ block: 'nearest' });
+}
+document.querySelector('.scroll').addEventListener('scroll', () => { asked ||= requestAnimationFrame(follow); }, { passive: true });
+for (const kind of ['wheel', 'touchmove', 'pointerdown', 'keydown']) document.querySelector('.scroll').addEventListener(kind, (e) => { if (!e.target.closest?.('#side')) held = false; }, { passive: true });
+
 let shownPage = null;
 function show() {
   // "#elements/ak-select" is the elements page, scrolled to that element.
   const [id, part] = (decodeURIComponent(location.hash.slice(1)) || 'design').split('/');
   const page = pages.find((p) => p.id === id) || pages[0];
   paintSide(page, part);
+  held = !!part;
   if (page === shownPage && part) return document.getElementById(`el-${part}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   shownPage = page;
   document.getElementById('page').innerHTML = page.html();
