@@ -14,7 +14,9 @@
 //! event marked `aev:isProperty` has exactly one such key, and no other event has one.
 
 mod send;
-pub use send::{Builder, Declared, Events, Value};
+mod service;
+pub use service::{routes, Source};
+pub use send::{Arrived, Builder, Declared, Events, Subscription, Value};
 
 use acapkit_json as json;
 use acapkit_vapix::Vapix;
@@ -77,6 +79,28 @@ impl Event {
         }
         for key in &self.keys {
             out.push((key.name.clone(), None));
+        }
+        out
+    }
+
+    /// The filter for a subscription to this event with chosen values. `chosen` holds key and
+    /// value as text (from a query); each is turned into the type of its key. A key that is not
+    /// chosen, or chosen as an empty text, matches any value.
+    pub fn filter_with(&self, chosen: &[(String, String)]) -> Vec<(String, Option<Value>)> {
+        let mut out = Vec::new();
+        for (name, value) in self.filter() {
+            let key = self.keys.iter().find(|k| k.name == name);
+            let value = match key {
+                // A part of the topic.
+                None => value.map(Value::Text),
+                Some(key) => chosen.iter().find(|(k, v)| *k == name && !v.is_empty()).and_then(|(_, text)| match key.kind.as_str() {
+                    "boolean" => Some(Value::Bool(matches!(text.as_str(), "true" | "1" | "yes" | "on"))),
+                    "int" | "integer" | "long" | "short" => text.parse().ok().map(Value::Int),
+                    "double" | "float" => text.parse().ok().map(Value::Double),
+                    _ => Some(Value::Text(text.clone())),
+                }),
+            };
+            out.push((name, value));
         }
         out
     }
@@ -327,6 +351,16 @@ mod tests {
         assert!(events[3].keys.is_empty() && !events[3].has_state());
         // A property whose keys are not marked (an older system): its boolean data key is taken.
         assert_eq!(events[4].state_key.as_deref(), Some("on"));
+    }
+
+    #[test]
+    fn chosen_values_get_the_type_of_their_key() {
+        let events = parse(ANSWER);
+        let filter = events[0].filter_with(&[("port".into(), "2".into()), ("active".into(), "".into()), ("other".into(), "x".into())]);
+        assert_eq!(filter[0], ("tns1:topic0".to_string(), Some(Value::Text("Device".into()))));
+        assert_eq!(filter[3], ("port".to_string(), Some(Value::Int(2))));
+        assert_eq!(filter[4], ("active".to_string(), None));
+        assert_eq!(filter.len(), 5);
     }
 
     #[test]

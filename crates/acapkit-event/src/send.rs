@@ -24,15 +24,17 @@
 //! each send carries its own set.
 
 use acapkit_dl::library;
-use acapkit_glib::{main_loop, take_error, GError};
-use std::collections::HashSet;
+use acapkit_glib::{main_loop, take_error, take_string, GError};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::ffi::{c_char, c_int, c_uint, c_void, CStr, CString};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Condvar, Mutex};
 use std::time::{Duration, Instant};
 
 type Ptr = *mut c_void;
 type Failure = *mut *mut GError;
 type OnDeclared = unsafe extern "C" fn(c_uint, *mut c_void);
+type OnEvent = unsafe extern "C" fn(c_uint, Ptr, *mut c_void);
+type OnUnsubscribed = unsafe extern "C" fn(c_uint, *mut c_void, *mut GError);
 
 // AXEventValueType.
 const INT: c_int = 0;
@@ -54,6 +56,23 @@ library! {
         fn ax_event_handler_declare(Ptr, Ptr, c_int, *mut c_uint, Option<OnDeclared>, *mut c_void, Failure) -> c_int;
         fn ax_event_handler_undeclare(Ptr, c_uint, Failure) -> c_int;
         fn ax_event_handler_send_event(Ptr, c_uint, Ptr, Failure) -> c_int;
+        fn ax_event_handler_subscribe(Ptr, Ptr, *mut c_uint, OnEvent, *mut c_void, Failure) -> c_int;
+        fn ax_event_handler_unsubscribe_and_notify(Ptr, c_uint, Option<OnUnsubscribed>, *mut c_void, Failure) -> c_int;
+        fn ax_event_get_key_value_set(Ptr) -> *const c_void;
+        fn ax_event_get_time_stamp2(Ptr) -> Ptr;
+        fn ax_event_key_value_set_get_value_type(*const c_void, *const c_char, *const c_char, *mut c_int, Failure) -> c_int;
+        fn ax_event_key_value_set_get_integer(*const c_void, *const c_char, *const c_char, *mut c_int, Failure) -> c_int;
+        fn ax_event_key_value_set_get_boolean(*const c_void, *const c_char, *const c_char, *mut c_int, Failure) -> c_int;
+        fn ax_event_key_value_set_get_double(*const c_void, *const c_char, *const c_char, *mut f64, Failure) -> c_int;
+        fn ax_event_key_value_set_get_string(*const c_void, *const c_char, *const c_char, *mut *mut c_char, Failure) -> c_int;
+    }
+}
+
+library! {
+    /// The two functions that read a time stamp.
+    Dates {
+        fn g_date_time_to_unix(Ptr) -> i64;
+        fn g_date_time_get_microsecond(Ptr) -> c_int;
     }
 }
 
@@ -110,6 +129,7 @@ unsafe extern "C" fn on_declared(_declaration: c_uint, user_data: *mut c_void) {
 
 struct Inner {
     lib: AxEvent,
+    dates: Dates,
     handler: Ptr,
     /// One call into the library at a time.
     turn: Mutex<()>,
@@ -168,6 +188,12 @@ impl Set<'_> {
         Ok(())
     }
 
+    /// As `add`, for a key that is a C string already and a namespace that may be null.
+    unsafe fn add_spaced(&self, key: &CStr, space: *const c_char, value: &Value) -> Result<(), String> {
+        let space = (!space.is_null()).then(|| CStr::from_ptr(space));
+        self.add(&key.to_string_lossy(), space, value)
+    }
+
     /// Nice names only help a person read the list of events: a failure here is no failure of the declaration.
     unsafe fn nice(&self, key: &str, space: Option<&CStr>, key_name: Option<&str>, value_name: Option<&str>) {
         let key = c(key);
@@ -186,11 +212,12 @@ impl Events {
         }
         main_loop()?;
         let lib = AxEvent::open("libaxevent.so.1")?;
+        let dates = Dates::open("libglib-2.0.so.0")?;
         let handler = unsafe { (lib.ax_event_handler_new)() };
         if handler.is_null() {
             return Err("ax_event_handler_new gave no handler".into());
         }
-        Ok(Events(Arc::new(Inner { lib, handler, turn: Mutex::new(()), app: app.into(), app_nice: nice.into() })))
+        Ok(Events(Arc::new(Inner { lib, dates, handler, turn: Mutex::new(()), app: app.into(), app_nice: nice.into() })))
     }
 
     /// An event with a state, on or off. Its state key is the boolean `active`, off at the start.
@@ -382,6 +409,241 @@ impl Declared {
     }
 }
 
+// ---- Subscriptions ----
+
+/// An event that arrived.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Arrived {
+    /// When it happened, in milliseconds since 1970.
+    pub time: f64,
+    /// The keys of the filter with the values the event carries. A key the event does not have is left out.
+    pub values: Vec<(String, Value)>,
+}
+
+impl Arrived {
+    pub fn value(&self, key: &str) -> Option<&Value> {
+        self.values.iter().find(|(k, _)| k == key).map(|(_, v)| v)
+    }
+
+    /// `{"time": <ms>, "values": {"key": value, ...}}`
+    pub fn to_json(&self) -> String {
+        let values: Vec<String> = self
+            .values
+            .iter()
+            .map(|(k, v)| {
+                let value = match v {
+                    Value::Bool(b) => b.to_string(),
+                    Value::Int(i) => i.to_string(),
+                    Value::Double(d) if d.is_finite() => d.to_string(),
+                    Value::Double(_) => "null".into(),
+                    Value::Text(t) => acapkit_json::string(t),
+                };
+                format!("{}:{}", acapkit_json::string(k), value)
+            })
+            .collect();
+        format!("{{\"time\":{},\"values\":{{{}}}}}", self.time.round(), values.join(","))
+    }
+}
+
+/// A key as the filter names it (`tnsaxis:topic1`, `port`) and as the library wants it.
+struct FilterKey {
+    name: String,
+    key: CString,
+    space: Option<CString>,
+}
+
+struct Shared {
+    events: Events,
+    keys: Vec<FilterKey>,
+    queue: Mutex<VecDeque<Arrived>>,
+    arrived: Condvar,
+}
+
+/// The subscriptions by our own number. A callback gets a number, never a pointer.
+static SUBSCRIPTIONS: Mutex<Option<HashMap<usize, Arc<Shared>>>> = Mutex::new(None);
+/// The most events that wait in one subscription; the oldest goes when a new one comes.
+const QUEUE: usize = 256;
+
+unsafe extern "C" fn on_event(_subscription: c_uint, event: Ptr, user_data: *mut c_void) {
+    let shared = SUBSCRIPTIONS.lock().unwrap().as_ref().and_then(|all| all.get(&(user_data as usize)).cloned());
+    let Some(shared) = shared else { return };
+    let inner = &shared.events.0;
+    let copy = read(inner, event, &shared.keys);
+    // The receiver of the callback frees the event.
+    (inner.lib.ax_event_free)(event);
+    let mut queue = shared.queue.lock().unwrap();
+    if queue.len() >= QUEUE {
+        queue.pop_front();
+    }
+    queue.push_back(copy);
+    shared.arrived.notify_all();
+}
+
+unsafe extern "C" fn on_unsubscribed(_subscription: c_uint, _user_data: *mut c_void, error: *mut GError) {
+    if !error.is_null() {
+        // The error is ours to free.
+        eprintln!("events: unsubscribe: {}", take_error(error).1);
+    }
+}
+
+/// Copies the values of `keys` out of a native event. Runs on the GLib thread.
+unsafe fn read(inner: &Inner, event: Ptr, keys: &[FilterKey]) -> Arrived {
+    let lib = &inner.lib;
+    let set = (lib.ax_event_get_key_value_set)(event);
+    let mut values = Vec::new();
+    for k in keys {
+        let (key, space) = (k.key.as_ptr(), k.space.as_ref().map_or(std::ptr::null(), |s| s.as_ptr()));
+        let mut kind: c_int = -1;
+        let mut e = std::ptr::null_mut();
+        if set.is_null() || (lib.ax_event_key_value_set_get_value_type)(set, key, space, &mut kind, &mut e) == 0 {
+            // The event does not have this key.
+            if !e.is_null() {
+                take_error(e);
+            }
+            continue;
+        }
+        let none = std::ptr::null_mut();
+        let value = match kind {
+            INT => {
+                let mut v: c_int = 0;
+                ((lib.ax_event_key_value_set_get_integer)(set, key, space, &mut v, none) != 0).then_some(Value::Int(v))
+            }
+            BOOL => {
+                let mut v: c_int = 0;
+                ((lib.ax_event_key_value_set_get_boolean)(set, key, space, &mut v, none) != 0).then_some(Value::Bool(v != 0))
+            }
+            DOUBLE => {
+                let mut v: f64 = 0.0;
+                ((lib.ax_event_key_value_set_get_double)(set, key, space, &mut v, none) != 0).then_some(Value::Double(v))
+            }
+            STRING => {
+                let mut v: *mut c_char = std::ptr::null_mut();
+                // The string is a copy that is ours to free.
+                ((lib.ax_event_key_value_set_get_string)(set, key, space, &mut v, none) != 0 && !v.is_null()).then(|| Value::Text(take_string(v)))
+            }
+            // An element item (XML) has no simple form.
+            _ => None,
+        };
+        if let Some(value) = value {
+            values.push((k.name.clone(), value));
+        }
+    }
+    // The time stamp belongs to the event (ax_event_free releases it).
+    let stamp = (lib.ax_event_get_time_stamp2)(event);
+    let time = if stamp.is_null() {
+        std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0.0, |d| d.as_secs_f64() * 1000.0)
+    } else {
+        (inner.dates.g_date_time_to_unix)(stamp) as f64 * 1000.0 + ((inner.dates.g_date_time_get_microsecond)(stamp) / 1000) as f64
+    };
+    Arrived { time, values }
+}
+
+impl Events {
+    /// Subscribes to the events that match `filter`: keys with a value must have it, keys with
+    /// `None` only say that their value is wanted. A filter comes from `Event::filter()` or from
+    /// the value of `<ak-event-picker>`. Topic keys carry their namespace: `tnsaxis:topic1`.
+    pub fn subscribe(&self, filter: &[(String, Option<Value>)]) -> Result<Subscription, String> {
+        let inner = &self.0;
+        let mut keys = Vec::new();
+        for (name, _) in filter {
+            let (space, key) = match name.split_once(':') {
+                Some((space, key)) => (Some(c(space)), key),
+                None => (None, name.as_str()),
+            };
+            if key.is_empty() {
+                return Err("A key of a filter must not be empty".into());
+            }
+            keys.push(FilterKey { name: name.clone(), key: c(key), space });
+        }
+        let number = {
+            let mut next = NEXT.lock().unwrap();
+            *next += 1;
+            *next
+        };
+        let shared = Arc::new(Shared { events: self.clone(), keys, queue: Mutex::new(VecDeque::new()), arrived: Condvar::new() });
+        // In the table before the library knows it: the first event can come during the call.
+        SUBSCRIPTIONS.lock().unwrap().get_or_insert_with(HashMap::new).insert(number, shared.clone());
+        let mut native = 0;
+        let made = unsafe {
+            let set = Set(&inner.lib, (inner.lib.ax_event_key_value_set_new)());
+            let mut result = Ok(());
+            for ((_, value), k) in filter.iter().zip(&shared.keys) {
+                let space = k.space.as_ref().map_or(std::ptr::null(), |s| s.as_ptr());
+                let mut e = std::ptr::null_mut();
+                let added = match value {
+                    // No value: any value. The library takes a null pointer with the type string.
+                    None => (inner.lib.ax_event_key_value_set_add_key_value)(set.1, k.key.as_ptr(), space, std::ptr::null(), STRING, &mut e),
+                    Some(value) => {
+                        result = set.add_spaced(&k.key, space, value);
+                        1
+                    }
+                };
+                if added == 0 {
+                    result = Err(take_error(e).1);
+                }
+                if result.is_err() {
+                    break;
+                }
+            }
+            if result.is_ok() {
+                let mut e = std::ptr::null_mut();
+                if (inner.lib.ax_event_handler_subscribe)(inner.handler, set.1, &mut native, on_event, number as *mut c_void, &mut e) == 0 {
+                    result = Err(take_error(e).1);
+                }
+            }
+            result
+        };
+        if let Err(why) = made {
+            if let Some(all) = SUBSCRIPTIONS.lock().unwrap().as_mut() {
+                all.remove(&number);
+            }
+            return Err(why);
+        }
+        // The camera takes a moment to make the subscription active and the library does not say
+        // when (measured on AXIS OS 12: 7 to 12 ms). An event sent before that is missed.
+        std::thread::sleep(Duration::from_millis(30));
+        Ok(Subscription { shared, number, native })
+    }
+}
+
+/// A running subscription. It ends when this is dropped.
+pub struct Subscription {
+    shared: Arc<Shared>,
+    number: usize,
+    native: c_uint,
+}
+
+impl Subscription {
+    /// The next event, waiting for it at most `wait`.
+    pub fn next(&self, wait: Duration) -> Option<Arrived> {
+        let until = Instant::now() + wait;
+        let mut queue = self.shared.queue.lock().unwrap();
+        loop {
+            if let Some(event) = queue.pop_front() {
+                return Some(event);
+            }
+            let left = until.saturating_duration_since(Instant::now());
+            if left.is_zero() {
+                return None;
+            }
+            queue = self.shared.arrived.wait_timeout(queue, left).unwrap().0;
+        }
+    }
+}
+
+impl Drop for Subscription {
+    fn drop(&mut self) {
+        if let Some(all) = SUBSCRIPTIONS.lock().unwrap().as_mut() {
+            all.remove(&self.number);
+        }
+        let inner = &self.shared.events.0;
+        unsafe {
+            // Not ax_event_handler_unsubscribe: it blocks on the main loop, which another thread runs.
+            (inner.lib.ax_event_handler_unsubscribe_and_notify)(inner.handler, self.native, Some(on_unsubscribed), std::ptr::null_mut(), std::ptr::null_mut());
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -390,6 +652,13 @@ mod tests {
     fn names_of_topics_and_keys_are_plain() {
         assert!(plain("DoorOpen") && plain("door_1"));
         assert!(!plain("") && !plain("Door open") && !plain("1door") && !plain("tns:x"));
+    }
+
+    #[test]
+    fn an_arrived_event_as_json() {
+        let a = Arrived { time: 1700000000123.4, values: vec![("port".into(), Value::Int(3)), ("active".into(), Value::Bool(true)), ("name".into(), Value::Text("a\"b".into()))] };
+        assert_eq!(a.to_json(), "{\"time\":1700000000123,\"values\":{\"port\":3,\"active\":true,\"name\":\"a\\\"b\"}}");
+        assert_eq!(a.value("port"), Some(&Value::Int(3)));
     }
 
     #[test]

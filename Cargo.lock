@@ -22,6 +22,7 @@ version = "0.1.0"
 dependencies = [
  "acapkit-dl",
  "acapkit-glib",
+ "acapkit-http",
  "acapkit-json",
  "acapkit-vapix",
 ]

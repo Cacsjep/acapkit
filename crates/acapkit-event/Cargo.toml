@@ -8,5 +8,6 @@ license.workspace = true
 [dependencies]
 acapkit-dl.workspace = true
 acapkit-glib.workspace = true
+acapkit-http.workspace = true
 acapkit-json.workspace = true
 acapkit-vapix.workspace = true
