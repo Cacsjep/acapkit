@@ -1267,12 +1267,12 @@
         {
           "name": "resolutions",
           "type": "string",
-          "description": "Sizes the user may choose from, separated by commas. Without it the source button offers no sizes."
+          "description": "Sizes the user may choose from, separated by commas, or \"camera\": then the camera is asked which sizes the channel has. Without it the source button offers no sizes."
         },
         {
           "name": "codecs",
           "type": "string",
-          "description": "Codecs the user may choose from, separated by commas, such as \"h264,h265\". Only those the browser can decode are offered."
+          "description": "Codecs the user may choose from, separated by commas, such as \"h264,h265\", or \"camera\": then the camera is asked which it has. Only those the browser can decode are offered."
         },
         {
           "name": "path",
@@ -1463,7 +1463,7 @@
         "without controls"
       ],
       "keyboard": "Tab reaches the picture and each control. On the picture: Space plays or stops, F full screen, S figures, + and - zoom, 0 shows all, arrow keys move a zoomed picture.",
-      "example": "<ak-live resolutions=\"1920x1080,1280x720,640x360\"></ak-live>"
+      "example": "<ak-live resolutions=\"camera\" codecs=\"camera\"></ak-live>"
     },
     {
       "tag": "ak-draw",

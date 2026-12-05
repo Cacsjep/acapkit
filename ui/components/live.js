@@ -5,6 +5,7 @@
 import { Base, define, esc, fire, sheet } from '../core/dom.js';
 import { icon } from '../core/icons.js';
 import { openPopup } from '../core/popup.js';
+import { DEMO_PROPS, PROPS_PATH, imageProps } from './live/props.js';
 
 const styles = sheet(`
   :host { display: block; position: relative; color: #fff; font: 13px/1.3 var(--font); letter-spacing: -0.01em; }
@@ -96,8 +97,8 @@ export class Live extends Base {
       { name: 'codec', type: '"h264" | "h265"', default: 'h264', description: 'The kind of video to ask for.' },
       { name: 'profile', type: 'string', description: 'The name of a stream profile on the camera. Its settings then count before the others.' },
       { name: 'fps', type: 'number', description: 'Pictures per second to ask for. Without it the camera sends its default.' },
-      { name: 'resolutions', type: 'string', description: 'Sizes the user may choose from, separated by commas. Without it the source button offers no sizes.' },
-      { name: 'codecs', type: 'string', description: 'Codecs the user may choose from, separated by commas, such as "h264,h265". Only those the browser can decode are offered.' },
+      { name: 'resolutions', type: 'string', description: 'Sizes the user may choose from, separated by commas, or "camera": then the camera is asked which sizes the channel has. Without it the source button offers no sizes.' },
+      { name: 'codecs', type: 'string', description: 'Codecs the user may choose from, separated by commas, such as "h264,h265", or "camera": then the camera is asked which it has. Only those the browser can decode are offered.' },
       { name: 'path', type: '"auto" | "worker" | "mjpeg"', default: 'auto', description: 'How the picture is shown. "worker" decodes in a worker with WebCodecs and needs HTTPS; "mjpeg" works everywhere. "auto" takes the best that works and falls back.' },
       { name: 'paused', type: 'boolean', description: 'It does not start by itself.' },
       { name: 'fit', type: '"contain" | "cover"', default: 'contain', description: 'Whether the whole picture is shown with bars, or the element is filled and the picture cut.' },
@@ -144,7 +145,7 @@ export class Live extends Base {
     ],
     states: ['playing', 'controls below', 'connecting', 'stream lost and trying again', 'not allowed', 'codec not supported', 'stopped', 'with figures', 'zoomed', 'with an overlay', 'without controls'],
     keyboard: 'Tab reaches the picture and each control. On the picture: Space plays or stops, F full screen, S figures, + and - zoom, 0 shows all, arrow keys move a zoomed picture.',
-    example: '<ak-live resolutions="1920x1080,1280x720,640x360"></ak-live>',
+    example: '<ak-live resolutions="camera" codecs="camera"></ak-live>',
   };
 
   static observedAttributes = ['channel', 'resolution', 'codec', 'profile', 'fps', 'resolutions', 'codecs', 'path', 'paused', 'fit', 'fill', 'hide', 'no-controls', 'bar', 'wheel-zoom', 'label', 'socket', 'demo'];
@@ -171,6 +172,8 @@ export class Live extends Base {
   #shots = new Map();
   #shotId = 0;
   #codecsOk = null; // the offered codecs this browser can decode
+  #cam = null; // what the camera said about its sizes and codecs, once asked
+  #camFor = ''; // the channel that answer is for
 
   constructor() {
     super();
@@ -247,7 +250,8 @@ export class Live extends Base {
     if (['channel', 'resolution', 'codec', 'profile', 'fps', 'path', 'socket', 'demo'].includes(name)) {
       if (name !== 'path' && name !== 'socket' && name !== 'demo') fire(this, 'sourcechange', this.source);
       if (this.#wanted) this.#start();
-    } else if (name === 'codecs') this.#checkCodecs();
+    } else if (name === 'codecs' || name === 'resolutions') this.#checkCodecs();
+    if (name === 'channel') this.#checkCodecs();
     else if (name === 'fit' || name === 'fill') this.#place();
     this.#paint();
   }
@@ -321,9 +325,35 @@ export class Live extends Base {
     return !!(globalThis.VideoDecoder && globalThis.Worker && globalThis.OffscreenCanvas && HTMLCanvasElement.prototype.transferControlToOffscreen && globalThis.isSecureContext);
   }
 
+  /** Asks the camera for its sizes and codecs, when a list is "camera". Once per channel. */
+  async #askCamera() {
+    const channel = this.getAttribute('channel') || '1';
+    if (this.getAttribute('resolutions') !== 'camera' && this.getAttribute('codecs') !== 'camera') return;
+    if (this.#cam && this.#camFor === channel) return;
+    this.#camFor = channel;
+    this.#cam = { codecs: [], sizes: {} };
+    try {
+      let text = DEMO_PROPS;
+      if (!this.hasAttribute('demo')) {
+        const res = await fetch(PROPS_PATH, { cache: 'no-store' });
+        if (!res.ok) throw new Error(String(res.status));
+        text = await res.text();
+      }
+      if (this.#camFor === channel) this.#cam = imageProps(text, channel);
+    } catch { /* the lists stay empty: the picture plays, there is only nothing to choose */ }
+  }
+
+  /** The sizes the user may choose from, for the codec that plays. */
+  #sizes() {
+    if (this.getAttribute('resolutions') !== 'camera') return list(this.getAttribute('resolutions'));
+    const s = this.#cam?.sizes || {};
+    return (this.#path === 'mjpeg' ? s.jpeg : s[this.source.codec]) || s.h264 || [];
+  }
+
   /** Which of the offered codecs this browser decodes, so the list shows no dead ends. */
   async #checkCodecs() {
-    const offered = list(this.getAttribute('codecs')).map((c) => c.toLowerCase());
+    await this.#askCamera();
+    const offered = this.getAttribute('codecs') === 'camera' ? this.#cam?.codecs || [] : list(this.getAttribute('codecs')).map((c) => c.toLowerCase());
     const sample = { h264: 'avc1.640028', h265: 'hev1.1.6.L120.B0' };
     const ok = [];
     for (const c of offered) {
@@ -623,7 +653,7 @@ export class Live extends Base {
 
   #openMenu(button) {
     const s = this.source;
-    const sizes = list(this.getAttribute('resolutions'));
+    const sizes = this.#sizes();
     const codecs = this.#codecsOk || [];
     const row = (set, value, label, on) => `<button class="opt" type="button" role="menuitemradio" aria-checked="${on}" data-set="${set}" data-value="${esc(value)}"><span>${esc(label)}</span>${icon('check')}</button>`;
     this.#$.menu.innerHTML = (sizes.length ? `<h4>Resolution</h4>${sizes.map((r) => row('resolution', r, r.replace('x', ' x '), r === s.resolution)).join('')}` : '')
@@ -688,8 +718,8 @@ export class Live extends Base {
     fs.setAttribute('aria-label', full ? 'Leave full screen' : 'Full screen');
     if (!document.fullscreenEnabled) fs.hidden = true;
     // The source button is there only when there is something to choose.
-    const choices = list(this.getAttribute('resolutions')).length + ((this.#codecsOk || []).length > 1 ? 1 : 0);
-    if (!choices || this.#path === 'mjpeg' && !list(this.getAttribute('resolutions')).length) root.querySelector('[data-do="source"]').hidden = true;
+    const choices = this.#sizes().length + ((this.#codecsOk || []).length > 1 ? 1 : 0);
+    if (!choices || this.#path === 'mjpeg' && !this.#sizes().length) root.querySelector('[data-do="source"]').hidden = true;
     root.querySelector('[data-do="snapshot"]').disabled = !this.#pic.width;
   }
 

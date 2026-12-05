@@ -457,7 +457,7 @@ ${complaints}`); }
 
     console.log('Live view');
     await ev(`location.hash = '#ak-live'`);
-    await until(`document.querySelectorAll('ak-live').length === 7`, 'the live page');
+    await until(`document.querySelectorAll('ak-live').length === 8`, 'the live page');
     const L = (i) => `document.querySelectorAll('ak-live')[${i}]`;
     const LS = (i, sel) => `${L(i)}.shadowRoot.querySelector(${JSON.stringify(sel)})`;
     await until(`${L(0)}.state === 'playing' && ${L(0)}.size.width === 1280`, 'the test picture');
@@ -499,6 +499,19 @@ ${complaints}`); }
     await until(`${L(6)}.state === 'playing'`, 'play() from other code');
     check(true, 'play() starts it from other code');
     await shot('live-states');
+
+    // Sizes and codecs read from the camera (here: from the stand-in answer).
+    check(await ev(`import('../ui/components/live/props.js').then((m) => { const p = m.imageProps('root.Properties.Image.Format=jpeg,h264\\r\\nroot.Properties.Image.Resolution=640x360,1920x1080,640x360\\nroot.Properties.Image.I1.H264.Resolution=800x600,1280x720', 1); const q = m.imageProps('root.Properties.Image.Format=jpeg,h264\\nroot.Properties.Image.Resolution=640x360\\nroot.Properties.Image.I1.H264.Resolution=800x600,1280x720', 2); return p.codecs.join() === 'h264' && p.sizes.h264.join() === '1920x1080,640x360' && q.sizes.h264.join() === '1280x720,800x600' && q.sizes.jpeg.join() === '640x360' && m.imageProps('', 1).sizes.h264.length === 0; })`), 'the camera\'s answer is read per channel: codecs, sizes largest first, without doubles');
+    await until(`${L(7)}.state === 'playing'`, 'the picture with lists from the camera');
+    await click(LS(7, '[data-do=source]'));
+    await until(`${LS(7, '.menu')}.matches(':popover-open')`, 'the source list from the camera');
+    check(await ev(`(() => { const o = [...${L(7)}.shadowRoot.querySelectorAll('.menu .opt')].map((x) => x.textContent.trim()); return o.join() === '1920 x 1080,1280 x 720,640 x 360,320 x 180,H.264,H.265'; })()`), 'with "camera" the source list holds what the camera has');
+    await click(`${L(7)}.shadowRoot.querySelectorAll('.menu .opt')[5]`);
+    await until(`${L(7)}.source.codec === 'h265' && ${L(7)}.state === 'playing'`, 'the other codec');
+    await click(LS(7, '[data-do=source]'));
+    await until(`${LS(7, '.menu')}.matches(':popover-open')`, 'the source list again');
+    check(await ev(`${L(7)}.shadowRoot.querySelectorAll('.menu [data-set=resolution]').length === 2`), 'the sizes follow the codec that plays');
+    await key('Escape');
 
     console.log('Draw');
     await ev(`location.hash = '#ak-draw'`);

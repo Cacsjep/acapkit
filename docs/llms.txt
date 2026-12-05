@@ -322,7 +322,7 @@ The camera's live picture with controls: play and pause, figures, resolution and
 Level: viewer. Crate: none.
 
 ```html
-<ak-live resolutions="1920x1080,1280x720,640x360"></ak-live>
+<ak-live resolutions="camera" codecs="camera"></ak-live>
 ```
 
 Attributes: channel (number), resolution (string), codec ("h264" | "h265"), profile (string), fps (number), resolutions (string), codecs (string), path ("auto" | "worker" | "mjpeg"), paused (boolean), fit ("contain" | "cover"), fill (boolean), hide (string), no-controls (boolean), bar ("over" | "below"), wheel-zoom (boolean), label (string), socket (string), demo ("playing" | "connecting" | "closed" | "denied" | "unsupported").

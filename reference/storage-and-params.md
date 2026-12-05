@@ -16,7 +16,7 @@ Sources: `microapp` (param, storage, kv, files), `video_acap` (SD card, upload o
 folder. `Settings` is a list of fields (text, number, flag, choice) with limits and defaults,
 kept in one file of the folder and changed over `GET` and `PUT api/<level>/settings`; `<ak-params>`
 builds its form from it. Measured on the dev camera (AXIS OS 12.11, December 2026): a change made
-in the form was written to `localdata/settings.json` and read back through the proxy.
+in the form was written to `localdata/settings.json` and read back through the proxy. The value was still there after the app was installed again over itself (an update keeps `localdata`).
 
 ## 1. The app's own folder: `localdata`
 

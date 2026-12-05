@@ -89,6 +89,10 @@ export async function run(dirArg, args) {
       await sleep(3500);
       console.log('live figures: ' + JSON.stringify(await ev(`${live}.stats`)));
       console.log('live size: ' + JSON.stringify(await ev(`${live}.size`)));
+      await ev(`${live}.shadowRoot.querySelector('[data-do=source]').click()`);
+      await sleep(400);
+      console.log('source list: ' + (await ev(`[...${live}.shadowRoot.querySelectorAll('.menu .opt')].map((o) => o.textContent.trim()).join(', ') || 'empty'`)));
+      for (const type of ['keyDown', 'keyUp']) await send('Input.dispatchKeyEvent', { type, key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
       console.log('live snapshot: ' + (await ev(`${live}.snapshot().then((b) => b.type + ' ' + b.size + ' bytes', (e) => 'failed: ' + e.message)`)));
       await shot(app.name + '-live-picture');
       if (process.argv.includes('--h265')) {

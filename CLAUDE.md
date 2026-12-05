@@ -116,6 +116,9 @@ add it to `template/`, not to one project. Words in the template written as `__N
 - One camera, several people and agents. Before `deploy`, `fetch`, `camcheck` or `logs`:
   `bash /g/microapp/scripts/camera-lock.sh acquire <who>`, and `release <who>` afterwards, also
   after a failure.
+- `node tools/acap.mjs camask <app> "/axis-cgi/..." --as viewer --lines 12 --env <camera.env>` asks a
+  path of the camera itself as one account: the way to find out what each level may read. Keep
+  `--lines` small, some answers are long.
 - `node tools/acap.mjs testusers <app> --env <camera.env>` makes an operator and a viewer test
   account on the camera (once); `levels` then asks every level's path as every account. Their
   passwords are random and live in `camera-users.env`, which is treated like `camera.env`.

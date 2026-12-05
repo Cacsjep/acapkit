@@ -522,6 +522,14 @@ one `streams()` call in milliseconds is not written down in either project.
 
 ### 2.5 View areas and camera numbers (NAVE, over VAPIX)
 
+*Measured on the dev camera (AXIS P3265-V, AXIS OS 12.11, December 2026):* a viewer, an operator
+and an administrator all get 200 for `param.cgi?action=list&group=Properties.Image`. The answer
+holds `Properties.Image.Format` (`jpeg,mjpeg,h264,h265`), `Properties.Image.Resolution`, and per
+view area `Properties.Image.I<n>.H264.Resolution`, `.H265.Resolution` and `.JPEG.Resolution`; a
+viewer does not get `Properties.Image.I<n>.Resolution`, the others do. `<ak-live
+resolutions="camera" codecs="camera">` reads exactly this (ui/components/live/props.js), so it
+needs no route of the app and works for every level.
+
 NAVE reads the same facts from parameters, in one `param.cgi` call for the groups
 `Image,Properties.Image` (cameravms/backend/viewareas.go:136-146):
 

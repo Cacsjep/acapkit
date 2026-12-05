@@ -50,6 +50,9 @@ node acapkit/tools/acap.mjs site .                         the website into buil
   `settings.on_change(..)` tells when the user changed something.
 - Another file the app keeps: `Folder::app()?.write("name.json", &text)` from `acapkit-data`. It
   writes beside and renames, so a power cut never leaves half a file.
+- Live video: `<ak-live resolutions="camera" codecs="camera">` asks the camera which sizes and
+  codecs it has. Shapes on the picture: `<ak-draw slot="overlay">` inside it, with `bar="below"`
+  on the live view so the controls do not cover the drawing.
 - A page: plain HTML, CSS and modules in `page/`. Paths are relative: `../api/view/...`.
 - Every control comes from the kit. Read `acapkit/docs/llms.txt` first: it lists each tag with an
   example (`<ak-switch>`, `<ak-select>`, `<ak-field>`, `<ak-number>`, `<ak-slider>`, `<ak-seg>`,
