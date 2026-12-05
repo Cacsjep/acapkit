@@ -86,6 +86,22 @@ one sentence that says what it does: `.get(Level::Operator, "events", "Lists ...
 It is then reachable at `api/op/events` and nowhere else. The build asks the app for its route
 table (`--describe`) and writes the proxy entries of `manifest.json` from it; never write them by hand.
 
+## How to send an event
+
+Model: `examples/events/src/main.rs`.
+
+```rust
+let events = acapkit_event::Events::open("DoorBell", "Door Bell")?;      // once
+let open = events.stateful("DoorOpen", "Door is open").declare()?;       // on or off
+open.set(true)?;
+let ring = events.stateless("Ring", "Bell was pressed").declare()?;      // just happens
+ring.fire()?;
+```
+
+More keys before `declare()`: `.source("door", "Door", "front")`, `.data("count", "Presses", 0)`.
+`send(&[("count", 3.into())])` sends exactly the keys given. Keep the handle: the event is
+declared as long as it lives. On a PC `Events::open` fails; put the reason into `info`.
+
 ## A new project
 
 `new` writes a project from `template/` and adds the kit as the submodule `acapkit/`. The project

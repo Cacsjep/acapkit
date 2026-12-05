@@ -20,6 +20,8 @@ dependencies = [
 name = "acapkit-event"
 version = "0.1.0"
 dependencies = [
+ "acapkit-dl",
+ "acapkit-glib",
  "acapkit-json",
  "acapkit-vapix",
 ]

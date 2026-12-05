@@ -1,4 +1,4 @@
-import { get } from './kit/kit.js';
+import { get, send } from './kit/kit.js';
 import { esc } from './kit/core/dom.js';
 
 const picker = document.getElementById('picker');
@@ -28,3 +28,20 @@ get('../api/view/info').then(
   },
   (e) => { info.innerHTML = `<div class="row"><span class="grow">${esc(e.message)}</span><span class="badge bad">Error</span></div>`; },
 );
+
+// The app's own events: one with a state, one without.
+const said = document.getElementById('said');
+const flip = document.getElementById('switch');
+flip.addEventListener('click', () => {
+  const on = flip.getAttribute('aria-pressed') !== 'true';
+  send('POST', `../api/op/demo/switch?on=${on}`).then(
+    () => { flip.setAttribute('aria-pressed', String(on)); flip.textContent = on ? 'On' : 'Off'; said.textContent = ''; },
+    (e) => { said.textContent = e.message; },
+  );
+});
+document.getElementById('pulse').addEventListener('click', () => {
+  send('POST', '../api/op/demo/pulse').then(
+    (r) => { document.getElementById('count').textContent = String(r.count); said.textContent = ''; },
+    (e) => { said.textContent = e.message; },
+  );
+});

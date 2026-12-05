@@ -246,6 +246,9 @@ web component, plus the keys of an event.
 - Events the camera marks as application data (8 of 54 on the dev camera, for example relays and
   outputs) are listed like every other event, without a special mark (owner's decision, December
   2026). The list still reports the flag as `application` for code that wants it.
+- Ready-made kinds: `events.stateful(name, nice).declare()` gives an event that is on or off
+  (`set(true)`), with the state key `active`; `events.stateless(name, nice).declare()` one that
+  just happens (`fire()`). Source and data keys are added on the way to `declare()`.
 - Sending an event (`acapkit-event`): the app gives the key and value set for each send, and the
   kit sends exactly that set. Whether a send carries all keys or only some depends on the event
   and is the app's choice per call (owner's decision, December 2026).

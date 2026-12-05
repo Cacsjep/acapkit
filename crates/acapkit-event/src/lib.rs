@@ -1,13 +1,20 @@
 //! The camera's events.
 //!
-//! For now: the list of every event the camera knows (`list`), read from the event web service
-//! through `acapkit-vapix`, in the form `<ak-event-picker>` shows. Declaring, sending and
-//! subscribing through `libaxevent` come next.
+//! - `list`: every event the camera knows, read from the event web service through
+//!   `acapkit-vapix`, in the form `<ak-event-picker>` shows.
+//! - `Events`: the app's own events. `events.stateful("DoorOpen", "Door is open").declare()?`
+//!   gives an event that is on or off (`set(true)`), `events.stateless("Ring", "Bell was
+//!   pressed").declare()?` one that just happens (`fire()`). See the module `send`.
+//!
+//! Subscribing to events comes next.
 //!
 //! An event has a state when one of its data keys is declared as the state: the camera marks that
 //! key with `isPropertyState="true"`. It is normally a boolean named `active`, but it can be a
 //! text or a number (a relay's `LogicalState`, a recorder's `status`). On the dev camera every
 //! event marked `aev:isProperty` has exactly one such key, and no other event has one.
+
+mod send;
+pub use send::{Builder, Declared, Events, Value};
 
 use acapkit_json as json;
 use acapkit_vapix::Vapix;

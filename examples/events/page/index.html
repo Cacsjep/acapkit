@@ -19,6 +19,12 @@
           <div class="row"><span class="grow"><span class="title">Event</span><span class="sub">With key values and insight</span></span><ak-event-picker id="picker" src="../api/op/events" keys label="Trigger"></ak-event-picker></div>
         </div>
         <pre id="value">Nothing chosen yet.</pre>
+        <div class="cap">The app's own events</div>
+        <div class="group">
+          <div class="row"><span class="grow"><span class="title">Demo switch</span><span class="sub">An event with a state. Pick it above to see it.</span></span><button class="pill small" id="switch" aria-pressed="false">Off</button></div>
+          <div class="row"><span class="grow"><span class="title">Demo pulse</span><span class="sub">An event without a state</span></span><span class="val" id="count"></span><button class="pill small" id="pulse">Send</button></div>
+        </div>
+        <p class="hint" id="said"></p>
         <div class="cap">Your user</div>
         <div class="group" id="levels"></div>
         <div class="cap">App</div>
