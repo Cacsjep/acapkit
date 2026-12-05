@@ -193,6 +193,13 @@ property. Every control reports with a `change` event whose detail is the new va
 
 ### 5.2 Camera components
 
+*Built, December 2026:* `ak-event-picker`, `ak-event-log`, `ak-live`, `ak-draw`, `ak-status`. Each
+is in the gallery with every state and fake data, described in `docs/components.json`, and checked
+by `uicheck`; `ak-event-picker`, `ak-event-log`, `ak-live` and `ak-status` are also checked on the
+dev camera by `camcheck`. *Still to build:* `ak-source`, `ak-params`, `ak-log`, `ak-files`,
+`ak-ptz`, `ak-schedule`, and the crates `acapkit-vdo`, `acapkit-param`, `acapkit-data`,
+`acapkit-storage`, `acapkit-axo`, `acapkit-cairo`.
+
 Each row is a pair: the tag, the crate that serves it, and the lowest user level that may use it.
 
 | Component | What it does | Crate | Level |

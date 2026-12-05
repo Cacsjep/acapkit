@@ -1307,6 +1307,12 @@
           "description": "Leaves out the whole bar of controls."
         },
         {
+          "name": "bar",
+          "type": "\"over\" | \"below\"",
+          "default": "over",
+          "description": "Where the controls are: over the lower edge of the picture, shown while the pointer moves, or below it, always there. Use \"below\" when the user draws on the picture."
+        },
+        {
           "name": "wheel-zoom",
           "type": "boolean",
           "description": "The mouse wheel zooms without Ctrl. For a page that is a video wall; on a page that scrolls, leave it out."
@@ -1445,6 +1451,7 @@
       ],
       "states": [
         "playing",
+        "controls below",
         "connecting",
         "stream lost and trying again",
         "not allowed",
@@ -1457,6 +1464,112 @@
       ],
       "keyboard": "Tab reaches the picture and each control. On the picture: Space plays or stops, F full screen, S figures, + and - zoom, 0 shows all, arrow keys move a zoomed picture.",
       "example": "<ak-live resolutions=\"1920x1080,1280x720,640x360\"></ak-live>"
+    },
+    {
+      "tag": "ak-draw",
+      "purpose": "Shapes over a picture: points, lines with a direction, rectangles and polygons. The user draws, moves and reshapes them; an app reads them as fractions of the picture, or only shows them.",
+      "level": "viewer",
+      "crate": "none",
+      "routes": [],
+      "attributes": [
+        {
+          "name": "tool",
+          "type": "\"\" | \"point\" | \"line\" | \"rect\" | \"polygon\"",
+          "description": "What a press on a free place draws. Without it, shapes can only be changed."
+        },
+        {
+          "name": "readonly",
+          "type": "boolean",
+          "description": "Shapes are shown and nothing can be changed; presses go through to what lies below."
+        },
+        {
+          "name": "max",
+          "type": "number",
+          "description": "The most shapes there can be. Once reached, nothing new is drawn."
+        },
+        {
+          "name": "aspect",
+          "type": "number",
+          "description": "Width divided by height that rectangles keep, in pixels of the picture: 1 for a square, 1.778 for 16:9."
+        },
+        {
+          "name": "direction",
+          "type": "boolean",
+          "description": "New lines get a direction: an arrow across the line that a press turns around. For counting what crosses."
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "default": "Shapes on the picture",
+          "description": "The accessible name."
+        }
+      ],
+      "properties": [
+        {
+          "name": "value",
+          "type": "Shape[]",
+          "description": "The shapes. { id, type: \"point\", x, y } | { id, type: \"line\", points: [[x, y], [x, y]], dir?: 1 | -1 | 0 } | { id, type: \"rect\", x, y, w, h } | { id, type: \"polygon\", points: [[x, y], ...] }. Each may carry `label` and `color`. All numbers are fractions of the picture."
+        },
+        {
+          "name": "selected",
+          "type": "string | null",
+          "description": "The id of the selected shape."
+        },
+        {
+          "name": "canUndo",
+          "type": "boolean",
+          "readonly": true,
+          "description": "Whether there is a step to take back."
+        },
+        {
+          "name": "canRedo",
+          "type": "boolean",
+          "readonly": true,
+          "description": "Whether a step that was taken back can be done again."
+        }
+      ],
+      "methods": [
+        {
+          "name": "undo()",
+          "description": "Takes the last change back."
+        },
+        {
+          "name": "redo()",
+          "description": "Does again what was taken back."
+        },
+        {
+          "name": "remove(id)",
+          "description": "Removes a shape; without an id, the selected one."
+        },
+        {
+          "name": "clear()",
+          "description": "Removes all shapes."
+        }
+      ],
+      "events": [
+        {
+          "name": "change",
+          "detail": "Shape[]",
+          "description": "The user finished a change: drew, moved, reshaped or removed something, or took a step back."
+        },
+        {
+          "name": "select",
+          "detail": "string | null",
+          "description": "Another shape was selected, or none."
+        }
+      ],
+      "slots": [],
+      "parts": [],
+      "states": [
+        "empty with a tool",
+        "with every kind of shape",
+        "one selected",
+        "drawing a polygon",
+        "read only",
+        "with labels and colours"
+      ],
+      "keyboard": "Tab reaches each shape, then the corners of the selected one. Arrow keys move a shape or a corner (with Shift in larger steps). Delete removes it. D turns the direction of a line. Enter ends a polygon, Escape gives up drawing or deselects. Ctrl+Z takes back, Ctrl+Y does again.",
+      "example": "<ak-live><ak-draw slot=\"overlay\" tool=\"polygon\" max=\"4\"></ak-draw></ak-live>"
     },
     {
       "tag": "ak-event-picker",

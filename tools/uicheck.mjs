@@ -498,6 +498,77 @@ ${complaints}`); }
     check(true, 'play() starts it from other code');
     await shot('live-states');
 
+    console.log('Draw');
+    await ev(`location.hash = '#ak-draw'`);
+    await until(`document.querySelectorAll('ak-draw').length === 3 && document.querySelector('ak-live').state === 'playing' && document.getElementById('shown').value.length === 4`, 'the draw page');
+    const D = `document.getElementById('draw')`;
+    // A place on the picture, given as fractions of it.
+    const onPic = async (x, y) => ev(`(() => { const d = ${D}; d.scrollIntoView({ block: 'center' }); const r = d.getBoundingClientRect(); return { x: r.left + r.width * ${x}, y: r.top + r.height * ${y} }; })()`);
+    const press = async (x, y) => { const p = await onPic(x, y); await send('Input.dispatchMouseEvent', { type: 'mouseMoved', ...p }); await send('Input.dispatchMouseEvent', { type: 'mousePressed', ...p, button: 'left', clickCount: 1 }); await send('Input.dispatchMouseEvent', { type: 'mouseReleased', ...p, button: 'left', clickCount: 1 }); };
+    const drag = async (x1, y1, x2, y2) => {
+      const a = await onPic(x1, y1); const b = await onPic(x2, y2);
+      await send('Input.dispatchMouseEvent', { type: 'mouseMoved', ...a });
+      await send('Input.dispatchMouseEvent', { type: 'mousePressed', ...a, button: 'left', clickCount: 1 });
+      await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, button: 'left', buttons: 1 });
+      await send('Input.dispatchMouseEvent', { type: 'mouseMoved', ...b, button: 'left', buttons: 1 });
+      await send('Input.dispatchMouseEvent', { type: 'mouseReleased', ...b, button: 'left', clickCount: 1 });
+    };
+    const near = (a, b) => `Math.abs(${a} - ${b}) < 0.012`;
+    check(await ev(`(() => { const l = document.querySelector('ak-live'); const f = l.shadowRoot.querySelector('.frame').getBoundingClientRect(); const b = l.shadowRoot.querySelector('.bar').getBoundingClientRect(); return b.top >= f.bottom && getComputedStyle(l.shadowRoot.querySelector('.bar')).opacity === '1'; })()`), 'with bar="below" the controls are under the picture and stay');
+    check(await ev(`(() => { const l = document.querySelector('ak-live'); const d = ${D}.getBoundingClientRect(); const f = l.shadowRoot.querySelector('.frame').getBoundingClientRect(); return Math.abs(d.width - l.size.w) < 1 && Math.abs(d.left - f.left - l.size.x) < 1; })()`), 'in the overlay slot the drawing area is the picture');
+    await drag(0.2, 0.2, 0.5, 0.6);
+    check(await ev(`(() => { const v = ${D}.value; return v.length === 1 && v[0].type === 'rect' && ${near('v[0].x', 0.2)} && ${near('v[0].y', 0.2)} && ${near('v[0].w', 0.3)} && ${near('v[0].h', 0.4)} && ${D}.selected === v[0].id; })()`), 'dragging draws a rectangle, in fractions of the picture, and selects it');
+    check(await ev(`${D}.shadowRoot.querySelectorAll('.h').length === 4 && ${D}.shadowRoot.querySelector('g[data-id]').getAttribute('aria-label') === 'Rectangle 1, selected'`), 'the selected shape shows its corners and has a name');
+    await drag(0.5, 0.6, 0.7, 0.8);
+    check(await ev(`(() => { const v = ${D}.value[0]; return ${near('v.x', 0.2)} && ${near('v.w', 0.5)} && ${near('v.h', 0.6)}; })()`), 'dragging a corner reshapes it; the opposite corner stays');
+    await drag(0.4, 0.5, 0.5, 0.45);
+    check(await ev(`(() => { const v = ${D}.value[0]; return ${near('v.x', 0.3)} && ${near('v.y', 0.15)} && ${near('v.w', 0.5)}; })()`), 'dragging the shape moves it');
+    await ev(`${D}.shadowRoot.querySelector('g[data-id]').focus()`);
+    await key('ArrowRight');
+    await key('ArrowDown');
+    check(await ev(`(() => { const v = ${D}.value[0]; return ${near('v.x', 0.31)} && ${near('v.y', 0.16)} && ${D}.shadowRoot.activeElement?.dataset.key === 'g:' + v.id; })()`), 'the arrow keys move it, and the focus stays on it');
+    await click(Q('[data-draw=undo]'));
+    await click(Q('[data-draw=undo]'));
+    check(await ev(`(() => { const v = ${D}.value[0]; return ${near('v.x', 0.3)} && ${near('v.y', 0.15)} && ${D}.canRedo; })()`), 'Undo takes steps back');
+    await click(`${A('#drawtool button')}[4]`);
+    await press(0.1, 0.7);
+    await press(0.3, 0.75);
+    await press(0.25, 0.95);
+    check(await ev(`!!${D}.shadowRoot.querySelector('.draft') && ${D}.value.length === 1`), 'a polygon is drawn press by press and is not a shape until it is ended');
+    await ev(`${D}.shadowRoot.querySelector('svg').focus()`);
+    await key('Enter');
+    check(await ev(`(() => { const v = ${D}.value; return v.length === 2 && v[1].type === 'polygon' && v[1].points.length === 3 && ${near('v[1].points[2][1]', 0.95)}; })()`), 'Enter ends the polygon');
+    await ev(`${D}.shadowRoot.querySelector('.h.mid').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0, pointerId: 1, clientX: ${D}.getBoundingClientRect().left + 10, clientY: ${D}.getBoundingClientRect().top + 10 })); ${D}.shadowRoot.querySelector('svg').dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerId: 1 }))`);
+    check(await ev(`${D}.value[1].points.length === 4`), 'a press on the middle of an edge adds a corner');
+    await ev(`${D}.shadowRoot.querySelector('.h:not(.mid)').focus()`);
+    await send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Delete', code: 'Delete', windowsVirtualKeyCode: 46 });
+    await send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Delete', code: 'Delete', windowsVirtualKeyCode: 46 });
+    check(await ev(`${D}.value[1].points.length === 3`), 'Delete on a corner removes the corner');
+    await click(`${A('#drawtool button')}[2]`);
+    await drag(0.05, 0.05, 0.25, 0.1); // on a free place: a press on a shape would move that shape
+    check(await ev(`(() => { const v = ${D}.value[2]; return v.type === 'line' && v.dir === 1 && ${D}.shadowRoot.querySelectorAll('.arrow').length === 1; })()`), 'a line gets a direction arrow');
+    await ev(`${D}.shadowRoot.querySelector('g[data-id="' + ${D}.value[2].id + '"]').focus()`);
+    await send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'd', code: 'KeyD', windowsVirtualKeyCode: 68 });
+    await send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'd', code: 'KeyD', windowsVirtualKeyCode: 68 });
+    check(await ev(`${D}.value[2].dir === -1`), 'D turns the direction around');
+    await shot('draw');
+    await ev(`${D}.shadowRoot.querySelector('g[data-id="' + ${D}.value[2].id + '"]').focus()`);
+    await send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Delete', code: 'Delete', windowsVirtualKeyCode: 46 });
+    await send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Delete', code: 'Delete', windowsVirtualKeyCode: 46 });
+    check(await ev(`${D}.value.length === 2 && ${D}.selected === null`), 'Delete on a shape removes it');
+    check(await ev(`(() => { const d = document.getElementById('shown'); return d.shadowRoot.querySelectorAll('g[data-id]').length === 4 && d.shadowRoot.querySelectorAll('.h').length === 0 && !d.shadowRoot.querySelector('[tabindex]:not(svg)') && d.shadowRoot.querySelectorAll('text').length === 3 && getComputedStyle(d).pointerEvents === 'none'; })()`), 'read only shows shapes with labels and lets presses through');
+    await ev(`(() => { const d = document.getElementById('squares'); d.value = []; })()`);
+    const SQ = `document.getElementById('squares')`;
+    const sq = async (x, y) => ev(`(() => { const d = ${SQ}; d.scrollIntoView({ block: 'center' }); const r = d.getBoundingClientRect(); return { x: r.left + r.width * ${x}, y: r.top + r.height * ${y} }; })()`);
+    for (const [x1, y1, x2, y2] of [[0.1, 0.1, 0.5, 0.9], [0.55, 0.1, 0.7, 0.3], [0.75, 0.6, 0.9, 0.9]]) {
+      const a = await sq(x1, y1); const b = await sq(x2, y2);
+      await send('Input.dispatchMouseEvent', { type: 'mouseMoved', ...a });
+      await send('Input.dispatchMouseEvent', { type: 'mousePressed', ...a, button: 'left', clickCount: 1 });
+      await send('Input.dispatchMouseEvent', { type: 'mouseMoved', ...b, button: 'left', buttons: 1 });
+      await send('Input.dispatchMouseEvent', { type: 'mouseReleased', ...b, button: 'left', clickCount: 1 });
+    }
+    check(await ev(`(() => { const d = ${SQ}; const r = d.getBoundingClientRect(); const v = d.value; return v.length === 2 && v.every((s) => Math.abs(s.w * r.width - s.h * r.height) < 1.5); })()`), 'aspect keeps rectangles square in pixels, and max stops at two');
+
     check(trouble.length === 0, 'no errors in the console' + (trouble.length ? ': ' + trouble.join(' | ') : ''));
     check(outside.length === 0, 'nothing was loaded from another host' + (outside.length ? ': ' + outside.join(', ') : ''));
   } catch (e) {

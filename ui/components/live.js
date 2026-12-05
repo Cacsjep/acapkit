@@ -20,7 +20,12 @@ const styles = sheet(`
   :host([fill]) { height: 100%; }
   :host([fill]) .frame { height: 100%; aspect-ratio: auto; }
   .frame:fullscreen { border-radius: 0; width: 100vw; height: 100vh; aspect-ratio: auto; }
+  .view { position: absolute; inset: 0; overflow: hidden; border-radius: inherit; }
   .pic { position: absolute; transform-origin: 0 0; will-change: transform; }
+  /* The bar under the picture instead of over it: for a page where the user works on the picture. */
+  :host([bar='below']) .frame:not(:fullscreen) { overflow: visible; margin-bottom: calc(var(--ctl-s) + 10px); }
+  :host([bar='below']) .frame:not(:fullscreen) .bar { top: 100%; bottom: auto; padding: 10px 0 0; background: none; opacity: 1; transform: none; pointer-events: auto; }
+  :host([bar='below']) .frame:not(:fullscreen).idle { cursor: auto; }
   .pic.moving { transition: transform var(--t2) var(--ease-out); }
   .pic > canvas, .pic > img { position: absolute; inset: 0; width: 100%; height: 100%; display: block; object-fit: fill; user-select: none; -webkit-user-drag: none; }
   .over { position: absolute; inset: 0; }
@@ -99,6 +104,7 @@ export class Live extends Base {
       { name: 'fill', type: 'boolean', description: 'The element fills the height it is given instead of taking the picture\'s shape.' },
       { name: 'hide', type: 'string', description: 'Controls to leave out, separated by spaces: play, stats, source, snapshot, zoom, fullscreen.' },
       { name: 'no-controls', type: 'boolean', description: 'Leaves out the whole bar of controls.' },
+      { name: 'bar', type: '"over" | "below"', default: 'over', description: 'Where the controls are: over the lower edge of the picture, shown while the pointer moves, or below it, always there. Use "below" when the user draws on the picture.' },
       { name: 'wheel-zoom', type: 'boolean', description: 'The mouse wheel zooms without Ctrl. For a page that is a video wall; on a page that scrolls, leave it out.' },
       { name: 'label', type: 'string', default: 'Live picture', description: 'The accessible name.' },
       { name: 'socket', type: 'string', description: 'Another WebSocket address for the stream, for a backend that relays a far camera.' },
@@ -136,12 +142,12 @@ export class Live extends Base {
       { name: 'controls', description: 'The bar of controls.' },
       { name: 'stats', description: 'The box of figures.' },
     ],
-    states: ['playing', 'connecting', 'stream lost and trying again', 'not allowed', 'codec not supported', 'stopped', 'with figures', 'zoomed', 'with an overlay', 'without controls'],
+    states: ['playing', 'controls below', 'connecting', 'stream lost and trying again', 'not allowed', 'codec not supported', 'stopped', 'with figures', 'zoomed', 'with an overlay', 'without controls'],
     keyboard: 'Tab reaches the picture and each control. On the picture: Space plays or stops, F full screen, S figures, + and - zoom, 0 shows all, arrow keys move a zoomed picture.',
     example: '<ak-live resolutions="1920x1080,1280x720,640x360"></ak-live>',
   };
 
-  static observedAttributes = ['channel', 'resolution', 'codec', 'profile', 'fps', 'resolutions', 'codecs', 'path', 'paused', 'fit', 'fill', 'hide', 'no-controls', 'wheel-zoom', 'label', 'socket', 'demo'];
+  static observedAttributes = ['channel', 'resolution', 'codec', 'profile', 'fps', 'resolutions', 'codecs', 'path', 'paused', 'fit', 'fill', 'hide', 'no-controls', 'bar', 'wheel-zoom', 'label', 'socket', 'demo'];
 
   #$ = {};
   #worker = null;
@@ -172,8 +178,10 @@ export class Live extends Base {
     root.adoptedStyleSheets = [styles()];
     root.innerHTML = `
       <div class="frame" part="frame" tabindex="0" role="group">
-        <div class="pic"><div class="over"><slot name="overlay"></slot></div></div>
-        <div class="state" role="status"></div>
+        <div class="view">
+          <div class="pic"><div class="over"><slot name="overlay"></slot></div></div>
+          <div class="state" role="status"></div>
+        </div>
         <dl class="stats" part="stats" hidden></dl>
         <div class="bar" part="controls">
           <button class="b round" type="button" data-do="play"></button>
@@ -197,7 +205,7 @@ export class Live extends Base {
     $.frame.addEventListener('pointerleave', () => this.#stir(600));
     $.frame.addEventListener('wheel', (e) => this.#wheel(e), { passive: false });
     $.frame.addEventListener('dblclick', (e) => {
-      if (e.target.closest('.bar, .state, .menu') || this.#off('zoom')) return;
+      if (e.target.closest('.bar, .state, .menu, [slot]') || this.#off('zoom')) return; // what an app laid over the picture has its own double click
       const at = this.#at(e);
       this.zoom(this.#zoom.z > 1 ? 1 : 2, at.x, at.y);
     });

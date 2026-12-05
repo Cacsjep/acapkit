@@ -87,6 +87,11 @@ const demos = {
     { title: 'Cannot be shown', html: '<ak-live class="half" demo="unsupported" codec="h265"></ak-live>' },
     { title: 'Not started, without controls', note: 'Other code calls play().', html: '<ak-live class="half" id="bare" demo="playing" paused no-controls></ak-live><button class="pill small" data-live="bare">play()</button>' },
   ],
+  'ak-draw': [
+    { title: 'Drawing on the live picture', note: 'Choose a tool and press or drag on the picture. A polygon grows by a corner per press; Enter, a double press or a press on its first corner ends it.', html: '<div class="grow stack"><div class="wrap"><ak-seg id="drawtool" value="rect" label="Tool"><option value="">Change only</option><option value="point">Point</option><option value="line">Line</option><option value="rect">Rectangle</option><option value="polygon">Polygon</option></ak-seg><button class="pill small" data-draw="undo">Undo</button><button class="pill small" data-draw="redo">Redo</button><button class="pill small" data-draw="clear" data-confirm="Remove all?">Clear</button></div><ak-live demo="playing" resolution="1280x720" hide="source snapshot stats" bar="below"><ak-draw slot="overlay" id="draw" tool="rect" direction></ak-draw></ak-live></div>' },
+    { title: 'Shown only', note: 'readonly: shapes with labels and their own colours; presses go through.', html: '<div class="canvas"><ak-draw id="shown" readonly></ak-draw></div>' },
+    { title: 'Squares, at most two', note: 'aspect="1" keeps the shape in pixels of the picture; max="2" stops after two.', html: '<div class="canvas"><ak-draw id="squares" tool="rect" aspect="1" max="2"></ak-draw></div>' },
+  ],
   'ak-event-picker': [
     { title: 'Nothing chosen', note: 'Open it: search, arrow keys, Enter, Escape.', html: '<ak-event-picker src="fake/events"></ak-event-picker>' },
     { title: 'Chosen', note: 'The name is read from the camera; until then the end of the topic is shown.', html: '<ak-event-picker src="fake/events" value="tns1:VideoSource/tnsaxis:DayNightVision"></ak-event-picker>' },
@@ -244,6 +249,26 @@ document.addEventListener('click', (e) => {
   const b = e.target.closest?.('[data-live]');
   if (b) document.getElementById(b.dataset.live).play();
 });
+// The draw example: the tool, the buttons, and shapes to start with.
+document.addEventListener('change', (e) => {
+  if (e.target.id === 'drawtool') document.getElementById('draw').setAttribute('tool', e.detail);
+});
+document.addEventListener('click', (e) => {
+  const b = e.target.closest?.('[data-draw]');
+  if (b) document.getElementById('draw')[b.dataset.draw]();
+});
+function presetDraw() {
+  const shown = document.getElementById('shown');
+  if (shown && !shown.value.length) shown.value = [
+    { type: 'rect', x: 0.08, y: 0.15, w: 0.3, h: 0.5, label: 'Door' },
+    { type: 'polygon', points: [[0.5, 0.2], [0.9, 0.3], [0.85, 0.8], [0.55, 0.7]], label: 'Parking', color: '#64d2ff' },
+    { type: 'line', points: [[0.1, 0.85], [0.45, 0.9]], dir: 1, label: 'Count', color: '#5ed88a' },
+    { type: 'point', x: 0.7, y: 0.1, color: '#ff6961' },
+  ];
+}
+// After the page has been built: this listener is registered before the one that builds it.
+addEventListener('hashchange', () => setTimeout(presetDraw));
+setTimeout(presetDraw);
 // The buttons of the overlay examples.
 document.addEventListener('click', async (e) => {
   const b = e.target.closest?.('button');

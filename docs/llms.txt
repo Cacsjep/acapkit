@@ -325,12 +325,27 @@ Level: viewer. Crate: none.
 <ak-live resolutions="1920x1080,1280x720,640x360"></ak-live>
 ```
 
-Attributes: channel (number), resolution (string), codec ("h264" | "h265"), profile (string), fps (number), resolutions (string), codecs (string), path ("auto" | "worker" | "mjpeg"), paused (boolean), fit ("contain" | "cover"), fill (boolean), hide (string), no-controls (boolean), wheel-zoom (boolean), label (string), socket (string), demo ("playing" | "connecting" | "closed" | "denied" | "unsupported").
+Attributes: channel (number), resolution (string), codec ("h264" | "h265"), profile (string), fps (number), resolutions (string), codecs (string), path ("auto" | "worker" | "mjpeg"), paused (boolean), fit ("contain" | "cover"), fill (boolean), hide (string), no-controls (boolean), bar ("over" | "below"), wheel-zoom (boolean), label (string), socket (string), demo ("playing" | "connecting" | "closed" | "denied" | "unsupported").
 Properties: state, source, stats, size, error.
 Methods: play(), stop(), setSource({ channel, resolution, codec, profile, fps }), snapshot(), zoom(factor, x, y), fullscreen(on).
 Events: statechange, sourcechange, stats, resize, snapshot, error.
 Route: WS /rtsp-over-websocket answers The camera's own stream endpoint, with the browser's login. Not a route of the app.
 Route: GET /axis-cgi/mjpg/video.cgi answers The camera's own MJPEG stream, used when the first way cannot work.
+
+### <ak-draw>
+
+Shapes over a picture: points, lines with a direction, rectangles and polygons. The user draws, moves and reshapes them; an app reads them as fractions of the picture, or only shows them.
+
+Level: viewer. Crate: none.
+
+```html
+<ak-live><ak-draw slot="overlay" tool="polygon" max="4"></ak-draw></ak-live>
+```
+
+Attributes: tool ("" | "point" | "line" | "rect" | "polygon"), readonly (boolean), max (number), aspect (number), direction (boolean), label (string).
+Properties: value, selected, canUndo, canRedo.
+Methods: undo(), redo(), remove(id), clear().
+Events: change, select.
 
 ### <ak-event-picker>
 
