@@ -177,6 +177,36 @@ Properties: options, disabled.
 Methods: open(), close().
 Events: select, open, close.
 
+### <ak-color>
+
+A colour, chosen by eye or typed as hex: the colour of an overlay text, a zone, a marker.
+
+Level: viewer. Crate: none.
+
+```html
+<ak-color label="Text colour" value="#ffcc00" swatches="#ffffff #000000 #ffcc00 #e5484d"></ak-color>
+```
+
+Attributes: value (string), label (string), alpha (boolean), swatches (string), disabled (boolean).
+Properties: value, disabled.
+Methods: open(), close(), focus().
+Events: input, change, open, close.
+
+### <ak-date>
+
+A day, a time of day, or both: when a recording starts, until when something holds. The value is plain text without a time zone.
+
+Level: viewer. Crate: none.
+
+```html
+<ak-date label="From" type="datetime" value="2026-12-05T14:30"></ak-date>
+```
+
+Attributes: value (string), type ("date" | "time" | "datetime"), label (string), placeholder (string), min (string), max (string), first-day (number), required (boolean), disabled (boolean).
+Properties: value, date, disabled.
+Methods: open(), close(), focus().
+Events: change, open, close.
+
 ### <ak-dialog>
 
 Something that must be answered or finished before the page goes on, over everything else.
@@ -236,6 +266,66 @@ Attributes: value (number), max (number), label (string).
 Properties: value.
 Methods: .
 Events: .
+
+### <ak-meter>
+
+A figure against its range, coloured by two limits: processor load, temperature, how full a card is, signal strength.
+
+Level: viewer. Crate: none.
+
+```html
+<ak-meter label="Processor" value="62" low="70" high="90" unit="%"></ak-meter>
+```
+
+Attributes: value (number), min (number), max (number), low (number), high (number), good ("low" | "high"), unit (string), label (string), no-value (boolean).
+Properties: value, level.
+Methods: .
+Events: .
+
+### <ak-tiles>
+
+A few figures side by side that say how things stand at a glance: frames per second, bitrate, load, free room.
+
+Level: viewer. Crate: none.
+
+```html
+<ak-tiles><li data-value="25" data-unit="fps">Frame rate</li><li data-value="4.2" data-unit="Mbit/s" data-sub="H.264, 1920 x 1080">Bitrate</li><li data-value="91" data-unit="%" data-kind="bad">Processor</li></ak-tiles>
+```
+
+Attributes: label (string), min-width (number).
+Properties: items.
+Methods: set(label, change).
+Events: .
+
+### <ak-table>
+
+Rows of the same kind with columns that can be sorted: recordings, devices, users, results.
+
+Level: viewer. Crate: none.
+
+```html
+<ak-table sort="name"><table><thead><tr><th data-key="name" data-sort>Name</th><th data-key="size" data-sort data-align="end">Size</th></tr></thead><tbody><tr><td>door.mp4</td><td data-value="48200000">48.2 MB</td></tr><tr><td>yard.mp4</td><td data-value="1270000">1.3 MB</td></tr></tbody></table></ak-table>
+```
+
+Attributes: sort (string), empty (string), label (string), selectable (boolean).
+Properties: columns, rows.
+Methods: .
+Events: sort, rowclick.
+
+### <ak-split>
+
+Two panes with a bar between them that the user moves: a list beside a picture, a picture above its details.
+
+Level: viewer. Crate: none.
+
+```html
+<ak-split value="30" min="20" max="60"><div>List</div><div>Picture</div></ak-split>
+```
+
+Attributes: value (number), min (number), max (number), orientation ("horizontal" | "vertical"), label (string), store (string), disabled (boolean).
+Properties: value.
+Methods: .
+Events: input, change.
 
 ### <ak-empty>
 

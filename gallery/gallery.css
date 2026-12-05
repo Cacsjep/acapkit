@@ -45,3 +45,6 @@ table.api td:nth-child(2) { font-family: var(--mono); letter-spacing: 0; color: 
 #side a.in { margin-left: 12px; font-family: var(--mono); font-size: 12px; }
 #side h3 { margin: 14px 10px 4px; font-size: 11px; font-weight: 500; color: var(--sec); }
 @media (max-width: 900px) { .gal { display: block; } #side { display: none; } .gal > main { margin: 0 auto; } }
+/* The panes of the split examples. */
+.stage > .tall { height: 220px; }
+.pane-demo { display: grid; place-items: center; border-radius: 12px; background: var(--group); color: var(--sec); font-size: 13px; }

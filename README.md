@@ -14,7 +14,7 @@ on a real one:
 
 | For | On the page | In the app (Rust) |
 | --- | --- | --- |
-| Controls | `ak-switch`, `ak-check`, `ak-seg`, `ak-radio`, `ak-tabs`, `ak-field`, `ak-number`, `ak-slider`, `ak-select`, `ak-menu`, `ak-dialog`, toasts, tooltips, `ak-icon`, `ak-spinner`, `ak-progress`, `ak-empty`, `ak-banner`, `ak-theme` | |
+| Controls | `ak-switch`, `ak-check`, `ak-seg`, `ak-radio`, `ak-tabs`, `ak-field`, `ak-number`, `ak-slider`, `ak-select`, `ak-menu`, `ak-color`, `ak-date`, `ak-meter`, `ak-tiles`, `ak-table`, `ak-split`, `ak-dialog`, toasts, tooltips, `ak-icon`, `ak-spinner`, `ak-progress`, `ak-empty`, `ak-banner`, `ak-theme` | |
 | Pages, routes, user levels | | `acapkit-http`, `acapkit-assets`, `acapkit-json`, `acapkit-sys` |
 | Live video | `ak-live` (H.264 and H.265 decoded in a worker, MJPEG fallback), `ak-draw` (shapes on the picture) | |
 | The camera's events | `ak-event-picker`, `ak-event-log` | `acapkit-event`, `acapkit-vapix` |
@@ -23,8 +23,7 @@ on a real one:
 | Drawing into the video | | `acapkit-axo` (layers), `acapkit-cairo`, `acapkit-vdo` |
 | About and log | `ak-status`, `ak-log` | |
 
-Not built yet: camera parameters, PTZ, schedules, a few more elements
-(colour, date, table). `SPEC.md` says what is planned; `reference/` holds what is known about the
+Not built yet: camera parameters, PTZ, schedules. `SPEC.md` says what is planned; `reference/` holds what is known about the
 platform, with sources and measurements.
 
 ```

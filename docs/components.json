@@ -764,6 +764,218 @@
       "routes": [],
       "properties": [
         {
+          "name": "value",
+          "type": "string | null",
+          "description": "The colour in small letters, null when none is set."
+        },
+        {
+          "name": "disabled",
+          "type": "boolean",
+          "description": "Whether it can be opened."
+        }
+      ],
+      "methods": [
+        {
+          "name": "open()",
+          "description": "Opens the panel."
+        },
+        {
+          "name": "close()",
+          "description": "Closes the panel."
+        },
+        {
+          "name": "focus()",
+          "description": "Puts the focus on it."
+        }
+      ],
+      "events": [
+        {
+          "name": "input",
+          "detail": "string",
+          "description": "The colour changes while the user drags or types. The detail is the colour."
+        },
+        {
+          "name": "change",
+          "detail": "string",
+          "description": "The user let go, pressed a swatch or finished typing. The detail is the colour."
+        },
+        {
+          "name": "open",
+          "description": "The panel opened."
+        },
+        {
+          "name": "close",
+          "description": "The panel closed."
+        }
+      ],
+      "slots": [],
+      "parts": [],
+      "tag": "ak-color",
+      "purpose": "A colour, chosen by eye or typed as hex: the colour of an overlay text, a zone, a marker.",
+      "attributes": [
+        {
+          "name": "value",
+          "type": "string",
+          "description": "The colour as \"#rrggbb\", with alpha as \"#rrggbbaa\"."
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "description": "The caption above. Inside a settings row it is not shown but still names the control."
+        },
+        {
+          "name": "alpha",
+          "type": "boolean",
+          "description": "Also lets the opacity be chosen; the value then has four pairs."
+        },
+        {
+          "name": "swatches",
+          "type": "string",
+          "description": "Colours to pick with one press, as hex values with spaces between."
+        },
+        {
+          "name": "disabled",
+          "type": "boolean",
+          "description": "It cannot be opened."
+        }
+      ],
+      "states": [
+        "a colour",
+        "no colour",
+        "with opacity",
+        "with swatches",
+        "open",
+        "in a row",
+        "disabled"
+      ],
+      "keyboard": "Tab reaches it. Enter, Space or an arrow key opens the panel. In the square the arrows change saturation and brightness, with Shift in larger steps; Tab goes on to hue, opacity, the hex field and the swatches. Escape closes.",
+      "example": "<ak-color label=\"Text colour\" value=\"#ffcc00\" swatches=\"#ffffff #000000 #ffcc00 #e5484d\"></ak-color>"
+    },
+    {
+      "kind": "element",
+      "level": "viewer",
+      "crate": "none",
+      "routes": [],
+      "properties": [
+        {
+          "name": "value",
+          "type": "string | null",
+          "description": "The value as text, null when there is none."
+        },
+        {
+          "name": "date",
+          "type": "Date | null",
+          "description": "The value as a Date in the browser's time zone."
+        },
+        {
+          "name": "disabled",
+          "type": "boolean",
+          "description": "Whether it can be opened."
+        }
+      ],
+      "methods": [
+        {
+          "name": "open()",
+          "description": "Opens the panel."
+        },
+        {
+          "name": "close()",
+          "description": "Closes the panel."
+        },
+        {
+          "name": "focus()",
+          "description": "Puts the focus on it."
+        }
+      ],
+      "events": [
+        {
+          "name": "change",
+          "detail": "string | null",
+          "description": "The user chose another value, or cleared it. The detail is the value."
+        },
+        {
+          "name": "open",
+          "description": "The panel opened."
+        },
+        {
+          "name": "close",
+          "description": "The panel closed."
+        }
+      ],
+      "slots": [],
+      "parts": [],
+      "tag": "ak-date",
+      "purpose": "A day, a time of day, or both: when a recording starts, until when something holds. The value is plain text without a time zone.",
+      "attributes": [
+        {
+          "name": "value",
+          "type": "string",
+          "description": "By type: \"2026-12-05\", \"14:30\" or \"2026-12-05T14:30\"."
+        },
+        {
+          "name": "type",
+          "type": "\"date\" | \"time\" | \"datetime\"",
+          "default": "date",
+          "description": "What is chosen."
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "description": "The caption above. Inside a settings row it is not shown but still names the control."
+        },
+        {
+          "name": "placeholder",
+          "type": "string",
+          "default": "No date",
+          "description": "Shown while nothing is chosen."
+        },
+        {
+          "name": "min",
+          "type": "string",
+          "description": "The first day that can be chosen, as \"2026-12-01\"."
+        },
+        {
+          "name": "max",
+          "type": "string",
+          "description": "The last day that can be chosen."
+        },
+        {
+          "name": "first-day",
+          "type": "number",
+          "default": "1",
+          "description": "The day a week starts with: 0 for Sunday, 1 for Monday."
+        },
+        {
+          "name": "required",
+          "type": "boolean",
+          "description": "Leaves out the button that clears the value."
+        },
+        {
+          "name": "disabled",
+          "type": "boolean",
+          "description": "It cannot be opened."
+        }
+      ],
+      "states": [
+        "a day",
+        "nothing chosen",
+        "a time",
+        "day and time",
+        "with first and last day",
+        "open",
+        "in a row",
+        "disabled"
+      ],
+      "keyboard": "Tab reaches it. Enter, Space or an arrow key opens the panel. In the month the arrows move by a day or a week, Home and End go to the ends of the week, Page up and down change the month, Enter chooses. In hours and minutes the up and down arrows count. Escape closes.",
+      "example": "<ak-date label=\"From\" type=\"datetime\" value=\"2026-12-05T14:30\"></ak-date>"
+    },
+    {
+      "kind": "element",
+      "level": "viewer",
+      "crate": "none",
+      "routes": [],
+      "properties": [
+        {
           "name": "isOpen",
           "type": "boolean",
           "readonly": true,
@@ -931,6 +1143,292 @@
       ],
       "keyboard": "None: it takes no focus.",
       "example": "<ak-progress value=\"40\" label=\"Upload\"></ak-progress>"
+    },
+    {
+      "kind": "element",
+      "level": "viewer",
+      "crate": "none",
+      "routes": [],
+      "properties": [
+        {
+          "name": "value",
+          "type": "number",
+          "description": "The figure."
+        },
+        {
+          "name": "level",
+          "type": "\"ok\" | \"warn\" | \"bad\" | \"\"",
+          "description": "Where the figure lies by the limits; empty without limits."
+        }
+      ],
+      "methods": [],
+      "events": [],
+      "slots": [],
+      "parts": [],
+      "tag": "ak-meter",
+      "purpose": "A figure against its range, coloured by two limits: processor load, temperature, how full a card is, signal strength.",
+      "attributes": [
+        {
+          "name": "value",
+          "type": "number",
+          "description": "The figure."
+        },
+        {
+          "name": "min",
+          "type": "number",
+          "default": "0",
+          "description": "The left end."
+        },
+        {
+          "name": "max",
+          "type": "number",
+          "default": "100",
+          "description": "The right end."
+        },
+        {
+          "name": "low",
+          "type": "number",
+          "description": "From here on it is a warning (orange)."
+        },
+        {
+          "name": "high",
+          "type": "number",
+          "description": "From here on it is bad (red)."
+        },
+        {
+          "name": "good",
+          "type": "\"low\" | \"high\"",
+          "default": "low",
+          "description": "With \"high\", much is good: below `low` is bad, below `high` a warning."
+        },
+        {
+          "name": "unit",
+          "type": "string",
+          "description": "A word after the figure, such as \"%\"."
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "description": "What is measured, shown above the bar."
+        },
+        {
+          "name": "no-value",
+          "type": "boolean",
+          "description": "Leaves out the figure."
+        }
+      ],
+      "states": [
+        "without limits",
+        "ok",
+        "warning",
+        "bad",
+        "much is good",
+        "without figure",
+        "in a row"
+      ],
+      "keyboard": "None: it takes no focus.",
+      "example": "<ak-meter label=\"Processor\" value=\"62\" low=\"70\" high=\"90\" unit=\"%\"></ak-meter>"
+    },
+    {
+      "kind": "element",
+      "level": "viewer",
+      "crate": "none",
+      "routes": [],
+      "properties": [
+        {
+          "name": "items",
+          "type": "{ label, value, unit?, sub?, kind? }[]",
+          "description": "The figures. `kind` is \"ok\", \"warn\" or \"bad\" and colours the figure."
+        }
+      ],
+      "methods": [
+        {
+          "name": "set(label, change)",
+          "returns": "boolean",
+          "description": "Changes one figure by its label: a new value, or { value, sub, kind }. The others are not drawn again."
+        }
+      ],
+      "events": [],
+      "slots": [],
+      "parts": [],
+      "tag": "ak-tiles",
+      "purpose": "A few figures side by side that say how things stand at a glance: frames per second, bitrate, load, free room.",
+      "attributes": [
+        {
+          "name": "label",
+          "type": "string",
+          "default": "Figures",
+          "description": "The accessible name of the group."
+        },
+        {
+          "name": "min-width",
+          "type": "number",
+          "default": "140",
+          "description": "The least width of a tile in pixels; as many stand in a line as fit."
+        }
+      ],
+      "states": [
+        "written as a list",
+        "with a warning and a bad one",
+        "narrow tiles",
+        "from data, ticking"
+      ],
+      "keyboard": "None: it takes no focus.",
+      "example": "<ak-tiles><li data-value=\"25\" data-unit=\"fps\">Frame rate</li><li data-value=\"4.2\" data-unit=\"Mbit/s\" data-sub=\"H.264, 1920 x 1080\">Bitrate</li><li data-value=\"91\" data-unit=\"%\" data-kind=\"bad\">Processor</li></ak-tiles>"
+    },
+    {
+      "kind": "element",
+      "level": "viewer",
+      "crate": "none",
+      "routes": [],
+      "properties": [
+        {
+          "name": "columns",
+          "type": "{ key, label, align?, sort?, mono?, width?, format?, render? }[]",
+          "description": "The columns. `align` is \"end\" or \"center\", `sort` makes the head a button, `format(value, row)` gives the text, `render(row)` a node of its own (a button, a badge)."
+        },
+        {
+          "name": "rows",
+          "type": "object[]",
+          "description": "The rows, one value per column key. Setting it draws the table again."
+        }
+      ],
+      "methods": [],
+      "events": [
+        {
+          "name": "sort",
+          "detail": "{ key, descending }",
+          "description": "The user pressed a column head."
+        },
+        {
+          "name": "rowclick",
+          "detail": "object",
+          "description": "The user chose a row (with `selectable`). The detail is the row as it was given."
+        }
+      ],
+      "slots": [],
+      "parts": [],
+      "tag": "ak-table",
+      "purpose": "Rows of the same kind with columns that can be sorted: recordings, devices, users, results.",
+      "attributes": [
+        {
+          "name": "sort",
+          "type": "string",
+          "description": "The key of the column the rows are sorted by; with a minus in front, downwards (\"-size\")."
+        },
+        {
+          "name": "empty",
+          "type": "string",
+          "default": "Nothing here",
+          "description": "What stands there when there are no rows."
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "default": "Table",
+          "description": "The accessible name."
+        },
+        {
+          "name": "selectable",
+          "type": "boolean",
+          "description": "A row can be pressed: it takes the focus and sends `rowclick`."
+        }
+      ],
+      "states": [
+        "written as a table",
+        "sorted",
+        "from data with own cells",
+        "rows that can be pressed",
+        "no rows",
+        "compact"
+      ],
+      "keyboard": "Tab reaches the column heads that sort; Enter or Space sorts, and again turns the order. With `selectable`, Tab reaches each row and Enter or Space chooses it.",
+      "example": "<ak-table sort=\"name\"><table><thead><tr><th data-key=\"name\" data-sort>Name</th><th data-key=\"size\" data-sort data-align=\"end\">Size</th></tr></thead><tbody><tr><td>door.mp4</td><td data-value=\"48200000\">48.2 MB</td></tr><tr><td>yard.mp4</td><td data-value=\"1270000\">1.3 MB</td></tr></tbody></table></ak-table>"
+    },
+    {
+      "kind": "element",
+      "level": "viewer",
+      "crate": "none",
+      "routes": [],
+      "properties": [
+        {
+          "name": "value",
+          "type": "number",
+          "description": "The share of the first pane, in percent."
+        }
+      ],
+      "methods": [],
+      "events": [
+        {
+          "name": "input",
+          "detail": "number",
+          "description": "The bar moves. The detail is the share."
+        },
+        {
+          "name": "change",
+          "detail": "number",
+          "description": "The user let go of the bar, or moved it with a key. The detail is the share."
+        }
+      ],
+      "slots": [
+        {
+          "name": "(children)",
+          "description": "Exactly two elements: the first and the second pane. The bar is put between them."
+        }
+      ],
+      "parts": [],
+      "tag": "ak-split",
+      "purpose": "Two panes with a bar between them that the user moves: a list beside a picture, a picture above its details.",
+      "attributes": [
+        {
+          "name": "value",
+          "type": "number",
+          "default": "50",
+          "description": "The share of the first pane, in percent."
+        },
+        {
+          "name": "min",
+          "type": "number",
+          "default": "10",
+          "description": "The least share of the first pane."
+        },
+        {
+          "name": "max",
+          "type": "number",
+          "default": "90",
+          "description": "The largest share of the first pane."
+        },
+        {
+          "name": "orientation",
+          "type": "\"horizontal\" | \"vertical\"",
+          "default": "horizontal",
+          "description": "With \"vertical\" the panes are one above the other."
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "default": "Resize",
+          "description": "The accessible name of the bar."
+        },
+        {
+          "name": "store",
+          "type": "string",
+          "description": "A key under which the browser keeps the share, so that it is the same on the next visit."
+        },
+        {
+          "name": "disabled",
+          "type": "boolean",
+          "description": "The bar cannot be moved."
+        }
+      ],
+      "states": [
+        "side by side",
+        "one above the other",
+        "with limits",
+        "disabled"
+      ],
+      "keyboard": "Tab reaches the bar. The arrow keys move it by 2 percent, with Shift by 10; Home and End go to the limits; Enter puts it back where it started. A double click does the same.",
+      "example": "<ak-split value=\"30\" min=\"20\" max=\"60\"><div>List</div><div>Picture</div></ak-split>"
     },
     {
       "kind": "element",

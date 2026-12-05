@@ -44,6 +44,36 @@ const demos = {
     { title: 'With number', html: '<ak-slider label="Brightness" value="60" unit="%"></ak-slider><ak-slider label="Threshold" value="0.3" min="0" max="1" step="0.1"></ak-slider>' },
     { title: 'Without number, disabled', html: '<ak-slider label="Volume" value="30" no-value></ak-slider><ak-slider label="Disabled" value="80" disabled></ak-slider>' },
   ],
+  'ak-color': [
+    { title: 'A colour, with swatches, none', note: 'Drag in the square, or type the hex value.', html: '<ak-color label="Text colour" value="#ffcc00"></ak-color><ak-color label="Marker" value="#e5484d" swatches="#ffffff #000000 #ffcc00 #e5484d #30a46c #0091ff"></ak-color><ak-color label="Background"></ak-color>' },
+    { title: 'With opacity', note: 'The value then has four pairs.', html: '<ak-color label="Zone fill" value="#0091ff80" alpha></ak-color>' },
+    { title: 'In a row, compact, disabled', html: '<div class="group grow" density="compact"><div class="row"><span class="grow">Text colour</span><ak-color label="Text colour" value="#ffffff"></ak-color></div><div class="row"><span class="grow">Locked</span><ak-color label="Locked" value="#30a46c" disabled></ak-color></div></div>' },
+  ],
+  'ak-date': [
+    { title: 'A day, nothing chosen', html: '<ak-date label="From" value="2026-12-05"></ak-date><ak-date label="Until" placeholder="Open end"></ak-date>' },
+    { title: 'A time, day and time', html: '<ak-date label="Start" type="time" value="06:30"></ak-date><ak-date label="Valid until" type="datetime" value="2026-12-24T18:00"></ak-date>' },
+    { title: 'With a first and a last day, week from Sunday', html: '<ak-date label="Recording day" value="2026-12-10" min="2026-12-03" max="2026-12-20" first-day="0" required></ak-date>' },
+    { title: 'In a row, compact, disabled', html: '<div class="group grow" density="compact"><div class="row"><span class="grow">Restart at</span><ak-date label="Restart at" type="time" value="03:00"></ak-date></div><div class="row"><span class="grow">Licence until</span><ak-date label="Licence until" value="2027-06-30" disabled></ak-date></div></div>' },
+  ],
+  'ak-meter': [
+    { title: 'Without limits, ok, warning, bad', html: '<ak-meter label="Upload" value="40" unit="%"></ak-meter><ak-meter label="Processor" value="35" low="70" high="90" unit="%"></ak-meter><ak-meter label="Memory" value="78" low="70" high="90" unit="%"></ak-meter><ak-meter label="Temperature" value="84" min="20" max="90" low="65" high="80" unit="\u00b0C"></ak-meter>' },
+    { title: 'Much is good', note: 'With good="high" the colours turn round.', html: '<ak-meter label="Signal" value="82" low="30" high="60" good="high" unit="%"></ak-meter><ak-meter label="Signal" value="18" low="30" high="60" good="high" unit="%"></ak-meter>' },
+    { title: 'In a row, without figure', html: '<div class="group grow"><div class="row"><span class="grow">SD card<span class="sub">107 GB of 125 GB free</span></span><ak-meter label="SD card used" value="14" low="80" high="95" no-value></ak-meter></div></div>' },
+  ],
+  'ak-tiles': [
+    { title: 'Figures', html: '<ak-tiles class="grow" label="Stream"><li data-value="25" data-unit="fps">Frame rate</li><li data-value="4.2" data-unit="Mbit/s" data-sub="H.264, 1920 x 1080">Bitrate</li><li data-value="3" data-sub="2 viewers, 1 recorder">Clients</li><li data-value="12" data-unit="ms">Delay</li></ak-tiles>' },
+    { title: 'With a warning and a bad one, compact, narrow tiles', html: '<ak-tiles class="grow" density="compact" min-width="110"><li data-value="91" data-unit="%" data-kind="bad">Processor</li><li data-value="74" data-unit="%" data-kind="warn">Memory</li><li data-value="48" data-unit="\u00b0C" data-kind="ok">Temperature</li><li data-value="107" data-unit="GB">Free</li><li data-value="0">Dropped</li></ak-tiles>' },
+  ],
+  'ak-table': [
+    { title: 'Written as a table, sorted by name', note: 'Press a column head to sort; again turns the order. The size is sorted by its bytes, not by its text.', html: '<ak-table class="grow" sort="name" label="Clips"><table><thead><tr><th data-key="name" data-sort>Name</th><th data-key="when" data-sort>Recorded</th><th data-key="size" data-sort data-align="end">Size</th></tr></thead><tbody><tr><td>Yard.mp4</td><td data-value="3">5 Dec, 09:12</td><td data-value="1270000">1.3 MB</td></tr><tr><td>entrance 2.mp4</td><td data-value="1">3 Dec, 22:40</td><td data-value="48200000">48.2 MB</td></tr><tr><td>entrance 10.mp4</td><td data-value="2">4 Dec, 07:05</td><td data-value="9800000">9.8 MB</td></tr></tbody></table></ak-table>' },
+    { title: 'Rows that can be pressed, compact', html: '<ak-table class="grow" selectable density="compact" label="Devices"><table><thead><tr><th data-key="name">Device</th><th data-key="ip" data-mono>Address</th><th data-key="state">State</th></tr></thead><tbody><tr><td>Front door</td><td>front-door.local</td><td>Recording</td></tr><tr><td>Car park</td><td>car-park.local</td><td>Idle</td></tr></tbody></table></ak-table>' },
+    { title: 'No rows', html: '<ak-table class="grow" empty="No recordings yet"><table><thead><tr><th data-key="name">Name</th><th data-key="size" data-align="end">Size</th></tr></thead><tbody></tbody></table></ak-table>' },
+  ],
+  'ak-split': [
+    { title: 'Side by side, with limits', note: 'Drag the bar, or focus it and use the arrow keys. A double click puts it back.', html: '<ak-split class="grow tall" value="35" min="20" max="70" label="Resize the list"><div class="pane-demo">List</div><div class="pane-demo">Picture</div></ak-split>' },
+    { title: 'One above the other', html: '<ak-split class="grow tall" orientation="vertical" value="60"><div class="pane-demo">Picture</div><div class="pane-demo">Details</div></ak-split>' },
+    { title: 'Disabled', html: '<ak-split class="grow tall" value="50" disabled><div class="pane-demo">Left</div><div class="pane-demo">Right</div></ak-split>' },
+  ],
   'ak-select': [
     { title: 'Chosen, and nothing chosen', note: 'Typing letters goes to the option that starts with them.', html: `<ak-select label="Resolution" value="1080">${RES}</ak-select><ak-select label="Stream profile" placeholder="Pick a profile"><option>Quality</option><option>Balanced</option><option>Bandwidth</option><option>Mobile</option></ak-select>` },
     { title: 'In a row, compact, disabled, empty', html: `<div class="group grow" density="compact"><div class="row"><span class="grow">Resolution</span><ak-select label="Resolution" value="720">${RES}</ak-select></div><div class="row"><span class="grow">Locked</span><ak-select label="Locked" value="1080" disabled>${RES}</ak-select></div><div class="row"><span class="grow">Nothing to choose</span><ak-select label="Nothing to choose"></ak-select></div></div>` },
