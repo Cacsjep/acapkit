@@ -137,6 +137,7 @@ The app's page is then in the camera's web interface under Apps, and at `https:/
 | Zones, lines and points drawn on the picture | `<ak-draw>` over `<ak-live>` | keep the shapes with `acapkit-data` |
 | React to the camera's events, or let the user pick one | `<ak-event-picker>`, `<ak-event-log>` | `acapkit-event` |
 | Call the camera's own API from the app | | `acapkit-vapix` |
+| Camera parameters: the app's own, or any of the device | `<ak-params src="../api/admin/camera">` | `acapkit-param` (`Params`, `form`) |
 | Files the user brings | `<ak-files>` | `acapkit-data` (`Files`) |
 | The same on the SD card | `<ak-files src="../api/admin/card">` | `acapkit-storage`, `Files::following` |
 | Text and shapes in the video | | `acapkit-axo` (`Layers`) |

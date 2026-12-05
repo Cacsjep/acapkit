@@ -48,6 +48,18 @@ node acapkit/tools/acap.mjs site .                         the website into buil
   without a change to the page, the app checks every change, and the value is kept in
   `localdata/settings.json`. Read it with `settings.text("key")`, `.number(..)`, `.flag(..)`;
   `settings.on_change(..)` tells when the user changed something.
+- Camera parameters (shown in the device's own settings page, part of its backup, readable by
+  other systems through `param.cgi`): `acapkit-param`. `let params = Params::open("<appName>")?;`
+  once. `params.get("Level")` is a parameter of the app, `params.get("root.Brand.ProdShortName")`
+  any parameter of the device. Also `set`, `set_all`, `add`, `ensure`, `remove`, `list`,
+  `on_change`. Declare the app's parameters with `.param("Level", "10", &Type::choice(..).to_string())`
+  on the `App`: the build writes them into the manifest. To show them as a form:
+  `let (form, wrong) = acapkit_param::form(&params, vec![Field::text("Greeting", "Greeting"), ..])`,
+  `acapkit_param::form_routes(app, Level::Viewer, Level::Admin, "camera", form)` and
+  `<ak-params src="../api/admin/camera">`. A field's key is the parameter's name; a device
+  parameter that is only shown gets `.read_only()`. Values are text in the camera: prefer the
+  app's own settings file for anything that is not meant to be seen from outside.
+- A secret (a password, a token): `Field::secret(key, label)`. It is never sent to a page.
 - Another file the app keeps: `Folder::app()?.write("name.json", &text)` from `acapkit-data`. It
   writes beside and renames, so a power cut never leaves half a file.
 - Files the user brings (clips, pictures): `Files::open(&folder, "files")` with `Limits`, the routes

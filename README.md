@@ -18,13 +18,13 @@ on a real one:
 | Pages, routes, user levels | | `acapkit-http`, `acapkit-assets`, `acapkit-json`, `acapkit-sys` |
 | Live video | `ak-live` (H.264 and H.265 decoded in a worker, MJPEG fallback), `ak-draw` (shapes on the picture) | |
 | The camera's events | `ak-event-picker`, `ak-event-log` | `acapkit-event`, `acapkit-vapix` |
-| Settings | `ak-params` | `acapkit-data` (`Settings`) |
+| Settings, in the app's own file or as camera parameters | `ak-params` | `acapkit-data` (`Settings`), `acapkit-param` |
 | The user's files, in the app's folder or on the SD card | `ak-files` | `acapkit-data` (`Files`), `acapkit-storage` |
 | Drawing into the video | | `acapkit-axo` (layers), `acapkit-cairo`, `acapkit-vdo` |
 | Pan, tilt, zoom | `ak-ptz` | |
 | About and log | `ak-status`, `ak-log` | |
 
-Not built yet: camera parameters. `SPEC.md` says what is planned; `reference/` holds what is known about the
+`SPEC.md` says what is planned; `reference/` holds what is known about the
 platform, with sources and measurements.
 
 ```

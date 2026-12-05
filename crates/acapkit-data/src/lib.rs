@@ -13,7 +13,7 @@ mod files;
 mod settings;
 
 pub use files::{file_routes, file_routes_at, Entry, Files, Limits, PIECE};
-pub use settings::{routes, Field, Settings};
+pub use settings::{routes, routes_at, Field, Keeper, Settings};
 
 use std::fs;
 use std::io::Write;

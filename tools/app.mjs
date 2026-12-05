@@ -94,7 +94,8 @@ function manifest(c, described) {
     acapPackageConf: {
       setup: { friendlyName: c.friendlyName, appName: c.name, vendor: c.vendor, vendorId: c.vendorId, version: described.version, runMode: c.runMode || 'respawn', compatibleOsVersions: [{ min: c.minOs, max: '99' }] },
       // The proxy entries come from the app's own route table: code and manifest cannot drift apart.
-      configuration: { settingPage: 'redirect.html', reverseProxy: described.reverseProxy },
+      // Parameters the app declared with App::param: the device creates them at the install.
+      configuration: { settingPage: 'redirect.html', reverseProxy: described.reverseProxy, ...(described.params?.length ? { paramConfig: described.params } : {}) },
     },
   };
 }

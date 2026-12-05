@@ -186,6 +186,25 @@ export async function run(dirArg, args) {
       await sleep(1000);
       console.log('files after: ' + (await ev(`${F}.files.map((f) => f.name + ' ' + f.size).join(', ') || 'none'`)));
     }
+    // Camera parameters as a form: read, changed by the form, and changed behind its back through the camera's own address.
+    if (await ev(`!!document.getElementById('camparams')`)) {
+      const P = `document.getElementById('camparams')`;
+      for (let i = 0; i < 40 && !(await ev(`${P}.querySelectorAll('.row[data-key]').length`)); i++) await sleep(250);
+      console.log('camera parameters: ' + (await ev(`[...${P}.querySelectorAll('.row[data-key]')].map((r) => r.dataset.key + ' = ' + (r.querySelector('.val')?.textContent ?? r.lastElementChild.value ?? r.lastElementChild.checked)).join(' | ') || ${P}.textContent`)));
+      console.log('kept by the camera: ' + (await ev(`fetch('../api/view/params', { cache: 'no-store' }).then((r) => r.text())`)));
+      const own = (await ev(`fetch('/axis-cgi/param.cgi?action=list&group=root.Akevents', { cache: 'no-store' }).then((r) => r.text())`)).trim().split('\n').join(' | ');
+      console.log('param.cgi says: ' + own);
+      if (await ev(`!!${P}.querySelector('.row[data-key=Greeting] ak-field')`)) {
+        const word = 'hello ' + (Date.now() % 1000);
+        await ev(`(() => { const f = ${P}.querySelector('.row[data-key=Greeting] ak-field'); f.value = ${JSON.stringify(word)}; f.dispatchEvent(new CustomEvent('change', { detail: ${JSON.stringify(word)}, bubbles: true })); })()`);
+        await sleep(1500);
+        console.log('after the form set "' + word + '": row ' + (await ev(`${P}.querySelector('.row[data-key=Greeting]').dataset.state + ' / ' + ${P}.querySelector('.row[data-key=Greeting] .sub').textContent`)) + ', param.cgi ' + (await ev(`fetch('/axis-cgi/param.cgi?action=list&group=root.Akevents.Greeting', { cache: 'no-store' }).then((r) => r.text())`)).trim());
+        const to = (await ev(`fetch('../api/admin/camera', { cache: 'no-store' }).then((r) => r.json()).then((d) => d.values.Level)`)) === '30' ? '1' : '30';
+        console.log('param.cgi sets Level to ' + to + ': ' + (await ev(`fetch('/axis-cgi/param.cgi?action=update&root.Akevents.Level=${to}', { cache: 'no-store' }).then((r) => r.text())`)).trim());
+        await sleep(1500);
+        console.log('the app heard it: Level is ' + (await ev(`fetch('../api/admin/camera', { cache: 'no-store' }).then((r) => r.json()).then((d) => d.values.Level)`)));
+      }
+    }
     // Pan, tilt, zoom over the picture: what this camera offers. A fixed camera says "PTZ disabled", which is the state "none".
     if (await ev(`!!document.getElementById('ptz')`)) {
       for (let i = 0; i < 40 && (await ev(`document.getElementById('ptz').state`)) === 'reading'; i++) await sleep(250);

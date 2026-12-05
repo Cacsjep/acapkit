@@ -189,6 +189,57 @@ ax_parameter_set(handle, name: *const c_char, value: *const c_char, do_sync: gbo
   (microapp/stdlib/overlays.js:427-431).
 - video_acap and interstream use no parameters; their settings are files in `localdata`.
 
+### 5.1 The whole library, and what the dev camera showed
+
+`ax_parameter.h` and `ax_parameter_error.h` of SDK 12.11.0 have nine functions; `acapkit-param`
+binds all of them:
+
+```rust
+ax_parameter_new(app_name, error) -> AXParameter*            // one per process, app_name = manifest appName
+ax_parameter_free(handle)
+ax_parameter_add(handle, name, initial_value, type, error) -> gboolean      // fails when it exists
+ax_parameter_remove(handle, name, error) -> gboolean                        // fails when it does not
+ax_parameter_set(handle, name, value, do_sync, error) -> gboolean
+ax_parameter_get(handle, name, value: *mut *mut c_char, error) -> gboolean  // g_free the value
+ax_parameter_list(handle, error) -> GList* of char*                         // g_free each, g_list_free; NULL when empty
+ax_parameter_register_callback(handle, name, callback(name, value, user), user, error) -> gboolean
+ax_parameter_unregister_callback(handle, name)
+```
+
+- **Names** (header): a name for `add` starts with a letter, holds letters, digits and `_`, 32
+  characters at most. For `get` and `set`, a short name is in the app's own group, `root.Group.Name`
+  reaches any parameter "provided that the application has proper access rights".
+- **do_sync** (header): with FALSE "the change won't be written to file and callbacks won't be run
+  until a new ax_parameter_set() with do_sync set to TRUE is sent". For several changes together.
+- **Callbacks** (header): "never call any axparameter method" from one, "this will very likely lead
+  to a deadlock"; "there may only be one axparameter call at the time". They need the GLib main
+  loop. `acapkit-param` hands each change to a thread of its own and runs the listener there.
+- **Types** (header): `string[:maxlen=X]`, `int[:[maxlen=X;][min=Y;][max=Z]]` or
+  `int:maxlen=X;range=0,1024-65535`, `bool:no,yes`, `enum:value|Nice name,...`,
+  `password[:maxlen=X]` (readable through the library only, not through `param.cgi`). Control words
+  in front: `hidden:`, `nosync:`, `readonly:`. Deprecated: `radio:`, `checkbox:`, `textarea`,
+  `MACADDR`, `IP`, `IPNAME`, and the words `internal:`, `const:`, `writeonly:`. The type is for the
+  device's settings page; values "are not validated".
+- **Error codes** (`AXParameterErrorCode`): 0 invalid argument, 1 to 7 file troubles (fd, lock,
+  open, format, create, write, link), 8 list, 9 get, 10 invalid path, 11 sync, 12 does not exist,
+  13 already added, 14 read group, 15 set, 16 D-Bus set-up, 17 to 20 file troubles (unlink, path,
+  sync, rename).
+
+Measured on the dev camera (AXIS P3265-V, AXIS OS 12.11) with the example app `akevents`:
+
+- Parameters declared in the manifest (`paramConfig` with `name`, `default`, `type`) exist when
+  the app starts. `ax_parameter_add` at run time works too and the parameter is there after a
+  restart.
+- The group is the app's name with a capital first letter: `param.cgi?action=list&group=root.Akevents`
+  lists `root.Akevents.Greeting=hello` and so on. `ax_parameter_list` gives the short names.
+- `ax_parameter_get` with a full path reads device parameters: `root.Brand.ProdShortName`,
+  `root.Properties.Firmware.Version`.
+- A value set through the library is seen by `param.cgi` at once.
+- `param.cgi?action=update&root.Akevents.Level=30` (an administrator, from the browser) reaches a
+  callback registered with the short name `Level` within a second and a half.
+- Not tried: setting a `root.` parameter of the device from the app, and reading a `password`
+  parameter through `param.cgi`.
+
 ## 6. SD card and network share: axstorage
 
 Library `libaxstorage.so.1`, the same six functions in both users (video_acap/src/card.rs:33-42;
@@ -447,7 +498,7 @@ A message channel, not storage: "It is not stored: a subscription that starts la
   the camera complains? Only "survives updates" is recorded.
 - The path `ax_storage_get_path` returns, and whether two apps can see each other's folders.
 - Whether the library copies storage ids (both projects avoid the question by never freeing them).
-- The library's error codes 0 to 5 of axstorage and the codes of axparameter.
-- Whether an app may set `root.` parameters with `ax_parameter_set`, and with which rights.
+- The library's error codes 0 to 5 of axstorage.
+- Whether an app may set `root.` parameters of the device with `ax_parameter_set`, and with which rights (reading them works, section 5.1).
 - `NetworkShare`: only listed and typed in the WIT; no project records a test with a connected share.
 - Behaviour of an open file when the card is pulled without the EXITING notice.

@@ -14,6 +14,7 @@ enum Kind {
     Number { min: f64, max: f64, step: f64, unit: String },
     Flag,
     Choice(Vec<(String, String)>),
+    Secret { max: usize },
 }
 
 /// One setting. Made with [`Field::text`], [`Field::number`], [`Field::flag`] or
@@ -26,12 +27,14 @@ pub struct Field {
     group: String,
     kind: Kind,
     default: Value,
+    read_only: bool,
 }
 
 impl Field {
     fn new(key: &str, label: &str, kind: Kind, default: Value) -> Field {
-        assert!(!key.is_empty() && key.chars().all(|c| c.is_ascii_alphanumeric() || c == '_'), "the key \"{key}\" may hold letters, digits and _ only");
-        Field { key: key.into(), label: label.into(), hint: String::new(), group: String::new(), kind, default }
+        // A dot is for the full path of a camera parameter: root.Brand.ProdShortName.
+        assert!(!key.is_empty() && key.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '.'), "the key \"{key}\" may hold letters, digits, _ and . only");
+        Field { key: key.into(), label: label.into(), hint: String::new(), group: String::new(), kind, default, read_only: false }
     }
 
     /// A line of text, 200 characters at most unless [`Field::max`] says otherwise.
@@ -57,6 +60,53 @@ impl Field {
         Field::new(key, label, Kind::Choice(options.iter().map(|(v, l)| (v.to_string(), l.to_string())).collect()), Value::Text(first))
     }
 
+    /// A text that is never sent to a page: a password, a token. The form shows an empty field;
+    /// what the user types there takes the place of what is kept. 200 characters at most unless
+    /// [`Field::max`] says otherwise.
+    pub fn secret(key: &str, label: &str) -> Field {
+        Field::new(key, label, Kind::Secret { max: 200 }, Value::Text(String::new()))
+    }
+
+    /// The field is shown and cannot be changed: a value the app only reports.
+    pub fn read_only(mut self) -> Field {
+        self.read_only = true;
+        self
+    }
+
+    /// The key.
+    pub fn key(&self) -> &str {
+        &self.key
+    }
+
+    /// What the user reads beside the field.
+    pub fn label(&self) -> &str {
+        &self.label
+    }
+
+    /// The value a text stands for in this field: "25" is a number in a number field, "yes",
+    /// "on", "true" and "1" are on in a flag. `None` when the text is none of this field's kind.
+    /// For values kept as text elsewhere, such as camera parameters.
+    pub fn from_text(&self, text: &str) -> Option<Value> {
+        match &self.kind {
+            Kind::Number { .. } => text.trim().parse::<f64>().ok().filter(|n| n.is_finite()).map(Value::Number),
+            Kind::Flag => match text.trim().to_ascii_lowercase().as_str() {
+                "yes" | "on" | "true" | "1" => Some(Value::Bool(true)),
+                "no" | "off" | "false" | "0" | "" => Some(Value::Bool(false)),
+                _ => None,
+            },
+            Kind::Text { .. } | Kind::Choice(_) | Kind::Secret { .. } => Some(Value::Text(text.to_string())),
+        }
+    }
+
+    /// A value as text: a number without needless decimals, a flag as "yes" or "no".
+    pub fn to_text(&self, value: &Value) -> String {
+        match value {
+            Value::Text(text) => text.clone(),
+            Value::Bool(on) => if *on { "yes" } else { "no" }.to_string(),
+            other => other.to_json(),
+        }
+    }
+
     /// A sentence under the field.
     pub fn hint(mut self, hint: &str) -> Field {
         self.hint = hint.into();
@@ -71,7 +121,7 @@ impl Field {
 
     /// The most characters of a text.
     pub fn max(mut self, characters: usize) -> Field {
-        if let Kind::Text { max, .. } = &mut self.kind {
+        if let Kind::Text { max, .. } | Kind::Secret { max } = &mut self.kind {
             *max = characters;
         }
         self
@@ -133,6 +183,15 @@ impl Field {
                 let stepped = min + ((n - min) / step).round() * step;
                 Ok(Value::Number((stepped.min(*max) * 1e9).round() / 1e9))
             }
+            (Kind::Secret { max }, Value::Text(text)) => {
+                if text.chars().count() > *max {
+                    return Err(format!("{name} may be {max} characters long at most"));
+                }
+                if text.contains(['\n', '\r']) {
+                    return Err(format!("{name} is one line"));
+                }
+                Ok(value.clone())
+            }
             (Kind::Flag, Value::Bool(_)) => Ok(value.clone()),
             (Kind::Choice(options), Value::Text(text)) => {
                 if options.iter().any(|(v, _)| v == text) {
@@ -141,7 +200,7 @@ impl Field {
                     Err(format!("{name} has no choice \"{text}\""))
                 }
             }
-            (Kind::Text { .. } | Kind::Choice(_), _) => Err(format!("{name} is a text")),
+            (Kind::Text { .. } | Kind::Choice(_) | Kind::Secret { .. }, _) => Err(format!("{name} is a text")),
             (Kind::Number { .. }, _) => Err(format!("{name} is a number")),
             (Kind::Flag, _) => Err(format!("{name} is true or false")),
         }
@@ -174,13 +233,21 @@ impl Field {
                 }
             }
             Kind::Flag => add("kind", json::string("flag")),
+            Kind::Secret { max } => {
+                add("kind", json::string("secret"));
+                add("max", max.to_string());
+            }
             Kind::Choice(options) => {
                 add("kind", json::string("choice"));
                 let list: Vec<String> = options.iter().map(|(v, l)| format!("{{\"value\":{},\"label\":{}}}", json::string(v), json::string(l))).collect();
                 add("options", json::list(&list));
             }
         }
-        add("default", self.default.to_json());
+        if self.read_only {
+            add("readonly", "true".to_string());
+        }
+        // The default of a secret is not a thing to show.
+        add("default", if matches!(self.kind, Kind::Secret { .. }) { json::string("") } else { self.default.to_json() });
         out.push('}');
         out
     }
@@ -188,11 +255,24 @@ impl Field {
 
 type Listener = Box<dyn Fn(&Settings) + Send + Sync>;
 
+/// Something other than a file of the app that keeps settings: camera parameters, for one.
+pub trait Keeper: Send + Sync {
+    /// Keeps the values that changed, each with its key. They have been checked. A refusal is a
+    /// sentence for the user; nothing changes then.
+    fn keep(&self, changes: &[(&str, &Value)]) -> Result<(), String>;
+}
+
+enum Kept {
+    Memory,
+    File(Folder, String),
+    By(Box<dyn Keeper>),
+}
+
 /// The fields and their values. Share it with `Arc`: the routes change it and the app reads it.
 pub struct Settings {
     fields: Vec<Field>,
     values: Mutex<Vec<Value>>,
-    kept: Option<(Folder, String)>,
+    kept: Kept,
     listeners: Mutex<Vec<Listener>>,
 }
 
@@ -203,7 +283,7 @@ impl Settings {
             assert!(!fields[..i].iter().any(|f| f.key == field.key), "the key \"{}\" is used twice", field.key);
         }
         let values = fields.iter().map(|f| f.default.clone()).collect();
-        Settings { fields, values: Mutex::new(values), kept: None, listeners: Mutex::new(Vec::new()) }
+        Settings { fields, values: Mutex::new(values), kept: Kept::Memory, listeners: Mutex::new(Vec::new()) }
     }
 
     /// Settings kept in a file of the folder. What the file holds is checked like a change by the
@@ -212,7 +292,7 @@ impl Settings {
     /// what was wrong with the file, when something was; the app goes on with defaults then.
     pub fn open(fields: Vec<Field>, folder: &Folder, file: &str) -> (Settings, Option<String>) {
         let mut settings = Settings::new(fields);
-        settings.kept = Some((folder.clone(), file.to_string()));
+        settings.kept = Kept::File(folder.clone(), file.to_string());
         let wrong = match folder.read(file) {
             Ok(None) => None,
             Err(why) => Some(why),
@@ -230,6 +310,45 @@ impl Settings {
             },
         };
         (settings, wrong)
+    }
+
+    /// Settings kept by something else. `values` holds what is kept now, one per field in the
+    /// order of the fields; `None`, or a value that does not fit, gives the default. The second
+    /// part of the answer names the values that did not fit.
+    pub fn kept_by(fields: Vec<Field>, values: Vec<Option<Value>>, keeper: Box<dyn Keeper>) -> (Settings, Vec<String>) {
+        assert_eq!(fields.len(), values.len(), "one value per field");
+        let mut settings = Settings::new(fields);
+        settings.kept = Kept::By(keeper);
+        let mut unfit = Vec::new();
+        {
+            let mut now = settings.values.lock().unwrap_or_else(|e| e.into_inner());
+            for (i, value) in values.into_iter().enumerate() {
+                match value.map(|v| settings.fields[i].check(&v)) {
+                    Some(Ok(value)) => now[i] = value,
+                    Some(Err(why)) => unfit.push(format!("{} is kept with a value that does not fit: {why}", settings.fields[i].key)),
+                    None => {}
+                }
+            }
+        }
+        (settings, unfit)
+    }
+
+    /// Takes a value that was changed where the settings are kept, by someone else: it is
+    /// checked, not kept again, and the listeners hear of it. A read-only field takes it too.
+    pub fn adopt(&self, key: &str, value: Value) -> Result<(), String> {
+        {
+            let i = self.fields.iter().position(|f| f.key == key).ok_or_else(|| format!("There is no setting \"{key}\""))?;
+            let value = self.fields[i].check(&value)?;
+            let mut values = self.values();
+            if values[i] == value {
+                return Ok(());
+            }
+            values[i] = value;
+        }
+        for listener in self.listeners.lock().unwrap_or_else(|e| e.into_inner()).iter() {
+            listener(self);
+        }
+        Ok(())
     }
 
     fn values(&self) -> std::sync::MutexGuard<'_, Vec<Value>> {
@@ -264,13 +383,21 @@ impl Settings {
             let mut next = values.clone();
             for (key, value) in changes {
                 let i = self.fields.iter().position(|f| f.key == *key).ok_or_else(|| format!("There is no setting \"{key}\""))?;
+                if self.fields[i].read_only {
+                    return Err(format!("{} cannot be changed", self.fields[i].label));
+                }
                 next[i] = self.fields[i].check(value)?;
             }
             if next == *values {
                 return Ok(());
             }
-            if let Some((folder, file)) = &self.kept {
-                folder.write(file, &self.values_json(&next)).map_err(|why| format!("The settings could not be kept. {why}"))?;
+            match &self.kept {
+                Kept::Memory => {}
+                Kept::File(folder, file) => folder.write(file, &self.values_json(&next)).map_err(|why| format!("The settings could not be kept. {why}"))?,
+                Kept::By(keeper) => {
+                    let changed: Vec<(&str, &Value)> = self.fields.iter().zip(next.iter()).zip(values.iter()).filter(|((_, new), old)| new != old).map(|((f, new), _)| (f.key.as_str(), new)).collect();
+                    keeper.keep(&changed).map_err(|why| format!("The settings could not be kept. {why}"))?;
+                }
             }
             *values = next;
         }
@@ -290,10 +417,25 @@ impl Settings {
         format!("{{{}}}", members.join(","))
     }
 
-    /// `{"fields":[...],"values":{...}}`: what `<ak-params>` builds its form from.
+    /// `{"fields":[...],"values":{...}}`: what `<ak-params>` builds its form from. A secret is
+    /// sent as an empty text, with `"set": true` on its field when one is kept.
     pub fn to_json(&self) -> String {
-        let fields: Vec<String> = self.fields.iter().map(Field::to_json).collect();
-        format!("{{\"fields\":{},\"values\":{}}}", json::list(&fields), self.values_json(&self.values()))
+        let values = self.values();
+        let fields: Vec<String> = self
+            .fields
+            .iter()
+            .zip(values.iter())
+            .map(|(f, v)| {
+                let json = f.to_json();
+                if matches!(f.kind, Kind::Secret { .. }) && v.as_str().is_some_and(|t| !t.is_empty()) {
+                    format!("{},\"set\":true}}", &json[..json.len() - 1])
+                } else {
+                    json
+                }
+            })
+            .collect();
+        let shown: Vec<Value> = self.fields.iter().zip(values.iter()).map(|(f, v)| if matches!(f.kind, Kind::Secret { .. }) { Value::Text(String::new()) } else { v.clone() }).collect();
+        format!("{{\"fields\":{},\"values\":{}}}", json::list(&fields), self.values_json(&shown))
     }
 
     /// Takes the changes a page sent: a JSON object of keys and values.
@@ -314,16 +456,22 @@ impl Settings {
 /// `api/view/settings` and `api/admin/settings` for a viewer who may look and an administrator
 /// who may change. PUT takes an object with the keys to change and answers with all of it.
 pub fn routes(app: App, read: Level, write: Level, settings: Arc<Settings>) -> App {
+    routes_at(app, read, write, "settings", settings)
+}
+
+/// The same under another last word of the address, for an app with more than one form:
+/// `routes_at(app, Level::Viewer, Level::Admin, "camera", ...)` gives `api/admin/camera`.
+pub fn routes_at(app: App, read: Level, write: Level, path: &str, settings: Arc<Settings>) -> App {
     let for_read = settings.clone();
-    let app = app.get(read, "settings", "The app's settings: every field with its kind, limits and value, for the form.", move |_, _| document(for_read.to_json()));
+    let app = app.get(read, path, "The app's settings: every field with its kind, limits and value, for the form.", move |_, _| document(for_read.to_json()));
     // Who may change may also read at the same address, so that a form needs one address only.
     let app = if read == write {
         app
     } else {
         let for_form = settings.clone();
-        app.get(write, "settings", "The app's settings, for the form of those who may change them.", move |_, _| document(for_form.to_json()))
+        app.get(write, path, "The app's settings, for the form of those who may change them.", move |_, _| document(for_form.to_json()))
     };
-    app.put(write, "settings", "Changes settings. Body: a JSON object of keys and new values. A value that does not fit is refused with a sentence and nothing changes.", move |request, _| match settings.take(request) {
+    app.put(write, path, "Changes settings. Body: a JSON object of keys and new values. A value that does not fit is refused with a sentence and nothing changes.", move |request, _| match settings.take(request) {
         Ok(()) => document(settings.to_json()),
         Err((status, why)) => error(status, &why),
     })
@@ -344,6 +492,21 @@ mod tests {
             Field::choice("mode", "Mode", &[("day", "Day"), ("night", "Night")]).hint("When it runs"),
             Field::text("note", "Note").lines(3),
         ]
+    }
+
+    #[test]
+    fn a_secret_is_kept_and_never_shown_and_a_read_only_field_is_not_changed() {
+        let s = Settings::new(vec![Field::secret("token", "Token").max(8), Field::text("model", "Model").default("Q1656").read_only()]);
+        assert!(s.to_json().contains("\"kind\":\"secret\"") && !s.to_json().contains("\"set\":true"));
+        s.set(&[("token", Value::Text("abc".into()))]).unwrap();
+        assert_eq!(s.text("token"), "abc");
+        let shown = s.to_json();
+        assert!(shown.contains("\"set\":true") && shown.contains("\"token\":\"\"") && !shown.contains("abc"), "{shown}");
+        assert!(shown.contains("\"readonly\":true"), "{shown}");
+        assert_eq!(s.set(&[("token", Value::Text("much too long".into()))]).unwrap_err(), "Token may be 8 characters long at most");
+        assert_eq!(s.set(&[("model", Value::Text("x".into()))]).unwrap_err(), "Model cannot be changed");
+        s.adopt("model", Value::Text("P3265".into())).unwrap();
+        assert_eq!(s.text("model"), "P3265", "what changed where it is kept is taken");
     }
 
     #[test]

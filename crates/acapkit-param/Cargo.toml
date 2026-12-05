@@ -1,0 +1,13 @@
+[package]
+name = "acapkit-param"
+description = "The camera's parameters: the app's own and any other of the device, read, set, added, removed, listed and watched."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+acapkit-dl.workspace = true
+acapkit-glib.workspace = true
+acapkit-http.workspace = true
+acapkit-json.workspace = true
+acapkit-data.workspace = true

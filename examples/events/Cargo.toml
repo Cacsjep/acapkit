@@ -18,6 +18,7 @@ acapkit-event.workspace = true
 acapkit-data.workspace = true
 acapkit-axo.workspace = true
 acapkit-storage.workspace = true
+acapkit-param.workspace = true
 acapkit-sys.workspace = true
 
 [build-dependencies]

@@ -599,7 +599,7 @@ ${complaints}`); }
     console.log('Params');
     await ev(`location.hash = '#ak-params'`);
     const PA = (n) => `document.querySelectorAll('ak-params')[${n}]`;
-    await until(`document.querySelectorAll('ak-params').length === 6 && ${PA(0)}.querySelectorAll('.row').length === 6 && !!${PA(3)}.querySelector('[role=alert] button')`, 'the settings page');
+    await until(`document.querySelectorAll('ak-params').length === 7 && ${PA(0)}.querySelectorAll('.row').length === 6 && !!${PA(4)}.querySelector('[role=alert] button')`, 'the settings page');
     check(await ev(`(() => { const p = ${PA(0)}; const caps = [...p.querySelectorAll('.cap')].map((c) => c.textContent); return caps.join() === 'Video,More' && p.querySelectorAll('.group').length === 3 && p.querySelector('[data-key=name] ak-field').value === 'Front door' && p.querySelector('[data-key=fps] ak-number').value === 25 && p.querySelector('[data-key=mode] ak-select').value === 'always' && !p.querySelector('[data-key=sound] ak-switch').checked && !!p.querySelector('[data-key=note] textarea'); })()`), 'the form is built from the fields: groups, kinds and values');
     check(await ev(`(() => { const p = ${PA(0)}; return p.querySelector('[data-key=name] input').maxLength === 40 && p.querySelector('[data-key=fps] ak-number').getAttribute('max') === '30' && p.querySelector('[data-key=name] .sub').textContent === 'Shown in the picture'; })()`), 'limits and hints come from the fields');
     await ev(`window.__pc = []; ${PA(0)}.addEventListener('change', (e) => window.__pc.push(e.detail))`);
@@ -620,12 +620,22 @@ ${complaints}`); }
     check(await ev(`window.__pc[2].value === 1.5 && ${PA(0)}.querySelector('[data-key=gain] ak-number').value === 1.5`), 'a number is saved as a number');
     await until(`!${PA(0)}.querySelector('[data-key=sound]').dataset.state`, 'the mark going away', 4000);
     await shot('params');
-    await ev(`window.__pe = []; ${PA(1)}.addEventListener('error', (e) => window.__pe.push(e.detail)); ${PA(1)}.scrollIntoView({ block: 'center' })`);
-    await click(`${PA(1)}.querySelector('[data-key=sound] ak-switch')`);
-    await until(`${PA(1)}.querySelector('[data-key=sound]').dataset.state === 'refused'`, 'refused');
-    check(await ev(`(() => { const r = ${PA(1)}.querySelector('[data-key=sound]'); const s = r.querySelector('.sub'); return s.textContent.includes('No space left on device') && s.getAttribute('role') === 'alert' && window.__pe.length === 1 && ${PA(1)}.values.sound === false; })()`), 'a change that cannot be kept says why, as an alert, and the kept values stay');
-    check(await ev(`[...${PA(2)}.querySelectorAll('ak-field, ak-number, ak-select, ak-switch')].every((c) => c.hasAttribute('disabled'))`), 'read only disables every control');
-    check(await ev(`${PA(3)}.innerText.includes('The camera did not answer') && (() => { const x = ${PA(4)}; x.reload(); return x.getAttribute('aria-busy') === 'true'; })() && ${PA(5)}.innerText.includes('no settings')`), 'failed, reading and empty are designed');
+    await ev(`window.__pe = []; ${PA(2)}.addEventListener('error', (e) => window.__pe.push(e.detail)); ${PA(2)}.scrollIntoView({ block: 'center' })`);
+    await click(`${PA(2)}.querySelector('[data-key=sound] ak-switch')`);
+    await until(`${PA(2)}.querySelector('[data-key=sound]').dataset.state === 'refused'`, 'refused');
+    check(await ev(`(() => { const r = ${PA(2)}.querySelector('[data-key=sound]'); const s = r.querySelector('.sub'); return s.textContent.includes('No space left on device') && s.getAttribute('role') === 'alert' && window.__pe.length === 1 && ${PA(2)}.values.sound === false; })()`), 'a change that cannot be kept says why, as an alert, and the kept values stay');
+    check(await ev(`[...${PA(3)}.querySelectorAll('ak-field, ak-number, ak-select, ak-switch')].every((c) => c.hasAttribute('disabled'))`), 'read only disables every control');
+    check(await ev(`${PA(4)}.innerText.includes('The camera did not answer') && (() => { const x = ${PA(5)}; x.reload(); return x.getAttribute('aria-busy') === 'true'; })() && ${PA(6)}.innerText.includes('no settings')`), 'failed, reading and empty are designed');
+    // Camera parameters: read-only values are text on the strip, a secret is never shown.
+    await until(`${PA(1)}.querySelectorAll('.row[data-key]').length === 7`, 'the camera parameters');
+    check(await ev(`(() => { const p = ${PA(1)}; const model = p.querySelector('[data-key="root.Brand.ProdShortName"]'); const upnp = p.querySelector('[data-key="root.Network.UPnP.Enabled"]'); return model.lastElementChild.matches('span.val') && model.lastElementChild.textContent === 'AXIS Q1656' && upnp.lastElementChild.textContent === 'Yes' && !model.querySelector('ak-field') && p.querySelector('[data-key=Level] ak-select').value === '10'; })()`), 'a parameter that is only read is plain text on the strip, the others are controls');
+    check(await ev(`(() => { const f = ${PA(1)}.querySelector('[data-key=Token] ak-field'); return f.getAttribute('type') === 'password' && f.value === '' && f.getAttribute('placeholder') === 'Not set'; })()`), 'a secret starts as an empty password field that says nothing is kept');
+    await click(`${PA(1)}.querySelector('[data-key=Token] input')`);
+    await type('s3cret');
+    await key('Enter');
+    await until(`${PA(1)}.querySelector('[data-key=Token]').dataset.state === 'saved'`, 'the secret to be kept');
+    check(await ev(`(() => { const f = ${PA(1)}.querySelector('[data-key=Token] ak-field'); return f.value === '' && f.getAttribute('placeholder').startsWith('Kept') && ${PA(1)}.values.Token === ''; })()`), 'a kept secret is not sent back: the field empties and says one is kept');
+
 
     console.log('Log');
     await ev(`location.hash = '#ak-log'`);

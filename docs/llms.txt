@@ -469,7 +469,7 @@ Attributes: src (string), readonly (boolean).
 Properties: values.
 Methods: reload().
 Events: loaded, change, error.
-Route: GET api/admin/settings answers { "fields": [ { "key", "label", "kind": "text" | "number" | "flag" | "choice", "hint"?, "group"?, "default", and per kind: "max", "lines"? | "min", "max", "step", "unit"? | "options": [ { "value", "label" } ] } ], "values": { key: value } }. Added by acapkit_data::routes.
+Route: GET api/admin/settings answers { "fields": [ { "key", "label", "kind": "text" | "number" | "flag" | "choice" | "secret", "readonly"?, "set"? (a secret is kept), "hint"?, "group"?, "default", and per kind: "max", "lines"? | "min", "max", "step", "unit"? | "options": [ { "value", "label" } ] } ], "values": { key: value } }. Added by acapkit_data::routes.
 Route: PUT api/admin/settings answers Body: { key: value } with the keys to change. Answers like GET with the values as they are kept now. 422 with { "error": sentence } when a value does not fit; nothing changes then.
 
 ### <ak-log>

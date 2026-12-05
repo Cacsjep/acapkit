@@ -4,6 +4,9 @@ import { Light, define, esc, fire } from '../core/dom.js';
 import { get, send } from '../core/http.js';
 import { icon } from '../core/icons.js';
 
+/** What an empty secret field says when a secret is kept. */
+const SET = 'Kept. Type a new one to replace it';
+
 export class Params extends Light {
   static observedAttributes = ['src', 'readonly'];
   #token = 0;
@@ -75,6 +78,9 @@ export class Params extends Light {
     const off = this.hasAttribute('readonly') ? ' disabled' : '';
     const control = (f) => {
       const label = ` label="${esc(f.label)}"`;
+      // A value that is only read is plain text on the strip, not a control that is switched off.
+      if (f.readonly) return '<span class="val"></span>';
+      if (f.kind === 'secret') return `<ak-field type="password"${label} maxlength="${Number(f.max) || 200}" placeholder="${f.set ? SET : 'Not set'}"${off}></ak-field>`;
       if (f.kind === 'flag') return `<ak-switch${label}${off}></ak-switch>`;
       if (f.kind === 'choice') return `<ak-select${label}${off}></ak-select>`;
       if (f.kind === 'number') return `<ak-number${label} min="${Number(f.min)}" max="${Number(f.max)}" step="${Number(f.step) || 1}"${f.unit ? ` unit="${esc(f.unit)}"` : ''}${off}></ak-number>`;
@@ -85,7 +91,8 @@ export class Params extends Light {
     for (const f of this.#fields) {
       const el = this.querySelector(`[data-key="${CSS.escape(f.key)}"]`).lastElementChild;
       const v = this.#values[f.key];
-      if (f.kind === 'flag') el.toggleAttribute('checked', v === true);
+      if (f.readonly) el.textContent = f.kind === 'flag' ? (v === true ? 'Yes' : 'No') : f.kind === 'choice' ? (f.options || []).find((o) => o.value === v)?.label ?? v : `${v}${f.unit ? ` ${f.unit}` : ''}`;
+      else if (f.kind === 'flag') el.toggleAttribute('checked', v === true);
       else if (f.kind === 'choice') { el.options = f.options || []; el.value = v; }
       else el.value = v;
     }
@@ -112,6 +119,8 @@ export class Params extends Light {
       if (doc?.values) this.#values = doc.values; else this.#values[field.key] = kept;
       const el = row.lastElementChild;
       if (kept !== value && field.kind !== 'flag') el.value = kept;
+      // A secret is not sent back: the field empties and says whether one is kept.
+      if (field.kind === 'secret') el.setAttribute('placeholder', value ? SET : 'Not set');
       say('saved');
       setTimeout(() => { if (this.#saves.get(field.key) === n && row.dataset.state === 'saved') say(''); }, 1800);
       fire(this, 'change', { key: field.key, value: kept, values: this.values });
@@ -128,7 +137,7 @@ export class Params extends Light {
     level: 'admin',
     crate: 'acapkit-data',
     routes: [
-      { method: 'GET', path: 'api/admin/settings', answer: '{ "fields": [ { "key", "label", "kind": "text" | "number" | "flag" | "choice", "hint"?, "group"?, "default", and per kind: "max", "lines"? | "min", "max", "step", "unit"? | "options": [ { "value", "label" } ] } ], "values": { key: value } }. Added by acapkit_data::routes.' },
+      { method: 'GET', path: 'api/admin/settings', answer: '{ "fields": [ { "key", "label", "kind": "text" | "number" | "flag" | "choice" | "secret", "readonly"?, "set"? (a secret is kept), "hint"?, "group"?, "default", and per kind: "max", "lines"? | "min", "max", "step", "unit"? | "options": [ { "value", "label" } ] } ], "values": { key: value } }. Added by acapkit_data::routes.' },
       { method: 'PUT', path: 'api/admin/settings', answer: 'Body: { key: value } with the keys to change. Answers like GET with the values as they are kept now. 422 with { "error": sentence } when a value does not fit; nothing changes then.' },
     ],
     attributes: [

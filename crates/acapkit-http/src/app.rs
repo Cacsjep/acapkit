@@ -76,6 +76,7 @@ pub struct App {
     dbus: Vec<String>,
     overlay: bool,
     groups: Vec<String>,
+    params: Vec<(String, String, String)>,
 }
 
 /// `{"error": "<sentence>"}` with a status. The sentence is shown to the user as it is.
@@ -96,7 +97,7 @@ pub fn document(body: impl Into<Vec<u8>>) -> Answer {
 impl App {
     /// `name` is the app's name in the manifest (`appName`): the part of the address after `/local/`.
     pub fn new(name: &str, version: &str, port: u16) -> App {
-        App { name: name.into(), version: version.into(), port, pages: None, routes: Vec::new(), dbus: Vec::new(), overlay: false, groups: Vec::new() }
+        App { name: name.into(), version: version.into(), port, pages: None, routes: Vec::new(), dbus: Vec::new(), overlay: false, groups: Vec::new(), params: Vec::new() }
     }
 
     /// A D-Bus method of the camera the app calls. The build lists it in the manifest
@@ -114,6 +115,16 @@ impl App {
         if !self.groups.iter().any(|g| g == group) {
             self.groups.push(group.to_string());
         }
+        self
+    }
+
+    /// Declares a camera parameter of the app with its first value and its type, such as
+    /// "string", "int:min=0;max=100", "bool:no,yes" or "enum:1|Low,10|High"
+    /// (`acapkit_param::Type` writes them). The build puts it into the manifest (`paramConfig`),
+    /// so the device creates it when the app is installed and keeps its value over an update.
+    pub fn param(mut self, name: &str, default: &str, kind: &str) -> App {
+        assert!(!self.params.iter().any(|(n, _, _)| n == name), "the parameter {name} is declared twice");
+        self.params.push((name.to_string(), default.to_string(), kind.to_string()));
         self
     }
 
@@ -190,7 +201,8 @@ impl App {
             .iter()
             .map(|r| format!("{{\"method\":{},\"path\":{},\"level\":{},\"about\":{}}}", json::string(r.method), json::string(&format!("api/{}/{}", r.level.segment(), r.path.join("/"))), json::string(r.level.access()), json::string(&r.about)))
             .collect();
-        format!("{{\"name\":{},\"version\":{},\"port\":{},\"reverseProxy\":[{}],\"dbus\":{},\"overlay\":{},\"groups\":{},\"routes\":[{}]}}", json::string(&self.name), json::string(&self.version), self.port, proxy.join(","), json::strings(&self.dbus), self.overlay, json::strings(&self.groups), routes.join(","))
+        let params: Vec<String> = self.params.iter().map(|(name, default, kind)| format!("{{\"name\":{},\"default\":{},\"type\":{}}}", json::string(name), json::string(default), json::string(kind))).collect();
+        format!("{{\"name\":{},\"version\":{},\"port\":{},\"reverseProxy\":[{}],\"dbus\":{},\"overlay\":{},\"groups\":{},\"params\":[{}],\"routes\":[{}]}}", json::string(&self.name), json::string(&self.version), self.port, proxy.join(","), json::strings(&self.dbus), self.overlay, json::strings(&self.groups), params.join(","), routes.join(","))
     }
 
     /// Answers one request. The camera forwards the full path, so `/local/<app>/` is taken off first.
