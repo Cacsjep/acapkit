@@ -60,3 +60,52 @@ async function ask(method, path, data, signal) {
   }
   return body;
 }
+
+/**
+ * Watches a stream of server-sent events. `onEvent` gets each message as an object; `onState`
+ * gets "open", "waiting" (not connected, trying again) or "error" with an Error.
+ * Returns a function that stops it.
+ * A lost connection is opened again after 1, 2, 5, 10, then every 30 seconds, each time with
+ * another address: AXIS OS blocks a client that asks for the same address too often.
+ */
+export function watch(path, onEvent, onState = () => {}) {
+  const waits = [1, 2, 5, 10, 30];
+  let stopped = false;
+  let source = null;
+  let timer = null;
+  let tries = 0;
+  async function start() {
+    if (fake) {
+      const hit = await fake('WATCH', path);
+      if (stopped) return;
+      if (hit instanceof Error) return onState('error', hit);
+      if (hit !== undefined) {
+        onState('open');
+        let i = 0;
+        timer = setInterval(() => onEvent(hit.make(i++)), hit.every);
+        return;
+      }
+    }
+    source = new EventSource(path + (path.includes('?') ? '&' : '?') + 'n=' + Date.now().toString(36));
+    source.addEventListener('ready', () => { tries = 0; onState('open'); });
+    source.addEventListener('failed', (m) => { stopped = true; source.close(); onState('error', new Error(m.data)); });
+    source.onmessage = (m) => {
+      let data;
+      try { data = JSON.parse(m.data); } catch { return; }
+      onEvent(data);
+    };
+    source.onerror = () => {
+      source.close();
+      if (stopped) return;
+      onState('waiting');
+      timer = setTimeout(start, waits[Math.min(tries++, waits.length - 1)] * 1000);
+    };
+  }
+  start();
+  return () => {
+    stopped = true;
+    source?.close();
+    clearInterval(timer);
+    clearTimeout(timer);
+  };
+}

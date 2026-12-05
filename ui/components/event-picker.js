@@ -1,5 +1,5 @@
 import { Base, define, sheet, esc, fire, uid } from '../core/dom.js';
-import { get } from '../core/http.js';
+import { get, watch } from '../core/http.js';
 import { icon } from '../core/icons.js';
 
 const styles = sheet(`
@@ -113,6 +113,28 @@ const styles = sheet(`
   .copy:hover { background: var(--surface-hover); color: var(--text); }
   .copy svg { width: 15px; height: 15px; }
   .none { margin: 0 6px; font-size: 13px; color: var(--sec); }
+  .kn small { display: block; font: 11px/1.3 var(--font); color: var(--sec); }
+  .st { margin-left: 6px; padding: 1px 6px; border-radius: 7px; background: var(--surface); font: 600 10px/1.5 var(--font); font-style: normal; color: var(--accent); }
+
+  /* The event as it happens. */
+  .live { border-radius: 14px; background: var(--group); padding: 10px 14px; }
+  .lstat { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--sec); }
+  .lstat b { margin-left: auto; font-weight: 500; font-variant-numeric: tabular-nums; }
+  .dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--sec); }
+  .live[data-state='open'] .dot { background: var(--green); animation: beat 1.6s ease-in-out infinite; }
+  .live[data-state='waiting'] .dot, .live[data-state='error'] .dot { background: var(--orange); }
+  @keyframes beat { 50% { opacity: 0.3; } }
+  @media (prefers-reduced-motion: reduce) { .live .dot { animation: none; } }
+  .lvals { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; transform-origin: left center; }
+  .lv { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 12px; background: var(--surface); font: 12px/1.5 var(--mono); letter-spacing: 0; color: var(--sec); }
+  .lv b { font-weight: 600; color: var(--text); }
+  .lv b.flag { color: var(--blue); }
+  .lv b.num { color: var(--green); }
+  .lv b.text { color: var(--orange); }
+  .lv.state { transition: background var(--t2) var(--ease), color var(--t2) var(--ease); }
+  .lv.state.on, .lv.state.on b { background: var(--fill); color: var(--on-fill); }
+  .live.flash .lvals { animation: flash var(--t3) var(--ease-out); }
+  @keyframes flash { from { transform: scale(1.04); opacity: 0.4; } }
   [hidden] { display: none !important; }
 `);
 
@@ -158,7 +180,12 @@ export class EventPicker extends Base {
       {
         method: 'GET',
         path: 'api/op/events',
-        answer: '{ "events": [ { "topic": string, "name": string, "group": string, "state": boolean, "keys": [ { "name": string, "type": string, "values": string[], "source": boolean } ], "filter": { [key: string]: string | number | boolean | null } } ] }',
+        answer: '{ "events": [ { "topic": string, "name": string, "group": string, "state": boolean, "keys": [ { "name": string, "type": string, "values": string[], "source": boolean, "state": boolean, "nice": string | null } ], "filter": { [key: string]: string | number | boolean | null } } ] }',
+      },
+      {
+        method: 'GET',
+        path: 'api/op/events/watch?topic=<topic>&<key>=<value>',
+        answer: 'server-sent events: "ready" once, then per occurrence { "time": number (ms), "values": { [key: string]: string | number | boolean } }. In Rust: acapkit_event::routes adds both routes.',
       },
     ],
     attributes: [
@@ -170,6 +197,7 @@ export class EventPicker extends Base {
       { name: 'label', type: 'string', default: 'Event', description: 'What the choice is for. It is the title of the dialog and the accessible name of the field.' },
       { name: 'disabled', type: 'boolean', description: 'The field cannot be opened.' },
       { name: 'no-insight', type: 'boolean', description: 'Leaves out the info buttons that show everything the camera says about an event.' },
+      { name: 'no-live', type: 'boolean', description: 'The insight does not watch the event as it happens.' },
     ],
     properties: [
       { name: 'value', type: '{ topic: string, filter: object } | null', description: 'The choice. `filter` holds the topic parts and the chosen key values; a key that is null matches any value. It is the filter that acapkit-event subscribes with.' },
@@ -187,6 +215,7 @@ export class EventPicker extends Base {
       { name: 'open', description: 'The dialog opened.' },
       { name: 'close', description: 'The dialog closed.' },
       { name: 'loaded', detail: 'object[]', description: 'The list was read.' },
+      { name: 'live', detail: '{ time, values }', description: 'The event shown in the insight happened. The detail holds the time in milliseconds and the values of its keys.' },
       { name: 'error', detail: 'string', description: 'The list could not be read. The detail is a sentence for the user. The earlier list stays.' },
     ],
     slots: [],
@@ -195,12 +224,12 @@ export class EventPicker extends Base {
       { name: 'dialog', description: 'The dialog.' },
       { name: 'info', description: 'The info button beside the field.' },
     ],
-    states: ['nothing chosen', 'chosen', 'chosen with key values', 'reading', 'no events', 'no match', 'could not be read', 'not allowed', 'disabled', 'insight of an event'],
+    states: ['nothing chosen', 'chosen', 'chosen with key values', 'reading', 'no events', 'no match', 'could not be read', 'not allowed', 'disabled', 'insight of an event', 'insight with the event live', 'live not connected'],
     keyboard: 'Enter or Space opens. In the dialog: type to search, Arrow keys move, Enter chooses, Shift+Enter shows the insight of the marked event, Escape closes or goes one step back. Focus stays in the dialog and returns to where it came from.',
     example: '<ak-event-picker src="api/op/events" keys></ak-event-picker>',
   };
 
-  static observedAttributes = ['value', 'src', 'keys', 'only', 'placeholder', 'label', 'disabled', 'no-insight'];
+  static observedAttributes = ['value', 'src', 'keys', 'only', 'placeholder', 'label', 'disabled', 'no-insight', 'no-live'];
 
   #value = null;
   #events = [];
@@ -212,6 +241,7 @@ export class EventPicker extends Base {
   #active = 0;
   #step = null; // the event whose keys are being chosen
   #about = null; // the event whose insight is shown
+  #live = null; // the watch of that event as it happens
   #aboutFrom = ''; // 'field' or 'list': where Back leads
   #listId = uid('events');
   #$ = {};
@@ -260,7 +290,7 @@ export class EventPicker extends Base {
       this.#back();
     });
     $.dialog.addEventListener('cancel', (e) => { if (this.#step || (this.#about && this.#aboutFrom === 'list')) { e.preventDefault(); this.#back(); } });
-    $.dialog.addEventListener('close', () => { $.field.setAttribute('aria-expanded', 'false'); this.#step = null; this.#about = null; fire(this, 'close'); });
+    $.dialog.addEventListener('close', () => { $.field.setAttribute('aria-expanded', 'false'); this.#step = null; this.#about = null; this.#stopLive(); fire(this, 'close'); });
     $.keys.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.tagName !== 'BUTTON') { e.preventDefault(); this.#use(); } });
   }
 
@@ -471,6 +501,7 @@ export class EventPicker extends Base {
   #back() {
     if (this.#about && this.#aboutFrom === 'list') {
       this.#about = null;
+      this.#stopLive();
       return this.#showStep(null);
     }
     if (this.#step) return this.#showStep(null);
@@ -497,6 +528,7 @@ export class EventPicker extends Base {
     const $ = this.#$;
     let e = this.#about;
     if (e.unread && this.#find(e.topic)) e = this.#about = this.#find(e.topic); // the list arrived
+    if (this.#live?.event.topic !== e.topic) this.#startLive(e);
     const chosen = this.#value?.topic === e.topic ? this.#value.filter : null;
     const filter = chosen || e.filter;
     $.title.textContent = e.name;
@@ -510,7 +542,7 @@ export class EventPicker extends Base {
           const picked = now === null || now === undefined ? '' : now === true ? '1' : now === false ? '0' : String(now);
           const values = k.type === 'boolean' ? [['1', 'true'], ['0', 'false']] : k.values.map((v) => [v, v]);
           const chips = values.map(([v, t]) => `<span class="chip${v === picked ? ' on' : ''}">${esc(t)}</span>`).join('') || (picked ? `<span class="chip on">${esc(picked)}</span>` : '<span class="chip">any value</span>');
-          return `<div class="kline"><span class="kn">${esc(k.name)}</span><span class="ty ${family(k.type)}">${esc(k.type)}</span><span class="tag" title="${k.source ? 'Says which one: the port, the channel, the profile' : 'Says what happened: the new state or a measured value'}">${k.source ? 'source' : 'data'}</span><span class="vals">${chips}</span></div>`;
+          return `<div class="kline"><span class="kn">${esc(k.name)}${k.state ? '<i class="st">state</i>' : ''}${k.nice ? `<small>${esc(k.nice)}</small>` : ''}</span><span class="ty ${family(k.type)}">${esc(k.type)}</span><span class="tag" title="${k.source ? 'Says which one: the port, the channel, the profile' : 'Says what happened: the new state or a measured value'}">${k.source ? 'source' : 'data'}</span><span class="vals">${chips}</span></div>`;
         }).join('')}</div>`
       : `<p class="none">${e.unread ? 'Not read yet.' : 'This event carries no keys.'}</p>`;
     $.about.innerHTML = `
@@ -519,9 +551,68 @@ export class EventPicker extends Base {
         ${e.group ? `<div class="fact"><span>Group</span><span>${esc(e.group)}</span></div>` : ''}
         <div class="fact"><span>Kind</span><span>${kind}</span></div>
       </div>
+      ${e.unread || this.hasAttribute('no-live') ? '' : '<h3>Live</h3><div class="live" role="status"></div>'}
       <h3>Keys</h3>${keys}
       <h3>${chosen ? 'Filter, as chosen' : 'Filter'}</h3>
       <div class="code"><pre class="json" tabindex="0">${filterHtml(filter)}</pre><button class="copy" type="button" data-do="copy" aria-label="Copy the filter">${icon('copy')}<span>Copy</span></button></div>`;
+    this.#paintLive(false);
+  }
+
+  /** Starts watching the shown event as it happens. */
+  #startLive(e) {
+    this.#stopLive();
+    if (this.hasAttribute('no-live') || e.unread) return;
+    const chosen = this.#value?.topic === e.topic ? this.#value.filter : {};
+    const query = new URLSearchParams({ topic: e.topic });
+    for (const k of e.keys) {
+      const v = chosen[k.name];
+      if (v !== null && v !== undefined) query.set(k.name, String(v));
+    }
+    const base = (this.getAttribute('src') || 'api/op/events').split('?')[0];
+    const live = (this.#live = { event: e, state: 'connecting', count: 0, last: null, error: '' });
+    live.stop = watch(`${base}/watch?${query}`, (m) => {
+      live.last = m;
+      live.count += 1;
+      live.state = 'open';
+      if (this.#live === live) { this.#paintLive(true); fire(this, 'live', m); }
+    }, (state, err) => {
+      live.state = state;
+      live.error = err?.message || '';
+      if (this.#live === live) this.#paintLive(false);
+    });
+  }
+
+  #stopLive() {
+    this.#live?.stop?.();
+    this.#live = null;
+  }
+
+  #paintLive(happened) {
+    const box = this.#$.about.querySelector('.live');
+    const live = this.#live;
+    if (!box || !live) return;
+    box.dataset.state = live.state;
+    const text = live.state === 'connecting' ? 'Connecting…'
+      : live.state === 'waiting' ? 'Not connected. Trying again.'
+      : live.state === 'error' ? esc(live.error || 'The event cannot be watched.')
+      : live.last ? `Last at ${new Date(live.last.time).toLocaleTimeString()}`
+      : 'Watching. Nothing has happened yet.';
+    const values = live.last
+      ? `<div class="lvals">${live.event.keys.filter((k) => k.name in live.last.values).map((k) => {
+          const v = live.last.values[k.name];
+          return `<span class="lv${k.state ? ' state' : ''}${k.state && v === true ? ' on' : ''}">${esc(k.name)} <b class="${family(k.type)}">${esc(String(v))}</b></span>`;
+        }).join('')}</div>`
+      : '';
+    box.innerHTML = `<div class="lstat"><span class="dot"></span><span>${text}</span>${live.count ? `<b>${live.count} so far</b>` : ''}</div>${values}`;
+    if (happened) {
+      box.classList.remove('flash');
+      box.offsetWidth; // the browser must see the class gone before it comes back
+      box.classList.add('flash');
+    }
+  }
+
+  disconnectedCallback() {
+    this.#stopLive();
   }
 
   /** Copies the filter. On a page without HTTPS the browser has no clipboard, so the text is selected instead. */

@@ -41,7 +41,7 @@ export async function run() {
     if (d.method === 'Runtime.consoleAPICalled' && d.params.type === 'error') trouble.push(d.params.args.map((a) => a.value ?? a.description).join(' '));
     if (d.method === 'Log.entryAdded' && d.params.entry.level === 'error') trouble.push(d.params.entry.text);
     if (d.method === 'Network.responseReceived' && d.params.response.status >= 400) trouble.push(`${d.params.response.status} for ${d.params.response.url}`);
-    if (d.method === 'Network.requestWillBeSent' && !/^(http:\/\/127\.0\.0\.1:|about:|data:|blob:)/.test(d.params.request.url)) outside.push(d.params.request.url);
+    if (d.method === 'Network.requestWillBeSent' && !/^(http:\/\/127\.0\.0\.1:|about:|data:|blob:|chrome-extension:|edge:|chrome:)/.test(d.params.request.url)) outside.push(d.params.request.url);
   });
   const send = (method, params = {}) => new Promise((ok, fail) => { waits.set(++id, (d) => (d.error ? fail(new Error(method + ': ' + d.error.message)) : ok(d.result))); ws.send(JSON.stringify({ id, method, params })); });
   const ev = async (expression) => {
@@ -72,7 +72,8 @@ export async function run() {
     await send('Input.dispatchKeyEvent', { type: 'keyUp', ...base });
   };
   const type = (text) => send('Input.insertText', { text });
-  const shot = async (name) => writeFile(join(out, name + '.png'), Buffer.from((await send('Page.captureScreenshot', { format: 'png' })).data, 'base64'));
+  // A picture is taken once the animations have ended.
+  const shot = async (name) => sleep(400).then(async () => writeFile(join(out, name + '.png'), Buffer.from((await send('Page.captureScreenshot', { format: 'png' })).data, 'base64')));
 
   let passed = 0;
   const failed = [];
@@ -184,6 +185,10 @@ export async function run() {
     await send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, modifiers: 8 });
     await send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, modifiers: 8 });
     await until(`!${S(3, '.about')}.hidden && ${S(3, '.title')}.textContent === 'Day or night'`, 'the insight from the list');
+    await until(`${P(3)}.shadowRoot.querySelectorAll('.live .lv').length === 2 && ${S(3, '.live')}.dataset.state === 'open'`, 'the event live');
+    check(await ev(`${S(3, '.live .lstat')}.textContent.includes('Last at') && ${S(3, '.live .lv.state b')}.textContent === 'true' && ${S(3, '.kline .st')}.textContent === 'state'`), 'the insight shows the event live, with its state key marked');
+    await until(`${S(3, '.live .lstat b')}.textContent === '2 so far' && ${S(3, '.live .lv.state b')}.textContent === 'false'`, 'the second occurrence');
+    check(true, 'each occurrence updates the values and the count');
     check(await ev(`${P(3)}.value.topic === 'tnsaxis:Storage/Alert' && ${S(3, '.round')}.getAttribute('aria-label') === 'Back to the events'`), 'Shift+Enter shows the insight of the marked event without choosing it');
     await key('Escape');
     check(await ev(`${open(3)} && ${S(3, '.about')}.hidden && !${S(3, '.list')}.hidden && ${count(3)} === 1`), 'Escape goes back to the list, with the search kept');

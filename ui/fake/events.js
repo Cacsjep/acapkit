@@ -12,6 +12,8 @@ function event(group, name, path, state, keys = []) {
     filter[`${ns}:topic${i}`] = part.slice(colon + 1);
   });
   for (const k of keys) filter[k.name] = null;
+  // The state of an event with one is its boolean data key.
+  if (state) { const s = keys.find((k) => !k.source && k.type === 'boolean'); if (s) s.state = true; }
   return { topic: path, name, group, state, keys, filter };
 }
 
@@ -52,10 +54,26 @@ const wait = (ms) => new Promise((done) => setTimeout(done, ms));
  *   fake/events-error    the camera does not answer
  *   fake/events-denied   the user is not allowed
  *   fake/events-flaky    fails the first time, then works
+ *   fake/events/watch    (watch) the event of the query's topic happens every second and a half
  */
 let flaky = 0;
 export async function fakeEvents(method, path) {
   const name = path.split('?')[0];
+  if (method === 'WATCH') {
+    if (!name.endsWith('/watch')) return undefined;
+    if (name.startsWith('fake/events-error')) return new Error('The camera did not answer');
+    const query = new URLSearchParams(path.split('?')[1] || '');
+    const e = events.find((x) => x.topic === query.get('topic'));
+    if (!e) return new Error('The camera does not list this event');
+    // The event happens every second and a half; a state turns on and off, a number counts.
+    return {
+      every: 1500,
+      make: (i) => ({
+        time: Date.now(),
+        values: Object.fromEntries(e.keys.map((k) => [k.name, query.get(k.name) !== null ? (k.type === 'boolean' ? query.get(k.name) === 'true' : k.type === 'int' ? Number(query.get(k.name)) : query.get(k.name)) : k.source ? (k.type === 'int' ? Number(k.values[0] ?? 1) : k.values[0] ?? 'one') : k.type === 'boolean' ? i % 2 === 0 : k.type === 'int' ? 20 + i : 'value'])),
+      }),
+    };
+  }
   if (name === 'fake/events') { await wait(250); return { events }; }
   if (name === 'fake/events-slow') { await wait(3000); return { events }; }
   if (name === 'fake/events-empty') { await wait(250); return { events: [] }; }

@@ -10,7 +10,12 @@
         {
           "method": "GET",
           "path": "api/op/events",
-          "answer": "{ \"events\": [ { \"topic\": string, \"name\": string, \"group\": string, \"state\": boolean, \"keys\": [ { \"name\": string, \"type\": string, \"values\": string[], \"source\": boolean } ], \"filter\": { [key: string]: string | number | boolean | null } } ] }"
+          "answer": "{ \"events\": [ { \"topic\": string, \"name\": string, \"group\": string, \"state\": boolean, \"keys\": [ { \"name\": string, \"type\": string, \"values\": string[], \"source\": boolean, \"state\": boolean, \"nice\": string | null } ], \"filter\": { [key: string]: string | number | boolean | null } } ] }"
+        },
+        {
+          "method": "GET",
+          "path": "api/op/events/watch?topic=<topic>&<key>=<value>",
+          "answer": "server-sent events: \"ready\" once, then per occurrence { \"time\": number (ms), \"values\": { [key: string]: string | number | boolean } }. In Rust: acapkit_event::routes adds both routes."
         }
       ],
       "attributes": [
@@ -56,6 +61,11 @@
           "name": "no-insight",
           "type": "boolean",
           "description": "Leaves out the info buttons that show everything the camera says about an event."
+        },
+        {
+          "name": "no-live",
+          "type": "boolean",
+          "description": "The insight does not watch the event as it happens."
         }
       ],
       "properties": [
@@ -115,6 +125,11 @@
           "description": "The list was read."
         },
         {
+          "name": "live",
+          "detail": "{ time, values }",
+          "description": "The event shown in the insight happened. The detail holds the time in milliseconds and the values of its keys."
+        },
+        {
           "name": "error",
           "detail": "string",
           "description": "The list could not be read. The detail is a sentence for the user. The earlier list stays."
@@ -145,7 +160,9 @@
         "could not be read",
         "not allowed",
         "disabled",
-        "insight of an event"
+        "insight of an event",
+        "insight with the event live",
+        "live not connected"
       ],
       "keyboard": "Enter or Space opens. In the dialog: type to search, Arrow keys move, Enter chooses, Shift+Enter shows the insight of the marked event, Escape closes or goes one step back. Focus stays in the dialog and returns to where it came from.",
       "example": "<ak-event-picker src=\"api/op/events\" keys></ak-event-picker>"

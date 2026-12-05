@@ -37,8 +37,9 @@ Level: operator. Crate: acapkit-event.
 <ak-event-picker src="api/op/events" keys></ak-event-picker>
 ```
 
-Attributes: value (string), src (string), keys (boolean), only ("state" | "pulse"), placeholder (string), label (string), disabled (boolean), no-insight (boolean).
+Attributes: value (string), src (string), keys (boolean), only ("state" | "pulse"), placeholder (string), label (string), disabled (boolean), no-insight (boolean), no-live (boolean).
 Properties: value, events, chosen.
 Methods: open(), close(), reload(), inspect(topic).
-Events: change, open, close, loaded, error.
-Route: GET api/op/events answers { "events": [ { "topic": string, "name": string, "group": string, "state": boolean, "keys": [ { "name": string, "type": string, "values": string[], "source": boolean } ], "filter": { [key: string]: string | number | boolean | null } } ] }
+Events: change, open, close, loaded, live, error.
+Route: GET api/op/events answers { "events": [ { "topic": string, "name": string, "group": string, "state": boolean, "keys": [ { "name": string, "type": string, "values": string[], "source": boolean, "state": boolean, "nice": string | null } ], "filter": { [key: string]: string | number | boolean | null } } ] }
+Route: GET api/op/events/watch?topic=<topic>&<key>=<value> answers server-sent events: "ready" once, then per occurrence { "time": number (ms), "values": { [key: string]: string | number | boolean } }. In Rust: acapkit_event::routes adds both routes.
