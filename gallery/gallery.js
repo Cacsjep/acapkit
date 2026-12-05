@@ -67,6 +67,15 @@ const demos = {
     { title: 'Four kinds', html: '<div class="grow stack"><ak-banner>A new version of the app is available.</ak-banner><ak-banner kind="ok">The licence is valid until the end of next year.</ak-banner><ak-banner kind="warn" closable>The SD card is almost full. <button class="pill tiny">Open storage</button></ak-banner><ak-banner kind="bad">The camera is not reachable. Trying again.</ak-banner></div>' },
   ],
   'ak-theme': [{ title: 'Dark and light', note: 'Remembers the choice in this browser.', html: '<ak-theme store="acapkit.theme"></ak-theme>' }],
+  'ak-live': [
+    { title: 'Playing', note: 'A test picture stands in for the camera. Space stops, F is full screen, S shows figures, a double click zooms.', html: '<ak-live class="grow" demo="playing" resolution="1280x720" resolutions="1920x1080,1280x720,640x360" codecs="h264,h265"></ak-live>' },
+    { title: 'With an overlay and an own button', note: 'What lies in the overlay slot keeps its place on the picture, also when zoomed.', html: '<ak-live class="grow" id="overlaid" demo="playing" resolution="640x360" hide="source snapshot"><div slot="overlay" class="mark"></div><button slot="controls" class="pill tiny" id="own">Own button</button></ak-live>' },
+    { title: 'Connecting', html: '<ak-live class="half" demo="connecting"></ak-live>' },
+    { title: 'The stream is lost', note: 'It tries again after 1, 2, 5, 10, then every 30 seconds.', html: '<ak-live class="half" demo="closed"></ak-live>' },
+    { title: 'Not allowed', html: '<ak-live class="half" demo="denied"></ak-live>' },
+    { title: 'Cannot be shown', html: '<ak-live class="half" demo="unsupported" codec="h265"></ak-live>' },
+    { title: 'Not started, without controls', note: 'Other code calls play().', html: '<ak-live class="half" id="bare" demo="playing" paused no-controls></ak-live><button class="pill small" data-live="bare">play()</button>' },
+  ],
   'ak-event-picker': [
     { title: 'Nothing chosen', note: 'Open it: search, arrow keys, Enter, Escape.', html: '<ak-event-picker src="fake/events"></ak-event-picker>' },
     { title: 'Chosen', note: 'The name is read from the camera; until then the end of the topic is shown.', html: '<ak-event-picker src="fake/events" value="tns1:VideoSource/tnsaxis:DayNightVision"></ak-event-picker>' },
@@ -215,6 +224,14 @@ document.addEventListener('select', (e) => {
 document.addEventListener('close', (e) => {
   const out = e.target.closest?.('.stage')?.querySelector(':scope > output');
   if (out && e.target.localName === 'ak-dialog') out.textContent = 'close: ' + JSON.stringify(e.detail);
+});
+document.addEventListener('statechange', (e) => {
+  const out = e.target.closest?.('.stage')?.querySelector(':scope > output');
+  if (out) out.textContent = 'statechange: ' + JSON.stringify(e.detail);
+});
+document.addEventListener('click', (e) => {
+  const b = e.target.closest?.('[data-live]');
+  if (b) document.getElementById(b.dataset.live).play();
 });
 // The buttons of the overlay examples.
 document.addEventListener('click', async (e) => {

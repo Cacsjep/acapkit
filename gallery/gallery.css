@@ -32,3 +32,5 @@ table.api td:nth-child(2) { font-family: var(--mono); letter-spacing: 0; color: 
 .element > details h2 { font-size: 14px; margin: 16px 0 6px; }
 .toc { margin: 14px 0 0; }
 .ico { width: 40px; height: 40px; border-radius: 10px; background: var(--surface); display: inline-grid; place-items: center; }
+.stage .half { flex: 0 1 420px; min-width: 0; }
+.mark { position: absolute; left: 30%; top: 25%; width: 22%; height: 40%; border: 2px solid var(--accent); border-radius: 6px; box-sizing: border-box; }

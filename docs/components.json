@@ -1071,6 +1071,245 @@
       "example": "<ak-theme></ak-theme>"
     },
     {
+      "tag": "ak-live",
+      "purpose": "The camera's live picture with controls: play and pause, figures, resolution and codec, snapshot, digital zoom, full screen. Other code can drive it and lay its own things over the picture.",
+      "level": "viewer",
+      "crate": "none",
+      "routes": [
+        {
+          "method": "WS",
+          "path": "/rtsp-over-websocket",
+          "answer": "The camera's own stream endpoint, with the browser's login. Not a route of the app."
+        },
+        {
+          "method": "GET",
+          "path": "/axis-cgi/mjpg/video.cgi",
+          "answer": "The camera's own MJPEG stream, used when the first way cannot work."
+        }
+      ],
+      "attributes": [
+        {
+          "name": "channel",
+          "type": "number",
+          "default": "1",
+          "description": "Which view of the camera: 1 is the first sensor or view area."
+        },
+        {
+          "name": "resolution",
+          "type": "string",
+          "description": "The size to ask for, such as \"1280x720\". Without it the camera sends its default."
+        },
+        {
+          "name": "codec",
+          "type": "\"h264\" | \"h265\"",
+          "default": "h264",
+          "description": "The kind of video to ask for."
+        },
+        {
+          "name": "profile",
+          "type": "string",
+          "description": "The name of a stream profile on the camera. Its settings then count before the others."
+        },
+        {
+          "name": "fps",
+          "type": "number",
+          "description": "Pictures per second to ask for. Without it the camera sends its default."
+        },
+        {
+          "name": "resolutions",
+          "type": "string",
+          "description": "Sizes the user may choose from, separated by commas. Without it the source button offers no sizes."
+        },
+        {
+          "name": "codecs",
+          "type": "string",
+          "description": "Codecs the user may choose from, separated by commas, such as \"h264,h265\". Only those the browser can decode are offered."
+        },
+        {
+          "name": "path",
+          "type": "\"auto\" | \"worker\" | \"mjpeg\"",
+          "default": "auto",
+          "description": "How the picture is shown. \"worker\" decodes in a worker with WebCodecs and needs HTTPS; \"mjpeg\" works everywhere. \"auto\" takes the best that works and falls back."
+        },
+        {
+          "name": "paused",
+          "type": "boolean",
+          "description": "It does not start by itself."
+        },
+        {
+          "name": "fit",
+          "type": "\"contain\" | \"cover\"",
+          "default": "contain",
+          "description": "Whether the whole picture is shown with bars, or the element is filled and the picture cut."
+        },
+        {
+          "name": "fill",
+          "type": "boolean",
+          "description": "The element fills the height it is given instead of taking the picture's shape."
+        },
+        {
+          "name": "hide",
+          "type": "string",
+          "description": "Controls to leave out, separated by spaces: play, stats, source, snapshot, zoom, fullscreen."
+        },
+        {
+          "name": "no-controls",
+          "type": "boolean",
+          "description": "Leaves out the whole bar of controls."
+        },
+        {
+          "name": "wheel-zoom",
+          "type": "boolean",
+          "description": "The mouse wheel zooms without Ctrl. For a page that is a video wall; on a page that scrolls, leave it out."
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "default": "Live picture",
+          "description": "The accessible name."
+        },
+        {
+          "name": "socket",
+          "type": "string",
+          "description": "Another WebSocket address for the stream, for a backend that relays a far camera."
+        },
+        {
+          "name": "demo",
+          "type": "\"playing\" | \"connecting\" | \"closed\" | \"denied\" | \"unsupported\"",
+          "description": "Shows a test picture or a state without a camera, for building a page."
+        }
+      ],
+      "properties": [
+        {
+          "name": "state",
+          "type": "\"stopped\" | \"connecting\" | \"playing\" | \"waiting\" | \"denied\" | \"unsupported\"",
+          "readonly": true,
+          "description": "What it is doing. \"waiting\" means the stream was lost and it tries again."
+        },
+        {
+          "name": "source",
+          "type": "{ channel, resolution, codec, profile, fps }",
+          "readonly": true,
+          "description": "What is asked from the camera."
+        },
+        {
+          "name": "stats",
+          "type": "{ path, codec, width, height, fps, kbps, delayMs, decodeMs, queue, dropped, reconnects } | null",
+          "readonly": true,
+          "description": "The figures of the last second."
+        },
+        {
+          "name": "size",
+          "type": "{ width, height, x, y, w, h, zoom }",
+          "readonly": true,
+          "description": "The picture's size in its own pixels, and where it lies in the element in CSS pixels."
+        },
+        {
+          "name": "error",
+          "type": "string",
+          "readonly": true,
+          "description": "A sentence that says why there is no picture, or empty."
+        }
+      ],
+      "methods": [
+        {
+          "name": "play()",
+          "description": "Starts the stream."
+        },
+        {
+          "name": "stop()",
+          "description": "Stops the stream. The last picture stays."
+        },
+        {
+          "name": "setSource({ channel, resolution, codec, profile, fps })",
+          "description": "Changes what is asked from the camera; only the given parts change. The picture stays until the new stream shows its first one."
+        },
+        {
+          "name": "snapshot()",
+          "returns": "Promise<Blob>",
+          "description": "The picture as it is now, as a JPEG."
+        },
+        {
+          "name": "zoom(factor, x, y)",
+          "description": "Sets the digital zoom, 1 to 8, around a point given as fractions of the picture (0.5, 0.5 is the middle). zoom(1) shows all of it again."
+        },
+        {
+          "name": "fullscreen(on)",
+          "description": "Enters or leaves full screen; without an argument it changes over."
+        }
+      ],
+      "events": [
+        {
+          "name": "statechange",
+          "detail": "{ state, error }",
+          "description": "The state changed."
+        },
+        {
+          "name": "sourcechange",
+          "detail": "{ channel, resolution, codec, profile, fps }",
+          "description": "What is asked from the camera changed, by the user or by other code."
+        },
+        {
+          "name": "stats",
+          "detail": "object",
+          "description": "Once a second while it plays: the figures of that second."
+        },
+        {
+          "name": "resize",
+          "detail": "{ width, height, x, y, w, h, zoom }",
+          "description": "The picture got another size or lies elsewhere in the element: a new resolution, a resized element, zoom."
+        },
+        {
+          "name": "snapshot",
+          "detail": "Blob",
+          "description": "The user pressed the snapshot button. Unless the event is cancelled, the picture is saved as a file."
+        },
+        {
+          "name": "error",
+          "detail": "string",
+          "description": "The stream could not be shown. The detail is a sentence for the user."
+        }
+      ],
+      "slots": [
+        {
+          "name": "overlay",
+          "description": "A layer that lies exactly over the picture, also when it has bars or is zoomed. For <ak-draw> or an app's own marks."
+        },
+        {
+          "name": "controls",
+          "description": "An app's own buttons in the bar."
+        }
+      ],
+      "parts": [
+        {
+          "name": "frame",
+          "description": "The box around the picture."
+        },
+        {
+          "name": "controls",
+          "description": "The bar of controls."
+        },
+        {
+          "name": "stats",
+          "description": "The box of figures."
+        }
+      ],
+      "states": [
+        "playing",
+        "connecting",
+        "stream lost and trying again",
+        "not allowed",
+        "codec not supported",
+        "stopped",
+        "with figures",
+        "zoomed",
+        "with an overlay",
+        "without controls"
+      ],
+      "keyboard": "Tab reaches the picture and each control. On the picture: Space plays or stops, F full screen, S figures, + and - zoom, 0 shows all, arrow keys move a zoomed picture.",
+      "example": "<ak-live resolutions=\"1920x1080,1280x720,640x360\"></ak-live>"
+    },
+    {
       "tag": "ak-event-picker",
       "purpose": "Lets the user choose one of the camera's events, and optionally values of its keys. Closed, it is a field that shows the choice; open, it is a dialog with search, where the events are listed by group. Opening reads the camera's events again, because an app that started since the last read brings its own.",
       "level": "operator",

@@ -282,6 +282,23 @@ Properties: value.
 Methods: .
 Events: change.
 
+### <ak-live>
+
+The camera's live picture with controls: play and pause, figures, resolution and codec, snapshot, digital zoom, full screen. Other code can drive it and lay its own things over the picture.
+
+Level: viewer. Crate: none.
+
+```html
+<ak-live resolutions="1920x1080,1280x720,640x360"></ak-live>
+```
+
+Attributes: channel (number), resolution (string), codec ("h264" | "h265"), profile (string), fps (number), resolutions (string), codecs (string), path ("auto" | "worker" | "mjpeg"), paused (boolean), fit ("contain" | "cover"), fill (boolean), hide (string), no-controls (boolean), wheel-zoom (boolean), label (string), socket (string), demo ("playing" | "connecting" | "closed" | "denied" | "unsupported").
+Properties: state, source, stats, size, error.
+Methods: play(), stop(), setSource({ channel, resolution, codec, profile, fps }), snapshot(), zoom(factor, x, y), fullscreen(on).
+Events: statechange, sourcechange, stats, resize, snapshot, error.
+Route: WS /rtsp-over-websocket answers The camera's own stream endpoint, with the browser's login. Not a route of the app.
+Route: GET /axis-cgi/mjpg/video.cgi answers The camera's own MJPEG stream, used when the first way cannot work.
+
 ### <ak-event-picker>
 
 Lets the user choose one of the camera's events, and optionally values of its keys. Closed, it is a field that shows the choice; open, it is a dialog with search, where the events are listed by group. Opening reads the camera's events again, because an app that started since the last read brings its own.
