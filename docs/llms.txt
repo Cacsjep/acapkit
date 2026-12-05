@@ -282,6 +282,39 @@ Properties: value.
 Methods: .
 Events: change.
 
+### <ak-status>
+
+Which device this is, which version of the app runs, and what the app misses on this device with the reason. For an "About" section.
+
+Level: viewer. Crate: acapkit-http.
+
+```html
+<ak-status src="../api/view/info"></ak-status>
+```
+
+Attributes: src (string), device (string).
+Properties: .
+Methods: reload().
+Events: loaded, error.
+Route: GET api/view/info answers { "name": string, "version": string, "missing": [ { "what": string, "why": string } ] }. Every app built with App::info answers it.
+Route: POST /axis-cgi/basicdeviceinfo.cgi answers The camera's own: model, AXIS OS version, serial number. Asked for the properties everyone may read.
+
+### <ak-event-log>
+
+Shows one of the camera's events as it happens: a line per occurrence with the time and the values of its keys. Pair it with <ak-event-picker> to try out a trigger.
+
+Level: operator. Crate: acapkit-event.
+
+```html
+<ak-event-log src="../api/op/events" topic="tns1:Device/tnsaxis:IO/VirtualInput"></ak-event-log>
+```
+
+Attributes: src (string), topic (string), max (number), paused (boolean), label (string).
+Properties: filter, value.
+Methods: clear().
+Events: event, error.
+Route: GET api/op/events/watch?topic=<topic>&<key>=<value> answers server-sent events: "ready" once, then per occurrence { "time": number (ms), "values": { [key: string]: string | number | boolean } }. In Rust: acapkit_event::routes adds it.
+
 ### <ak-live>
 
 The camera's live picture with controls: play and pause, figures, resolution and codec, snapshot, digital zoom, full screen. Other code can drive it and lay its own things over the picture.

@@ -31,7 +31,7 @@ export async function run(dirArg, args) {
   const profile = await mkdtemp(join(tmpdir(), 'acapkit-cam-'));
   const out = join(root, 'out/camcheck');
   await mkdir(out, { recursive: true });
-  const browser = spawn(exe, ['--headless=new', '--disable-gpu', '--ignore-certificate-errors', `--remote-debugging-port=${debug}`, `--user-data-dir=${profile}`, '--window-size=1100,900', 'about:blank'], { stdio: 'ignore' });
+  const browser = spawn(exe, ['--headless=new', '--disable-gpu', '--ignore-certificate-errors', '--no-first-run', '--no-default-browser-check', '--disable-extensions', '--disable-component-extensions-with-background-pages', '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding', `--remote-debugging-port=${debug}`, `--user-data-dir=${profile}`, '--window-size=1100,900', 'about:blank'], { stdio: 'ignore' });
   let ws;
   for (let i = 0; i < 60 && !ws; i++) {
     await sleep(200);
@@ -63,6 +63,9 @@ export async function run(dirArg, args) {
   try {
     await send('Runtime.enable'); await send('Log.enable'); await send('Network.enable'); await send('Page.enable');
     await send('Fetch.enable', { handleAuthRequests: true });
+    // The page must count as visible: a hidden page gets no animation frames, and the live picture stops in a hidden tab.
+    await send('Page.bringToFront');
+    await send('Emulation.setFocusEmulationEnabled', { enabled: true });
     await send('Page.navigate', { url: `https://${cam.ip}/local/${app.name}/ui/?n=${Date.now().toString(36)}` });
     await sleep(5000);
     console.log('title: ' + (await ev('document.title')));
@@ -80,6 +83,7 @@ export async function run(dirArg, args) {
     // The live picture: wait for it to play, then read its figures over a few seconds.
     if (await ev(`!!document.querySelector('ak-live')`)) {
       const live = `document.querySelector('ak-live')`;
+      await send('Page.bringToFront');
       for (let i = 0; i < 40 && (await ev(`${live}.state`)) !== 'playing'; i++) await sleep(500);
       console.log('live: ' + (await ev(`${live}.state + ' ' + ${live}.error`)));
       await sleep(3500);
@@ -114,6 +118,14 @@ export async function run(dirArg, args) {
       await sleep(1500);
       console.log('after switching off: ' + (await ev(`document.querySelector('ak-event-picker').shadowRoot.querySelector('.live').innerText.split(String.fromCharCode(10)).join(' ')`)));
       await shot(app.name + '-live');
+      // The log beside the picker, and the status rows.
+      await ev(`document.getElementById('log').value = { topic: 'tnsaxis:CameraApplicationPlatform/AkEvents/DemoSwitch', filter: {} }`);
+      await sleep(1500);
+      await ev(`fetch('../api/op/demo/switch?on=true', { method: 'POST' }).then((r) => r.status)`);
+      await sleep(1500);
+      console.log('event log: ' + (await ev(`document.getElementById('log').innerText.split(String.fromCharCode(10)).join(' | ')`)));
+      await ev(`fetch('../api/op/demo/switch?on=false', { method: 'POST' }).then((r) => r.status)`);
+      console.log('status rows: ' + (await ev(`[...document.querySelectorAll('ak-status .row')].map((r) => r.innerText.split(String.fromCharCode(10)).join(' = ')).join(' | ')`)).replace(/[0-9A-F]{12}/g, '<serial>'));
     }
   } catch (e) {
     failure = e;

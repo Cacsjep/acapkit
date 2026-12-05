@@ -176,4 +176,20 @@
   ak-banner .ak-bt { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; font-size: 14px; }
   ak-banner .ak-in { margin-right: -6px; }
   ak-theme { display: inline-flex; }
+
+  /* Status: a group of rows. Event log: a head and a list of lines. */
+  ak-status { display: flex; }
+  ak-status .val { flex: none; }
+  ak-event-log { display: flex; flex-direction: column; border-radius: var(--r); background: var(--group); overflow: hidden; }
+  .ak-lh { display: flex; align-items: center; gap: 8px; min-height: var(--row); box-sizing: border-box; padding: 6px 10px 6px 12px; }
+  .ak-lh .grow { flex: 1; }
+  .ak-lr { height: 220px; overflow-y: auto; padding: 0 6px 6px; display: flex; flex-direction: column; gap: 2px; outline-offset: -2px; }
+  .ak-lr[data-empty]::before { content: attr(data-empty); margin: auto; font-size: 13px; color: var(--sec); }
+  .ak-le { flex: none; min-height: var(--ctl-xs); box-sizing: border-box; padding: 4px 8px; border-radius: 8px; background: var(--surface); display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; font: 12px/1.5 var(--mono); letter-spacing: 0; }
+  .ak-le time { color: var(--sec); }
+  .ak-lv { color: var(--sec); }
+  .ak-lv b { font-weight: 600; color: var(--text); }
+  .ak-lv b.flag { color: var(--blue); }
+  .ak-lv b.num { color: var(--green); }
+  .ak-lv b.text { color: var(--orange); }
 }

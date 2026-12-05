@@ -22,6 +22,8 @@
           <div class="row"><span class="grow"><span class="title">Event</span><span class="sub">With key values and insight</span></span><ak-event-picker id="picker" src="../api/op/events" keys label="Trigger"></ak-event-picker></div>
         </div>
         <pre id="value">Nothing chosen yet.</pre>
+        <div class="cap">The chosen event, as it happens</div>
+        <ak-event-log id="log" src="../api/op/events"></ak-event-log>
         <div class="cap">The app's own events</div>
         <div class="group">
           <div class="row"><span class="grow"><span class="title">Demo switch</span><span class="sub">An event with a state. Pick it above to see it.</span></span><button class="pill small" id="switch" aria-pressed="false">Off</button></div>
@@ -31,7 +33,7 @@
         <div class="cap">Your user</div>
         <div class="group" id="levels"></div>
         <div class="cap">App</div>
-        <div class="group" id="info"></div>
+        <ak-status src="../api/view/info"></ak-status>
       </main></div></div>
       <div class="notch tl"><span class="pill lead">acapkit Events</span></div>
     </div>

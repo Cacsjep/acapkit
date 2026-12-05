@@ -263,7 +263,7 @@ ${complaints}`); }
 
     console.log('Elements');
     await ev(`location.hash = '#elements'`);
-    await until(`document.querySelectorAll('.element').length === 17 && document.querySelector('ak-seg.ak-ready')`, 'the elements page');
+    await until(`document.querySelectorAll('.element').length === 19 && document.querySelector('ak-seg.ak-ready')`, 'the elements page');
     const Q = (sel) => `document.querySelector(${JSON.stringify(sel)})`;
     const A = (sel) => `[...document.querySelectorAll(${JSON.stringify(sel)})]`;
     const E = (tag) => `#el-${tag}`;
@@ -423,6 +423,21 @@ ${complaints}`); }
     check(await ev(`${Q(`${E('ak-empty')} ak-empty[kind=error]`)}.getAttribute('role') === 'alert' && !!${Q(`${E('ak-empty')} ak-empty[kind=error] .ak-ea button`)} && !!${Q(`${E('ak-empty')} ak-empty[kind=loading] .spin`)}`), 'an empty view shows nothing there, failed and being read');
     await click(Q(`${E('ak-banner')} ak-banner[closable] button[aria-label=Close]`));
     check(await ev(`${Q(`${E('ak-banner')} ak-banner[closable]`)}.hidden && ${Q(`${E('ak-banner')} ak-banner[kind=bad]`)}.getAttribute('role') === 'alert'`), 'a banner can be closed; a bad one is an alert');
+
+    const st = (n) => `${A(`${E('ak-status')} ak-status`)}[${n}]`;
+    await until(`${st(0)}.querySelectorAll('.row').length === 5 && ${st(1)}.querySelectorAll('.badge.warn').length === 2 && !!${st(2)}.querySelector('[role=alert] button')`, 'the status rows');
+    check(await ev(`${st(0)}.innerText.includes('AXIS Q1656') && ${st(0)}.innerText.includes('12.6.85') && ${st(0)}.innerText.includes('1.4.0') && !!${st(0)}.querySelector('.badge.on') && ${st(1)}.innerText.includes('libaxoverlay.so.1 could not be opened') && ${st(3)}.getAttribute('aria-busy') === 'true'`), 'the status shows device, version and what is missing with the reason; reading and failing are designed');
+    const log = (n) => `${A(`${E('ak-event-log')} ak-event-log`)}[${n}]`;
+    await until(`${log(0)}.querySelectorAll('.ak-le').length >= 2`, 'two occurrences in the log');
+    check(await ev(`${log(0)}.querySelector('.badge').textContent.startsWith('Watching, ') && ${log(0)}.querySelector('.ak-le .ak-lv b.flag') && ${log(0)}.querySelector('.ak-lr').getAttribute('role') === 'log'`), 'the event log shows each occurrence with time and values');
+    await click(`${log(0)}.querySelector('[data-do=pause]')`);
+    const held = await ev(`${log(0)}.querySelectorAll('.ak-le').length`);
+    await sleep(1800);
+    check(await ev(`${log(0)}.querySelectorAll('.ak-le').length === ${held} && ${log(0)}.querySelector('.badge').textContent === 'Paused'`), 'Pause holds the log');
+    await click(`${log(0)}.querySelector('[data-do=clear]')`);
+    check(await ev(`${log(0)}.querySelectorAll('.ak-le').length === 0 && ${log(1)}.querySelector('.badge').textContent === 'No event chosen' && ${log(2)}.querySelector('.badge').textContent === 'The camera did not answer'`), 'Clear empties it; no event and a failure are designed states');
+    await ev(`${Q(E('ak-status'))}.scrollIntoView()`);
+    await shot('elements-status-log');
     await click(Q(`${E('ak-theme')} ak-theme button`));
     check(await ev(`document.documentElement.dataset.theme === 'light' && ${Q(`${E('ak-theme')} ak-theme`)}.value === 'light' && localStorage.getItem('acapkit.theme') === 'light'`), 'the theme button changes the theme and remembers it');
     await ev(`document.querySelector('.scroll').scrollTop = 0`);

@@ -3,11 +3,11 @@ document.getElementById('live').addEventListener('statechange', (e) => {
   document.getElementById('livesaid').textContent = e.detail.error || '';
 });
 import { get, send } from './kit/kit.js';
-import { esc } from './kit/core/dom.js';
 
 const picker = document.getElementById('picker');
 picker.addEventListener('change', (e) => {
   document.getElementById('value').textContent = JSON.stringify(e.detail, null, 2);
+  document.getElementById('log').value = e.detail; // the log shows the chosen event as it happens
 });
 
 // Which of the app's levels this user reaches. Each path is guarded by the camera, not by the app.
@@ -23,15 +23,6 @@ for (const [segment, word] of [['view', 'Viewer'], ['op', 'Operator'], ['admin',
     (e) => { badge.textContent = e.status === 401 || e.status === 403 ? 'Not allowed' : e.message; badge.classList.add(e.status === 401 || e.status === 403 ? 'warn' : 'bad'); },
   );
 }
-
-const info = document.getElementById('info');
-get('../api/view/info').then(
-  (i) => {
-    info.innerHTML = `<div class="row"><span class="grow">${esc(i.name)}</span><span class="val">${esc(i.version)}</span></div>`
-      + i.missing.map((m) => `<div class="row"><span class="grow">${esc(m.what)}<span class="sub">${esc(m.why)}</span></span><span class="badge warn">Missing</span></div>`).join('');
-  },
-  (e) => { info.innerHTML = `<div class="row"><span class="grow">${esc(e.message)}</span><span class="badge bad">Error</span></div>`; },
-);
 
 // The app's own events: one with a state, one without.
 const said = document.getElementById('said');

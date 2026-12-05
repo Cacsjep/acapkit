@@ -3,8 +3,9 @@
 import { all, setFake, icon, iconNames, toast, confirmDialog } from '../ui/kit.js';
 import { esc } from '../ui/core/dom.js';
 import { fakeEvents } from '../ui/fake/events.js';
+import { fakeInfo } from '../ui/fake/info.js';
 
-setFake(fakeEvents);
+setFake(async (method, path, data) => (await fakeEvents(method, path, data)) ?? fakeInfo(method, path, data));
 
 // The states shown per tag. `html` is what an app would write; it is shown as code and run as is.
 const RES = '<option value="2160">3840 x 2160</option><option value="1080">1920 x 1080</option><option value="720">1280 x 720</option><option value="480" disabled>640 x 480</option>';
@@ -67,6 +68,16 @@ const demos = {
     { title: 'Four kinds', html: '<div class="grow stack"><ak-banner>A new version of the app is available.</ak-banner><ak-banner kind="ok">The licence is valid until the end of next year.</ak-banner><ak-banner kind="warn" closable>The SD card is almost full. <button class="pill tiny">Open storage</button></ak-banner><ak-banner kind="bad">The camera is not reachable. Trying again.</ak-banner></div>' },
   ],
   'ak-theme': [{ title: 'Dark and light', note: 'Remembers the choice in this browser.', html: '<ak-theme store="acapkit.theme"></ak-theme>' }],
+  'ak-status': [
+    { title: 'Everything present', html: '<ak-status class="grow" src="fake/info" device="fake/device"></ak-status>' },
+    { title: 'Something missing', note: 'Each with the reason the app gave.', html: '<ak-status class="grow" src="fake/info-missing" device="fake/device"></ak-status>' },
+    { title: 'The app does not answer', html: '<ak-status class="grow" src="fake/info-error" device=""></ak-status>' },
+    { title: 'Reading takes long', html: '<ak-status class="grow" src="fake/info-slow" device=""></ak-status>' },
+  ],
+  'ak-event-log': [
+    { title: 'Watching an event', note: 'The fake event happens every second and a half.', html: '<ak-event-log class="grow" src="fake/events" topic="tns1:Device/tnsaxis:IO/VirtualInput" max="6"></ak-event-log>' },
+    { title: 'No event chosen, and one that cannot be watched', html: '<ak-event-log class="grow" src="fake/events"></ak-event-log><ak-event-log class="grow" src="fake/events-error" topic="tns1:Device/tnsaxis:IO/VirtualInput"></ak-event-log>' },
+  ],
   'ak-live': [
     { title: 'Playing', note: 'A test picture stands in for the camera. Space stops, F is full screen, S shows figures, a double click zooms.', html: '<ak-live class="grow" demo="playing" resolution="1280x720" resolutions="1920x1080,1280x720,640x360" codecs="h264,h265"></ak-live>' },
     { title: 'With an overlay and an own button', note: 'What lies in the overlay slot keeps its place on the picture, also when zoomed.', html: '<ak-live class="grow" id="overlaid" demo="playing" resolution="640x360" hide="source snapshot"><div slot="overlay" class="mark"></div><button slot="controls" class="pill tiny" id="own">Own button</button></ak-live>' },

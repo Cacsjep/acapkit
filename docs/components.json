@@ -1071,6 +1071,155 @@
       "example": "<ak-theme></ak-theme>"
     },
     {
+      "kind": "element",
+      "level": "viewer",
+      "crate": "acapkit-http",
+      "routes": [
+        {
+          "method": "GET",
+          "path": "api/view/info",
+          "answer": "{ \"name\": string, \"version\": string, \"missing\": [ { \"what\": string, \"why\": string } ] }. Every app built with App::info answers it."
+        },
+        {
+          "method": "POST",
+          "path": "/axis-cgi/basicdeviceinfo.cgi",
+          "answer": "The camera's own: model, AXIS OS version, serial number. Asked for the properties everyone may read."
+        }
+      ],
+      "properties": [],
+      "methods": [
+        {
+          "name": "reload()",
+          "returns": "Promise<void>",
+          "description": "Reads everything again."
+        }
+      ],
+      "events": [
+        {
+          "name": "loaded",
+          "detail": "{ info, device }",
+          "description": "It was read."
+        },
+        {
+          "name": "error",
+          "detail": "string",
+          "description": "The app did not answer. The detail is a sentence for the user."
+        }
+      ],
+      "slots": [],
+      "parts": [],
+      "tag": "ak-status",
+      "purpose": "Which device this is, which version of the app runs, and what the app misses on this device with the reason. For an \"About\" section.",
+      "attributes": [
+        {
+          "name": "src",
+          "type": "string",
+          "default": "api/view/info",
+          "description": "Where the app says its state. From a page in ui/ it is \"../api/view/info\"."
+        },
+        {
+          "name": "device",
+          "type": "string",
+          "default": "/axis-cgi/basicdeviceinfo.cgi",
+          "description": "Where the camera says what it is. Empty leaves the device rows out."
+        }
+      ],
+      "states": [
+        "reading",
+        "everything present",
+        "something missing",
+        "the app does not answer",
+        "without device rows"
+      ],
+      "keyboard": "None of its own. \"Try again\" is reached with Tab when reading failed.",
+      "example": "<ak-status src=\"../api/view/info\"></ak-status>"
+    },
+    {
+      "kind": "element",
+      "level": "operator",
+      "crate": "acapkit-event",
+      "routes": [
+        {
+          "method": "GET",
+          "path": "api/op/events/watch?topic=<topic>&<key>=<value>",
+          "answer": "server-sent events: \"ready\" once, then per occurrence { \"time\": number (ms), \"values\": { [key: string]: string | number | boolean } }. In Rust: acapkit_event::routes adds it."
+        }
+      ],
+      "properties": [
+        {
+          "name": "filter",
+          "type": "{ [key]: value }",
+          "description": "Values of keys an occurrence must have to be shown."
+        },
+        {
+          "name": "value",
+          "type": "{ topic, filter }",
+          "description": "Write only: takes the value of an <ak-event-picker> as it is."
+        }
+      ],
+      "methods": [
+        {
+          "name": "clear()",
+          "description": "Takes the shown lines away."
+        }
+      ],
+      "events": [
+        {
+          "name": "event",
+          "detail": "{ time, values }",
+          "description": "The event happened."
+        },
+        {
+          "name": "error",
+          "detail": "string",
+          "description": "The event cannot be watched. The detail is a sentence for the user."
+        }
+      ],
+      "slots": [],
+      "parts": [],
+      "tag": "ak-event-log",
+      "purpose": "Shows one of the camera's events as it happens: a line per occurrence with the time and the values of its keys. Pair it with <ak-event-picker> to try out a trigger.",
+      "attributes": [
+        {
+          "name": "src",
+          "type": "string",
+          "default": "api/op/events",
+          "description": "The address of the event routes; \"/watch\" is added to it. From a page in ui/ it is \"../api/op/events\"."
+        },
+        {
+          "name": "topic",
+          "type": "string",
+          "description": "The topic of the event to watch. Without it nothing is watched."
+        },
+        {
+          "name": "max",
+          "type": "number",
+          "default": "100",
+          "description": "How many occurrences are kept; older ones go."
+        },
+        {
+          "name": "paused",
+          "type": "boolean",
+          "description": "Nothing is watched until it is taken away. The shown lines stay."
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "default": "Events as they happen",
+          "description": "The accessible name of the list."
+        }
+      ],
+      "states": [
+        "no event chosen",
+        "watching, nothing yet",
+        "with occurrences",
+        "paused",
+        "cannot be watched"
+      ],
+      "keyboard": "Tab reaches Pause, Clear and the list, which scrolls with the arrow keys.",
+      "example": "<ak-event-log src=\"../api/op/events\" topic=\"tns1:Device/tnsaxis:IO/VirtualInput\"></ak-event-log>"
+    },
+    {
       "tag": "ak-live",
       "purpose": "The camera's live picture with controls: play and pause, figures, resolution and codec, snapshot, digital zoom, full screen. Other code can drive it and lay its own things over the picture.",
       "level": "viewer",
