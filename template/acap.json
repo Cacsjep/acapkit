@@ -1,0 +1,8 @@
+{
+  "name": "__NAME__",
+  "friendlyName": "__FRIENDLY__",
+  "package": "__NAME__",
+  "vendor": "__VENDOR__",
+  "vendorId": "__VENDOR_ID__",
+  "minOs": "12.0"
+}

@@ -45,7 +45,7 @@ async function docs() {
   const list = await describeAll();
   await mkdir(join(root, 'docs'), { recursive: true });
   await writeFile(join(root, 'docs/components.json'), JSON.stringify({ kit: 'acapkit', components: list }, null, 2) + '\n');
-  const lines = ['# acapkit', '', 'Web components and Rust crates for apps on Axis cameras (ACAPs).', 'Exact attributes, methods, events and routes of every tag: docs/components.json.', '', '## Use in a page', '', '```html', '<link rel="stylesheet" href="acapkit/ui/design/kit.css">', '<script type="module" src="acapkit/ui/kit.js"></script>', '```', '', '## Rules an app must keep', '', '- Nothing is loaded from another host. No inline scripts: the camera forbids them.', '- Read from the backend with get() from acapkit/ui/kit.js, never with a bare fetch.', '- Attributes configure a tag, properties and methods drive it, DOM events report.', '- Paths are relative to the page: "api/op/..." for an operator, "api/admin/..." for an administrator, "api/view/..." for a viewer.', '', '## Components', ''];
+  const lines = ['# acapkit', '', 'Web components and Rust crates for apps on Axis cameras (ACAPs).', 'Exact attributes, methods, events and routes of every tag: docs/components.json.', '', '## Start a new project', '', 'Run `node tools/acap.mjs new <folder> --name <appname> --friendly "<Name>" --about "<one sentence>"` in the kit.', 'It writes a project from template/: the app with routes for three user levels, its page, tests, CLAUDE.md for agents, and two GitHub workflows:', '`build.yml` packages the app on every push and makes a release on a tag v<version>; `pages.yml` publishes the app\'s website (download, install steps, what each user level can do) to GitHub Pages.', 'The kit comes in as the submodule acapkit/. Then: `node acapkit/tools/acap.mjs build .` and `deploy . --env camera.env`.', 'Do not set up a build, a manifest, a workflow or a website by hand: the kit has them.', '', '## Use in a page', '', '```html', '<link rel="stylesheet" href="acapkit/ui/design/kit.css">', '<script type="module" src="acapkit/ui/kit.js"></script>', '```', '', '## Rules an app must keep', '', '- Nothing is loaded from another host. No inline scripts: the camera forbids them.', '- Read from the backend with get() from acapkit/ui/kit.js, never with a bare fetch.', '- Attributes configure a tag, properties and methods drive it, DOM events report.', '- Paths are relative to the page: "api/op/..." for an operator, "api/admin/..." for an administrator, "api/view/..." for a viewer.', '', '## Components', ''];
   for (const d of list) {
     lines.push(`### <${d.tag}>`, '', d.purpose, '', `Level: ${d.level}. Crate: ${d.crate || 'none'}.`, '', '```html', d.example, '```', '');
     lines.push('Attributes: ' + d.attributes.map((a) => `${a.name} (${a.type})`).join(', ') + '.');
@@ -97,11 +97,14 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
     else if (cmd === 'check') await check();
     else if (cmd === 'uicheck') await (await import('./uicheck.mjs')).run(arg);
     else if (cmd === 'camcheck') await (await import('./camcheck.mjs')).run(arg, process.argv.slice(4));
+    else if (cmd === 'new') await (await import('./site.mjs')).create(arg, process.argv.slice(4));
+    else if (cmd === 'site') await (await import('./site.mjs')).site(arg);
+    else if (cmd === 'pages') await (await import('./site.mjs')).pages();
     else if (cmd === 'build') await (await import('./app.mjs')).build(arg);
     else if (cmd === 'deploy') await (await import('./app.mjs')).deploy(arg, process.argv.slice(4));
     else if (cmd === 'logs') await (await import('./app.mjs')).logs(arg, process.argv.slice(4));
     else if (cmd === 'fetch') await (await import('./app.mjs')).fetchPath(arg, process.argv[4], process.argv.slice(5));
-    else { console.log('Use: node tools/acap.mjs gallery | docs | check | uicheck | build <app> | deploy <app> | logs <app> | fetch <app> <path>'); process.exit(cmd ? 1 : 0); }
+    else { console.log('Use: node tools/acap.mjs gallery | docs | check | uicheck | pages | new <folder> --name <app> | build <app> | deploy <app> | camcheck <app> | logs <app> | fetch <app> <path> | site <app>'); process.exit(cmd ? 1 : 0); }
   } catch (e) {
     console.error(e.message || e);
     process.exit(1);

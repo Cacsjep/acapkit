@@ -1,0 +1,34 @@
+# Checks the kit on every push and pull request: the scan, the generated docs, the crates' tests,
+# the gallery in a headless browser, and the example app built into a package for the camera.
+name: build
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  kit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Scan (outside addresses, inline scripts, em dashes)
+        run: node tools/acap.mjs check
+      - name: The generated docs are current
+        run: node tools/acap.mjs docs && git diff --exit-code docs
+      - name: Tests of the crates
+        run: cargo test --workspace
+      - name: The gallery in a headless browser
+        run: node tools/acap.mjs uicheck
+      - name: Example app (build image, tests, cross-build, package)
+        run: node tools/acap.mjs build examples/events
+      - uses: actions/upload-artifact@v4
+        with:
+          name: eap
+          path: examples/events/build/*.eap
+          if-no-files-found: error

@@ -9,18 +9,21 @@
 // archive, not shared as a folder: that works on every Docker setup.
 import { execFileSync, execSync, spawnSync } from 'node:child_process';
 import { cp, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
-import { existsSync } from 'node:fs';
-import { basename, join, relative, resolve } from 'node:path';
+import { existsSync, readFileSync } from 'node:fs';
+import { basename, dirname, join, relative, resolve } from 'node:path';
 import { root } from './lib.mjs';
 
 const BUILDER = 'acapkit-builder';
 const TARGET = 'aarch64-unknown-linux-gnu';
+const IMAGE = 'acapkit-build';
 
 async function config(dir) {
   const file = join(dir, 'acap.json');
   if (!existsSync(file)) throw new Error(`${file} is missing. An app folder needs acap.json.`);
   const c = JSON.parse(await readFile(file, 'utf8'));
-  for (const k of ['name', 'friendlyName', 'package', 'vendor', 'vendorId', 'minOs', 'image']) if (!c[k]) throw new Error(`${file}: "${k}" is missing`);
+  for (const k of ['name', 'friendlyName', 'package', 'vendor', 'vendorId', 'minOs']) if (!c[k]) throw new Error(`${file}: "${k}" is missing`);
+  // The image the build runs in. Without a name it is the kit's own, built from the kit's Dockerfile.
+  c.image ||= IMAGE;
   return c;
 }
 
@@ -34,7 +37,26 @@ function inBuilder(script, { quiet = false } = {}) {
   return r.stdout;
 }
 
+/** The project an app belongs to: the kit itself for its examples, else the folder with the app's workspace. */
+async function projectOf(dir) {
+  if (!relative(root, dir).startsWith('..')) return root;
+  for (let at = dir; ; at = dirname(at)) {
+    if (existsSync(join(at, 'Cargo.toml')) && /^\[workspace\]/m.test(await readFile(join(at, 'Cargo.toml'), 'utf8'))) {
+      if (relative(at, root).startsWith('..')) throw new Error(`The kit must be inside the project (as the submodule acapkit/), so that it travels into the build container. It is at ${root}.`);
+      return at;
+    }
+    if (dirname(at) === at) throw new Error(`No Cargo.toml with [workspace] found at or above ${dir}.`);
+  }
+}
+
 function ensureBuilder(image) {
+  const have = spawnSync('docker', ['image', 'inspect', image], { stdio: 'ignore' }).status === 0;
+  if (!have) {
+    if (image !== IMAGE) throw new Error(`The build image "${image}" named in acap.json does not exist.`);
+    console.log(`== build image ${IMAGE} (once; this takes some minutes)`);
+    const r = spawnSync('docker', ['build', '-t', IMAGE, '-'], { input: readFileSync(join(root, 'Dockerfile')), stdio: ['pipe', 'inherit', 'inherit'] });
+    if (r.status !== 0) throw new Error('The build image could not be built.');
+  }
   const all = docker(['ps', '-a', '--format', '{{.Names}}\t{{.Image}}']).split('\n').map((l) => l.split('\t'));
   const mine = all.find((l) => l[0] === BUILDER);
   if (mine && mine[1] !== image) { docker(['rm', '-f', BUILDER]); }
@@ -68,21 +90,26 @@ function manifest(c, described) {
 export async function build(dirArg) {
   const dir = resolve(dirArg || '.');
   const c = await config(dir);
-  const rel = relative(root, dir).replaceAll('\\', '/');
-  if (rel.startsWith('..')) throw new Error('For now an app must live inside the acapkit folder (examples/ or template/).');
+  const project = await projectOf(dir);
+  const rel = relative(project, dir).replaceAll('\\', '/') || '.';
   console.log(`== pages of ${c.name}`);
   await assemble(dir);
 
   console.log('== sources into the build container');
   ensureBuilder(c.image);
   docker(['exec', BUILDER, 'bash', '-c', 'rm -rf /src && mkdir -p /src']);
-  execSync(`tar -c --exclude=.git --exclude=target --exclude=out --exclude=node_modules --exclude=build --exclude=camera.env -C "${root}" . | docker exec -i ${BUILDER} tar x -C /src`, { stdio: ['ignore', 'inherit', 'inherit'], env: { ...process.env, MSYS_NO_PATHCONV: '1' } });
+  execSync(`tar -c --exclude=.git --exclude=target --exclude=out --exclude=node_modules --exclude=build --exclude=camera.env -C "${project}" . | docker exec -i ${BUILDER} tar x -C /src`, { stdio: ['ignore', 'inherit', 'inherit'], env: { ...process.env, MSYS_NO_PATHCONV: '1' } });
 
   console.log('== tests, and the route table of the app');
-  inBuilder('cargo fetch --locked >/dev/null 2>&1 || true', { quiet: true }); // crates are downloaded once and kept
+  // Crates are downloaded once and kept in a volume. A project without Cargo.lock gets one, and it is copied back to be committed.
+  const hadLock = existsSync(join(project, 'Cargo.lock'));
+  inBuilder('cargo fetch -q');
+  if (!hadLock) docker(['cp', `${BUILDER}:/src/Cargo.lock`, join(project, 'Cargo.lock')]);
   inBuilder('cargo test -q --offline --workspace 2>&1 | grep -E "test result|FAILED|error" | sort | uniq -c');
   const described = JSON.parse(inBuilder(`cargo run -q --offline -p ${c.package} -- --describe`));
   if (described.name !== c.name) throw new Error(`acap.json says "${c.name}", the app says "${described.name}". They must be the same.`);
+  // On GitHub a release tag must be the version of the app.
+  if (process.env.GITHUB_REF_TYPE === 'tag' && process.env.GITHUB_REF_NAME !== 'v' + described.version) throw new Error(`The tag is ${process.env.GITHUB_REF_NAME}, the version in Cargo.toml is ${described.version}. The tag must be v${described.version}.`);
   for (const p of described.reverseProxy) console.log(`   ${p.access.padEnd(8)} ${p.apiPath}`);
 
   const out = join(dir, 'build');
@@ -94,14 +121,14 @@ export async function build(dirArg) {
     const text = (await readFile(join(root, 'tools/html', f), 'utf8')).replaceAll('{{friendlyName}}', c.friendlyName);
     await writeFile(join(out, 'stage/html', f), text);
   }
-  await cp(join(root, 'LICENSE'), join(out, 'stage/LICENSE'));
+  await cp(existsSync(join(project, 'LICENSE')) ? join(project, 'LICENSE') : join(root, 'LICENSE'), join(out, 'stage/LICENSE'));
   docker(['exec', BUILDER, 'rm', '-rf', '/tmp/stage']);
   docker(['cp', join(out, 'stage'), `${BUILDER}:/tmp/stage`]);
 
   console.log(`== binary (${TARGET})`);
   inBuilder(`
 cargo build --release --offline -p ${c.package} --target ${TARGET} --features embed 2>&1 | tail -3
-BIN=/target/${TARGET}/release/${c.name}
+BIN=/target/${TARGET}/release/${c.package}
 echo "== libraries the binary needs (camera libraries are opened at run time, none may be here)" >&2
 NEEDED=$(readelf -d "$BIN" | grep NEEDED || true)
 echo "$NEEDED" >&2
@@ -115,7 +142,7 @@ ls -l /tmp/stage/*.eap >&2
   const eap = inBuilder('ls /tmp/stage/*.eap', { quiet: true }).trim().split('\n')[0];
   docker(['cp', `${BUILDER}:${eap}`, join(out, basename(eap))]);
   await rm(join(out, 'stage'), { recursive: true, force: true });
-  console.log(`Built ${join(rel, 'build', basename(eap))}`);
+  console.log(`Built ${join(dir, 'build', basename(eap))}`);
 }
 
 // ---------- the camera

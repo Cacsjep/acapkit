@@ -1,0 +1,30 @@
+[package]
+name = "__NAME__"
+description = "__ABOUT__"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+publish = false
+
+# The app is its own workspace; the kit's crates come from the submodule.
+[workspace]
+exclude = ["acapkit"]
+
+[features]
+# Puts the built pages into the binary. Without it the app builds on a PC with no pages.
+embed = []
+
+[dependencies]
+acapkit-http = { path = "acapkit/crates/acapkit-http" }
+acapkit-sys = { path = "acapkit/crates/acapkit-sys" }
+
+[build-dependencies]
+acapkit-assets = { path = "acapkit/crates/acapkit-assets" }
+
+# Small and fast, and a panic ends the process so that the camera restarts the app.
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

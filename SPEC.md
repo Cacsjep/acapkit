@@ -354,6 +354,20 @@ Apps use the kit as a git submodule pinned to a tag. That gives the crates (path
 UI (a folder) and the tools from one checkout, works without a registry, and travels into the build
 container with the sources.
 
+A new project is one command, `node tools/acap.mjs new <folder> --name <app>`, and then has what
+the owner's projects have by hand today:
+
+- the app with routes for three user levels, its page, and tests;
+- `CLAUDE.md` and `AGENTS.md` that tell an agent to use the kit and where its docs are;
+- `.github/workflows/build.yml`: tests, build image, cross-build and package on every push and pull
+  request; on a tag `v<version>` a release that holds the package (the tag must be the version);
+- `.github/workflows/pages.yml`: the app's website on GitHub Pages, written by `acap site` from the
+  app itself (name, sentence, version, download of the latest release, how to install, and what
+  each user level can do, read from the route table), with pictures from `site/`.
+
+The kit has the same two workflows for itself: checks and the example app, and a website with the
+gallery, the docs for agents, the reference and rustdoc.
+
 Facts about the camera that the kit encodes once:
 
 - No inline scripts.

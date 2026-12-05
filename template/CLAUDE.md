@@ -1,0 +1,66 @@
+# __FRIENDLY__
+
+__ABOUT__
+
+An app for Axis cameras, built with acapkit. The kit is the submodule `acapkit/`: design, web
+components, Rust crates and the one tool. Do what the kit already does with the kit; do not
+copy its code into this project and do not edit files under `acapkit/`.
+
+## Read first
+
+- `acapkit/CLAUDE.md`: the rules (offline, no caching, no inline scripts, density, motion, texts).
+- `acapkit/docs/llms.txt` and `acapkit/docs/components.json`: every tag with its attributes,
+  methods, events and routes. Generated, always current.
+- `acapkit/reference/README.md`: what is known about the camera platform, with sources. Look
+  there before trying something out on a camera.
+
+## Layout
+
+```
+acap.json        name, friendly name, vendor, lowest AXIS OS. The manifest is written from it.
+Cargo.toml       the version of the app lives here, and only here
+src/main.rs      the routes, each with the lowest user level that may call it
+page/            the pages: index.html, app.js, app.css. The kit's UI is beside them as kit/.
+site/            pictures for the website
+.github/         build.yml (package, release on a tag) and pages.yml (website)
+```
+
+## Commands
+
+```
+cargo test                                                 tests on this machine
+cargo run -- --addr 127.0.0.1:__PORT__                         the app on this machine, without pages
+node acapkit/tools/acap.mjs build .                        pages, tests, cross-build, package (build/*.eap)
+node acapkit/tools/acap.mjs deploy . --env camera.env      install and start on the camera
+node acapkit/tools/acap.mjs camcheck . --env camera.env    the page on the camera in a headless browser
+node acapkit/tools/acap.mjs fetch . api/view/info --env camera.env
+node acapkit/tools/acap.mjs logs . --env camera.env
+node acapkit/tools/acap.mjs site .                         the website into build/site
+```
+
+## How things are done here
+
+- A route: `.get(Level::Operator, "events", "One sentence that says what it does.", handler)` in
+  `src/main.rs`. It is reachable at `api/op/events` only. Never write proxy entries by hand: the
+  build writes the manifest from the route table.
+- A page: plain HTML, CSS and modules in `page/`. Use the kit's classes and tags
+  (`<ak-event-picker>` and the others in `acapkit/docs/components.json`). Read data with `get()`
+  from `./kit/kit.js`. Paths are relative: `../api/view/...`.
+- Sizes come from the density tokens and animations from the motion tokens of the kit.
+- A camera library is opened at run time with `acapkit-dl`, never linked. The build fails when
+  the binary needs a library that not every camera has.
+- An error is a sentence a user can read: `error(400, "The name is missing")`.
+
+## Releasing
+
+1. Set the new version in `Cargo.toml`.
+2. Commit, then `git tag v<version>` and push the branch and the tag.
+3. `build.yml` builds the package and makes the release; `pages.yml` then republishes the website
+   with the new download. Once per repository: Settings, Pages, Source "GitHub Actions".
+
+## Never
+
+- Never commit or print `camera.env`. Never put an address, a serial number or a user name of a
+  camera into a file of this repository.
+- One camera may be shared: take the camera lock the owner uses before `deploy`, and give it back.
+- No em dashes in texts. No dependency without a reason the owner agreed to.

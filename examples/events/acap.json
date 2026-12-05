@@ -4,6 +4,5 @@
   "package": "akevents",
   "vendor": "contact@acs-dev.org",
   "vendorId": "926cbaa903",
-  "minOs": "12.0",
-  "image": "interstream-build"
+  "minOs": "12.0"
 }

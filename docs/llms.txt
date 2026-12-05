@@ -3,6 +3,14 @@
 Web components and Rust crates for apps on Axis cameras (ACAPs).
 Exact attributes, methods, events and routes of every tag: docs/components.json.
 
+## Start a new project
+
+Run `node tools/acap.mjs new <folder> --name <appname> --friendly "<Name>" --about "<one sentence>"` in the kit.
+It writes a project from template/: the app with routes for three user levels, its page, tests, CLAUDE.md for agents, and two GitHub workflows:
+`build.yml` packages the app on every push and makes a release on a tag v<version>; `pages.yml` publishes the app's website (download, install steps, what each user level can do) to GitHub Pages.
+The kit comes in as the submodule acapkit/. Then: `node acapkit/tools/acap.mjs build .` and `deploy . --env camera.env`.
+Do not set up a build, a manifest, a workflow or a website by hand: the kit has them.
+
 ## Use in a page
 
 ```html

@@ -18,7 +18,7 @@ export async function run() {
   const profile = await mkdtemp(join(tmpdir(), 'acapkit-'));
   const out = join(root, 'out/uicheck');
   await mkdir(out, { recursive: true });
-  const browser = spawn(exe, ['--headless=new', '--disable-gpu', `--remote-debugging-port=${debug}`, `--user-data-dir=${profile}`, '--window-size=1100,900', 'about:blank'], { stdio: 'ignore' });
+  const browser = spawn(exe, ['--headless=new', '--disable-gpu', ...(process.env.CI ? ['--no-sandbox'] : []), `--remote-debugging-port=${debug}`, `--user-data-dir=${profile}`, '--window-size=1100,900', 'about:blank'], { stdio: 'ignore' });
 
   let ws;
   for (let i = 0; i < 60 && !ws; i++) {
