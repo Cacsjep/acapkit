@@ -110,12 +110,24 @@ ${complaints}`); }
     check(await ev(`getComputedStyle(document.querySelector('#motion .row')).animationName === 'ak-in' && getComputedStyle(document.documentElement).getPropertyValue('--t2').trim() === '200ms'`), 'things that appear are animated with the motion tokens');
     check(await ev(`(() => { const b = document.createElement('div'); b.setAttribute('motion', 'off'); document.body.append(b); const t = getComputedStyle(b).getPropertyValue('--t2').trim(); b.remove(); return t === '0.01ms'; })()`), 'motion="off" takes the motion away');
     await shot('design-dark');
+    // The concept: a control at the end of a strip lies in a pocket that is cut into the strip.
+    await ev(`document.querySelector('.caprow').scrollIntoView({ block: 'start' })`);
+    await until(`document.querySelector('.caprow + .group ak-select .ak-fb')`, 'the form on the design page');
+    check(await ev(`(() => { const row = document.querySelector('.caprow + .group .row:has(> ak-select)'); const el = row.querySelector('ak-select'); const cs = getComputedStyle(el); const panel = getComputedStyle(row.closest('.surface')).backgroundColor; return cs.backgroundColor === panel && cs.borderTopLeftRadius === '24px' && cs.borderTopRightRadius === '0px' && Math.round(el.getBoundingClientRect().right) === Math.round(row.getBoundingClientRect().right) && el.offsetHeight === row.offsetHeight && el.querySelector('.ak-fb').offsetHeight === 38; })()`), 'a control at the end of a strip lies in a pocket: the pane colour, cut into the end, the field 5 px inside');
+    check(await ev(`[...document.querySelectorAll('.caprow + .group .row')].every((r) => { const last = r.lastElementChild; if (last.classList.contains('val')) return true; return Math.round(r.getBoundingClientRect().right) - Math.round(last.getBoundingClientRect().right) <= 5; })`), 'every kind of control takes the pocket by itself: field, select, choice, number, colour, switch, button');
+    check(await ev(`(() => { const r = document.querySelector('.caprow .round'); const g = document.querySelector('button.row .cut.end .go'); const st = document.querySelector('button.row .cut.start'); return r.offsetWidth === 38 && r.offsetHeight === 38 && g.offsetWidth === 38 && getComputedStyle(st).borderTopRightRadius === '24px' && Math.round(st.getBoundingClientRect().left) === Math.round(st.parentElement.getBoundingClientRect().left); })()`), 'discs: a round button beside a caption, and a cut with a disc at each end of a strip that is pressed');
+    check(await ev(`(() => { const t = document.querySelector('.cap + ak-table'); const rows = [...t.querySelectorAll('tbody tr')]; return rows.length === 2 && rows.every((r) => r.querySelector('td:first-child .cut.start .go svg') && r.querySelector('td:last-child .cut.end .go svg') && r.tabIndex === 0) && getComputedStyle(rows[0].cells[1]).fontWeight === '600'; })()`), 'a table is strips too: a disc at the start says what the rows are, one at the end that a row opens');
+    await shot('design-rows');
+    await ev(`document.querySelector('.scroll').scrollTop = 0`);
     // A first visit follows the system's setting, and that differs between machines: start from dark.
     await ev(`document.documentElement.removeAttribute('data-theme')`);
     await click(`document.getElementById('theme')`);
     check(await ev(`document.documentElement.dataset.theme === 'light' && getComputedStyle(document.body).backgroundColor === 'rgb(233, 233, 238)'`), 'the light theme switches on');
     await sleep(400); // the colours fade over
     await shot('design-light');
+    await ev(`document.querySelector('.caprow').scrollIntoView({ block: 'start' })`);
+    await shot('design-rows-light');
+    await ev(`document.querySelector('.scroll').scrollTop = 0`);
     await click(`document.getElementById('theme')`);
 
     console.log('Event picker');
@@ -360,7 +372,7 @@ ${complaints}`); }
     await send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'm', code: 'KeyM', windowsVirtualKeyCode: 77 });
     await send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'm', code: 'KeyM', windowsVirtualKeyCode: 77 });
     check(await ev(`${second}.value === 'Mobile'`), 'typing a letter on a closed select chooses the option that starts with it');
-    check(await ev(`${Q(`${E('ak-select')} [density=compact] ak-select .ak-fb`)}.offsetHeight === 28 && ${A(select)}[0].querySelector('.ak-fb').offsetHeight === 44 && getComputedStyle(${Q(`${E('ak-select')} .row .ak-fl`)}).display === 'none'`), 'a select follows the density; in a row its caption is not shown');
+    check(await ev(`${Q(`${E('ak-select')} [density=compact] ak-select .ak-fb`)}.offsetHeight === 24 && ${A(select)}[0].querySelector('.ak-fb').offsetHeight === 44 && getComputedStyle(${Q(`${E('ak-select')} .row .ak-fl`)}).display === 'none'`), 'a select follows the density: in a compact row it is 10 less than the row; in a row its caption is not shown');
 
     const menu = `${E('ak-menu')} ak-menu`;
     await click(Q(menu + ' button'));

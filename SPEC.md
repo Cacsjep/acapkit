@@ -65,6 +65,15 @@ acapkit/
 The design is NAVE's "inverted border" style: a page in the background colour, rounded surfaces on
 it, and notches, which are pieces of the page colour cut into a surface's edge that hold pills.
 
+The same cut is made again inside a pane, smaller. A row is a strip of its own (`.row` in a
+`.group`, 4 px apart). What can be changed lies in a pocket: the pane's colour cut into the
+strip's end, rounded by half the strip's height, with the control 5 px inside it. A value that
+is only read is plain text on the strip. A strip that is pressed as a whole carries a disc in a
+cut at its start (what it is) and one at its end (where it leads). A control never floats on a
+surface: that rule is what makes pages of different apps look like one thing. Elements follow
+it by themselves: a kit control as the last child of a row is its own pocket, and `ak-table`
+draws every row as a strip with its discs.
+
 ### 4.1 Tokens
 
 One file, `ui/design/tokens.css`. It is the union of the five copies with the disagreements settled:
@@ -85,6 +94,9 @@ of any element marked as a surface holder, whether that is the whole screen or o
 - `.screen`: the page, padded by `--gap`, holds panes.
 - `.pane`: a region; `.surface` inside it is the rounded panel.
 - `.notch` with a corner (`tl`, `tr`, `bl`, `br`, `tc`, `bc`) and a size (default, `sm`, `xs`).
+- `.group`, `.row`, `.grow`, `.title`, `.sub`, `.val`: strips. `.pocket` (and `.pocket.fill`),
+  `.cut.start`, `.cut.end` with `.go` (and `.go.picked`): the cuts in a strip. `.cap`, `.caprow`
+  with `.round`: the caption over a group and its round button.
 - `.work`, `.side`, `.scroll`: the common arrangement of a main area and a side column.
 
 Class names keep the words the projects already use. All rules sit in the cascade layer `acapkit`,

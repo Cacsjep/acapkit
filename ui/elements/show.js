@@ -89,7 +89,7 @@ function order(a, b) {
 }
 
 export class Table extends Light {
-  static observedAttributes = ['sort', 'empty', 'label', 'selectable'];
+  static observedAttributes = ['sort', 'empty', 'label', 'selectable', 'icon'];
   #columns = [];
   #rows = [];
 
@@ -140,27 +140,39 @@ export class Table extends Light {
       const inside = c.sort ? `<button type="button" data-sort="${esc(c.key)}">${esc(c.label)}${icon('down', 'ak-ts')}</button>` : esc(c.label);
       return `<th scope="col" class="${cls(c)}"${c.sort ? ` aria-sort="${on ? (sort.startsWith('-') ? 'descending' : 'ascending') : 'none'}"` : ''}${c.width ? ` data-w="${esc(c.width)}"` : ''}>${inside}</th>`;
     }).join('');
+    // A strip says what it is with a disc at its start, and where it leads with one at its end.
+    const lead = this.getAttribute('icon');
     const table = document.createElement('table');
     table.setAttribute('aria-label', this.getAttribute('label') || 'Table');
-    table.innerHTML = `<thead><tr>${head}</tr></thead><tbody></tbody>`;
+    table.innerHTML = `<thead><tr>${lead ? '<th class="ak-tcut"></th>' : ''}${head}${pick ? '<th class="ak-tcut"></th>' : ''}</tr></thead><tbody></tbody>`;
     for (const th of table.querySelectorAll('th[data-w]')) th.style.width = th.dataset.w;
     const body = table.tBodies[0];
     for (const [row, at] of this.#sorted()) {
       const tr = body.insertRow();
       tr.dataset.at = String(at);
       if (pick) tr.tabIndex = 0;
-      for (const c of this.#columns) {
+      if (lead) {
         const td = tr.insertCell();
-        td.className = cls(c);
+        td.className = 'ak-tcut';
+        td.innerHTML = `<span class="cut start"><span class="go">${icon(lead)}</span></span>`;
+      }
+      for (const [n, c] of this.#columns.entries()) {
+        const td = tr.insertCell();
+        td.className = `${cls(c)}${n === 0 ? ' ak-first' : ''}`.trim();
         // A column may draw its own cell: a node (a button, a badge) or text.
         const made = c.render ? c.render(row) : c.format ? c.format(row[c.key], row) : row[c.key];
         if (made instanceof Node) td.append(made);
         else td.textContent = made === null || made === undefined ? '' : String(made);
       }
+      if (pick) {
+        const td = tr.insertCell();
+        td.className = 'ak-tcut';
+        td.innerHTML = `<span class="cut end"><span class="go">${icon('next')}</span></span>`;
+      }
     }
     if (!this.#rows.length) {
       const td = body.insertRow().insertCell();
-      td.colSpan = Math.max(1, this.#columns.length);
+      td.colSpan = Math.max(1, this.#columns.length) + (lead ? 1 : 0) + (pick ? 1 : 0);
       td.className = 'ak-tnone';
       td.textContent = this.getAttribute('empty') || 'Nothing here';
     }
@@ -204,12 +216,13 @@ export class Table extends Light {
   static describe = {
     ...plain,
     tag: 'ak-table',
-    purpose: 'Rows of the same kind with columns that can be sorted: recordings, devices, users, results.',
+    purpose: 'Rows of the same kind with columns that can be sorted: recordings, devices, users, results. Every row is a strip of its own.',
     attributes: [
       { name: 'sort', type: 'string', description: 'The key of the column the rows are sorted by; with a minus in front, downwards ("-size").' },
       { name: 'empty', type: 'string', default: 'Nothing here', description: 'What stands there when there are no rows.' },
       { name: 'label', type: 'string', default: 'Table', description: 'The accessible name.' },
-      { name: 'selectable', type: 'boolean', description: 'A row can be pressed: it takes the focus and sends `rowclick`.' },
+      { name: 'selectable', type: 'boolean', description: 'A row can be pressed: it takes the focus, ends in a disc with an arrow, and sends `rowclick`.' },
+      { name: 'icon', type: 'string', description: 'The name of an icon shown in a disc at the start of every row, to say what the rows are.' },
     ],
     properties: [
       { name: 'columns', type: '{ key, label, align?, sort?, mono?, width?, format?, render? }[]', description: 'The columns. `align` is "end" or "center", `sort` makes the head a button, `format(value, row)` gives the text, `render(row)` a node of its own (a button, a badge).' },

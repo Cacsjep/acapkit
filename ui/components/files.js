@@ -241,8 +241,8 @@ export class Files extends Light {
     const rows = this.#files.map((f) => {
       const name = esc(f.name);
       if (this.#renaming === f.name) return `<div class="row" data-name="${name}"><ak-field class="grow" data-name="${name}" value="${name}" label="New name for ${name}" maxlength="80"></ak-field><span class="sub ak-fkeys">Enter keeps it, Escape gives up</span></div>`;
-      return `<div class="row" data-name="${name}"><span class="grow"><span class="ak-fname">${name}</span><span class="sub">${esc(bytes(f.size))}${f.time ? ` · ${esc(when(f.time))}` : ''}</span></span><a class="pill small icon" href="${esc(this.#of(f.name))}" download="${name}" aria-label="Download ${name}" data-tip="Download">${icon('download')}</a>${
-        off ? '' : `<button class="pill small" type="button" data-do="rename" aria-label="Rename ${name}">Rename</button><button class="pill small icon" type="button" data-do="remove" data-confirm="Remove?" aria-label="Remove ${name}" data-tip="Remove">${icon('trash')}</button>`}</div>`;
+      return `<div class="row" data-name="${name}"><span class="grow"><span class="ak-fname">${name}</span><span class="sub">${esc(bytes(f.size))}${f.time ? ` · ${esc(when(f.time))}` : ''}</span></span><span class="pocket"><a class="pill small icon" href="${esc(this.#of(f.name))}" download="${name}" aria-label="Download ${name}" data-tip="Download">${icon('download')}</a>${
+        off ? '' : `<button class="pill small" type="button" data-do="rename" aria-label="Rename ${name}">Rename</button><button class="pill small icon" type="button" data-do="remove" data-confirm="Remove?" aria-label="Remove ${name}" data-tip="Remove">${icon('trash')}</button>`}</span></div>`;
     }).join('');
     const empty = !n && !this.#sending.length ? `<div class="row ak-fnone"><span class="grow sec">${off ? 'No files' : 'No files yet. Add some, or drop them here.'}</span></div>` : '';
     this.innerHTML = head + sending + rows + empty;

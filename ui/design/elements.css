@@ -53,15 +53,16 @@
   ak-slider { width: 280px; }
   .ak-fl { padding-left: 4px; font-size: 13px; font-weight: 500; color: var(--sec); }
   .row .ak-fl { display: none; }
-  .ak-fb { height: var(--ctl); box-sizing: border-box; padding: 0 calc(var(--ctl-pad) - 6px); border-radius: var(--r); background: var(--field); box-shadow: inset 0 0 0 1px var(--sep); display: flex; align-items: center; gap: 8px; color: var(--text); transition: box-shadow var(--t1) var(--ease), background var(--t1) var(--ease); }
-  .row .ak-fb, .ak-dialog .ak-fb { height: var(--ctl-s); background: var(--surface); }
+  .ak-fb { height: var(--ctl); box-sizing: border-box; padding: 0 calc(var(--ctl-pad) - 4px); border-radius: calc(var(--ctl) / 2); background: var(--field); box-shadow: inset 0 0 0 1px var(--sep); display: flex; align-items: center; gap: 8px; color: var(--text); transition: box-shadow var(--t1) var(--ease), background var(--t1) var(--ease); }
+  .ak-dialog .ak-fb { height: var(--ctl-s); border-radius: calc(var(--ctl-s) / 2); background: var(--surface); }
+  .ak-dialog .ak-fb.ak-area { height: auto; border-radius: var(--r); }
   .ak-fb:focus-within { box-shadow: inset 0 0 0 2px var(--accent); }
   .ak-fb:has(:disabled) { opacity: 0.4; }
   .ak-fb:has([aria-invalid]) { box-shadow: inset 0 0 0 2px var(--red); }
   .ak-fb > svg { width: 18px; height: 18px; color: var(--sec); }
   .ak-fb input, .ak-fb textarea { flex: 1; min-width: 0; width: 100%; height: 100%; box-sizing: border-box; padding: 0; border: 0; outline: 0; background: none; }
   .ak-fb input::placeholder, .ak-fb textarea::placeholder { color: var(--sec); opacity: 0.7; }
-  .ak-fb.ak-area { height: auto; padding-top: 10px; padding-bottom: 10px; align-items: flex-start; }
+  .ak-fb.ak-area { border-radius: var(--r); height: auto; padding-top: 10px; padding-bottom: 10px; align-items: flex-start; }
   .ak-fb textarea { resize: vertical; min-height: 1.3em; line-height: 1.4; }
   .ak-unit { flex: none; color: var(--sec); font-size: 13px; }
   .ak-in { flex: none; width: var(--ctl-xs); height: var(--ctl-xs); margin: 0 -6px 0 0; border-radius: 50%; display: grid; place-items: center; color: var(--sec); transition: background var(--t1) var(--ease), color var(--t1) var(--ease), transform var(--t1) var(--ease-spring); }
@@ -71,7 +72,7 @@
   .ak-fh { padding-left: 4px; font-size: 12px; color: var(--sec); }
   .ak-fh.bad { color: var(--red); }
   .ak-num { padding: 0 calc((var(--ctl) - var(--ctl-xs)) / 2); gap: 4px; }
-  .row .ak-num, .ak-dialog .ak-num { padding: 0 calc((var(--ctl-s) - var(--ctl-xs)) / 2); }
+  .ak-dialog .ak-num { padding: 0 calc((var(--ctl-s) - var(--ctl-xs)) / 2); }
   .ak-num .ak-in { margin: 0; }
   .ak-num input { text-align: center; font-variant-numeric: tabular-nums; }
 
@@ -181,9 +182,10 @@
   /* Status: a group of rows. Event log: a head and a list of lines. */
   ak-params { display: block; }
   ak-params .cap { margin-top: var(--gap); }
-  ak-params .row > ak-field { width: 240px; }
-  ak-params .row.ak-ptall { flex-wrap: wrap; padding-right: 16px; padding-bottom: 12px; }
-  ak-params .row.ak-ptall > ak-field { width: 100%; }
+  /* A text of several lines takes the whole strip under its label. */
+  ak-params .row.ak-ptall { flex-wrap: wrap; padding: 0 16px 12px; }
+  ak-params .row.ak-ptall > ak-field:last-child { flex: 1 1 100%; align-self: auto; padding: 0; background: none; border-radius: 0; }
+  ak-params .row.ak-ptall > ak-field:last-child .ak-fb { height: auto; border-radius: var(--r); background: var(--field); }
   .ak-pmark { display: inline-flex; width: 18px; height: 18px; flex: none; align-items: center; justify-content: center; color: var(--green); }
   .ak-pmark svg { width: 18px; height: 18px; animation: ak-pin var(--t2) var(--ease-spring); }
   .ak-pmark ak-spinner { width: 16px; height: 16px; }
@@ -195,7 +197,7 @@
   ak-files[data-drop] { box-shadow: inset 0 0 0 2px var(--accent); }
   ak-files .row ak-progress { width: 120px; flex: none; }
   ak-files .ak-fname { display: block; overflow-wrap: anywhere; }
-  ak-files .row > ak-field { width: auto; }
+  ak-files .row > ak-field { width: auto; flex: 1; }
   ak-files .ak-fkeys { flex: none; margin: 0 10px 0 0; }
   ak-files .pill svg { width: 18px; height: 18px; }
   .sub.ak-bad { color: var(--red); }
@@ -231,7 +233,6 @@
   ak-color { width: 180px; }
   ak-date { width: 220px; }
   ak-date[type='time'] { width: 140px; }
-  .row ak-color, .row ak-date { flex: none; }
   .ak-panel { padding: 12px; overflow: visible; flex-direction: column; gap: 10px; }
   /* Shown only while it is open: a display of its own would keep a closed popup on the page. */
   .ak-panel:popover-open, .ak-panel.ak-pop-fixed:not([hidden]) { display: flex; }
@@ -284,33 +285,42 @@
   .ak-mt { display: block; height: 6px; border-radius: 3px; background: color-mix(in srgb, var(--text) 20%, transparent); overflow: hidden; }
   .ak-mt i { display: block; height: 100%; border-radius: 3px; background: var(--m); transition: width var(--t2) var(--ease), background var(--t2) var(--ease); }
   .row ak-meter { width: 160px; flex: none; }
+  .row > ak-meter:last-child { margin-right: 0; }
   .row ak-meter .ak-ml { display: none; } /* the row says what is measured */
   .row ak-meter .ak-mh { justify-content: flex-end; }
 
-  /* Table. */
-  ak-table { display: block; max-width: 100%; overflow: auto; border-radius: var(--r); background: var(--group); }
-  ak-table table { width: 100%; border-collapse: collapse; font-size: 14px; }
-  ak-table th { position: sticky; top: 0; z-index: 1; height: var(--ctl-s); padding: 0 14px; text-align: left; font-size: 12px; font-weight: 500; color: var(--sec); background: var(--group); box-shadow: inset 0 -1px 0 var(--sep); white-space: nowrap; }
-  ak-table td { height: var(--row); padding: 0 14px; box-shadow: inset 0 -1px 0 var(--sep); }
-  ak-table tbody tr:last-child td { box-shadow: none; }
+  /* Table: every row is a strip. A row that can be pressed ends in a cut with a disc. */
+  ak-table { display: block; max-width: 100%; overflow-x: auto; overflow-y: hidden; }
+  ak-table table { width: 100%; border-collapse: separate; border-spacing: 0 4px; margin: -4px 0; font-size: 14px; }
+  ak-table th { height: var(--ctl-xs); padding: 0 16px; text-align: left; font-size: 12px; font-weight: 500; color: var(--sec); white-space: nowrap; }
+  ak-table td { height: var(--row); padding: 0 16px; background: var(--strip); color: var(--sec); transition: background var(--t1) var(--ease); }
+  ak-table td:first-child { border-radius: var(--r) 0 0 var(--r); }
+  ak-table td:last-child { border-radius: 0 var(--r) var(--r) 0; }
+  ak-table td.ak-first { font-weight: 600; color: var(--text); }
   ak-table .end { text-align: right; font-variant-numeric: tabular-nums; }
   ak-table .mid { text-align: center; }
   ak-table td.mono { font-family: var(--mono); font-size: 13px; }
   ak-table th button { display: inline-flex; align-items: center; gap: 4px; height: var(--ctl-xs); margin: 0 -8px; padding: 0 8px; border: 0; border-radius: calc(var(--ctl-xs) / 2); background: none; color: inherit; font: inherit; cursor: pointer; transition: background var(--t1) var(--ease), color var(--t1) var(--ease); }
-  ak-table th button:hover { background: var(--surface-hover); color: var(--text); }
+  ak-table th button:hover { background: var(--surface); color: var(--text); }
   ak-table th button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
   ak-table .ak-ts { width: 14px; height: 14px; opacity: 0; transition: transform var(--t2) var(--ease-out), opacity var(--t1) var(--ease); }
   ak-table th[aria-sort='ascending'] .ak-ts { opacity: 1; transform: rotate(180deg); }
   ak-table th[aria-sort='descending'] .ak-ts { opacity: 1; }
   ak-table th[aria-sort='ascending'], ak-table th[aria-sort='descending'] { color: var(--text); }
-  ak-table tbody tr[tabindex] { cursor: pointer; transition: background var(--t1) var(--ease); }
-  ak-table tbody tr[tabindex]:hover { background: var(--group-hover); }
-  ak-table tbody tr[tabindex]:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-  ak-table .ak-tnone { text-align: center; color: var(--sec); height: calc(var(--row) * 1.5); }
+  ak-table td.ak-tcut, ak-table th.ak-tcut { width: var(--row); padding: 0; }
+  ak-table td.ak-tcut > .cut { height: var(--row); box-sizing: border-box; }
+  ak-table td.ak-tcut:first-child + td { padding-left: 12px; }
+  ak-table tbody tr[tabindex] { cursor: pointer; outline: 0; }
+  ak-table tbody tr[tabindex]:hover td { background: var(--strip-hover); }
+  ak-table tbody tr[tabindex]:hover .go { background: var(--group-hover); color: var(--text); }
+  ak-table tbody tr[tabindex]:focus-visible td { box-shadow: inset 0 2px 0 var(--accent), inset 0 -2px 0 var(--accent); }
+  ak-table tbody tr[tabindex]:focus-visible td:first-child { box-shadow: inset 2px 0 0 var(--accent), inset 0 2px 0 var(--accent), inset 0 -2px 0 var(--accent); }
+  ak-table tbody tr[tabindex]:focus-visible td:last-child { box-shadow: inset -2px 0 0 var(--accent), inset 0 2px 0 var(--accent), inset 0 -2px 0 var(--accent); }
+  ak-table .ak-tnone { text-align: center; border-radius: var(--r); height: calc(var(--row) * 1.5); }
 
   /* Tiles with figures. */
-  ak-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--tile, 140px), 1fr)); gap: 2px; border-radius: var(--r); overflow: hidden; }
-  .ak-tile { min-width: 0; padding: 12px 16px 14px; display: flex; flex-direction: column; gap: 2px; background: var(--group); }
+  ak-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--tile, 140px), 1fr)); gap: 4px; }
+  .ak-tile { min-width: 0; padding: 12px 16px 14px; display: flex; flex-direction: column; gap: 2px; border-radius: var(--r); background: var(--label); }
   .ak-tl { font-size: 12px; color: var(--sec); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .ak-tv { display: flex; align-items: baseline; gap: 5px; white-space: nowrap; }
   .ak-tv b { font-size: 24px; font-weight: 600; line-height: 1.2; font-variant-numeric: tabular-nums; transition: color var(--t2) var(--ease); }
@@ -336,4 +346,32 @@
   ak-split[data-drag] { user-select: none; }
   ak-split[disabled] > .ak-bar { cursor: default; }
   ak-split[disabled] > .ak-bar > i { opacity: 0; }
+
+  /* Controls at the end of a strip sit in a pocket. The element itself is the pocket; its face is
+     a pill in the field colour. A page writes nothing for this: a control as a row's last child is enough. */
+  .row > :is(ak-select, ak-field, ak-number, ak-color, ak-date, ak-switch, ak-check, ak-slider, ak-menu):last-child { flex: none; align-self: stretch; flex-direction: row; align-items: center; gap: 0; width: auto; max-width: none; padding: 0 5px; border-radius: calc(var(--row) / 2) 0 0 calc(var(--row) / 2); background: var(--panel); }
+  .row:has(> :is(ak-select, ak-field, ak-number, ak-color, ak-date, ak-switch, ak-check, ak-slider, ak-menu, ak-seg):last-child) { padding-right: 0; }
+  .row > :is(ak-select, ak-field, ak-color, ak-date):last-child { flex: 0 1 58%; min-width: 0; }
+  .row > ak-date[type='time']:last-child, .row > ak-color:not([alpha]):last-child { flex: 0 0 auto; }
+  .row > ak-number:last-child { width: 170px; }
+  .row > :is(ak-switch, ak-check):last-child { padding: 0 14px; }
+  .row > ak-slider:last-child { padding: 0 16px; width: 250px; }
+  .row > :is(ak-select, ak-field, ak-number, ak-color, ak-date):last-child .ak-fb { flex: 1; min-width: 0; height: calc(var(--row) - 10px); border-radius: calc(var(--row) / 2); background: var(--field); box-shadow: none; }
+  .row > :is(ak-select, ak-field, ak-number, ak-color, ak-date):last-child .ak-fb:focus-within, .row > :is(ak-select, ak-color, ak-date):last-child .ak-sel:focus-visible { box-shadow: inset 0 0 0 2px var(--accent); }
+  .row > :is(ak-field, ak-number):last-child .ak-fb:has([aria-invalid]) { box-shadow: inset 0 0 0 2px var(--red); }
+  .row > ak-number:last-child .ak-num { padding: 0 5px; }
+  .row > ak-menu:last-child .pill { height: calc(var(--row) - 10px); min-width: calc(var(--row) - 10px); border-radius: calc(var(--row) / 2); background: var(--field); }
+  /* The event picker draws itself: its parts take the pocket's shapes. */
+  .row > ak-event-picker:last-child { flex: 0 1 58%; min-width: 0; align-self: stretch; gap: 5px; padding: 0 5px; border-radius: calc(var(--row) / 2) 0 0 calc(var(--row) / 2); background: var(--panel); }
+  .row:has(> ak-event-picker:last-child) { padding-right: 0; }
+  .row > ak-event-picker:last-child::part(field) { min-height: calc(var(--row) - 10px); border-radius: calc(var(--row) / 2); background: var(--field); }
+  .row > ak-event-picker:last-child::part(info) { width: calc(var(--row) - 10px); height: calc(var(--row) - 10px); background: var(--field); }
+  /* A segmented control is its own face: the pocket is drawn around it. */
+  .row > ak-seg:last-child { flex: none; height: calc(var(--row) - 10px); margin-right: 5px; border-radius: calc(var(--row) / 2); background: var(--field); box-shadow: 0 0 0 5px var(--panel), 32px 0 0 5px var(--panel); }
+  .row > ak-seg:last-child button, .row > ak-seg:last-child .ak-thumb { border-radius: calc(var(--row) / 2); }
+  .pocket > ak-seg { height: calc(var(--row) - 10px); border-radius: calc(var(--row) / 2); background: var(--field); }
+  .pocket .ak-fb { height: calc(var(--row) - 10px); border-radius: calc(var(--row) / 2); background: var(--field); box-shadow: none; }
+  .pocket .ak-fb:focus-within { box-shadow: inset 0 0 0 2px var(--accent); }
+  .pocket > :is(ak-select, ak-field, ak-color, ak-date) { flex: 1; min-width: 0; width: auto; }
+  .pocket .ak-fl { display: none; }
 }

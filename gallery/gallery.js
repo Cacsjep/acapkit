@@ -172,7 +172,54 @@ const TOKENS = ['--bg', '--panel', '--group', '--surface', '--surface-hover', '-
 function designPage() {
   return `
     <h1>The design</h1>
-    <p class="lead-text">A page in the background colour, rounded surfaces on it, and notches: pieces of the page colour cut into a surface's edge that hold pills. This page is built from the same stylesheet.</p>
+    <p class="lead-text">One idea, used at every size: <strong>a control never floats on a surface. It lies in a piece that is cut out of it.</strong> The cut has the colour of what is behind the surface, and its corner is rounded the other way, so the surface seems to flow around the control. That is the inverted border. This page is built from the same stylesheet.</p>
+    <h2>The idea in three sizes</h2>
+    <div class="idea">
+      <div class="group">
+        <div class="row"><span class="cut start"><span class="go">${icon('info')}</span></span><span class="grow"><span class="title">1. The page and its surfaces</span><span class="sub">The page has the background colour. On it lie rounded surfaces: the panes of the app. Nothing else touches the page colour.</span></span></div>
+        <div class="row"><span class="cut start"><span class="go">${icon('info')}</span></span><span class="grow"><span class="title">2. Notches</span><span class="sub">What belongs to a whole pane (its name, its tabs, its main button) lies in a notch: the page colour cut into the pane's corner or edge.</span></span></div>
+        <div class="row"><span class="cut start"><span class="go">${icon('info')}</span></span><span class="grow"><span class="title">3. Strips and pockets</span><span class="sub">Inside a pane the same cut is made again, smaller: a row is a strip, and what can be changed lies in a pocket cut into the strip's end.</span></span></div>
+      </div>
+    </div>
+    <h2>Notches: the cut in a pane</h2>
+    <p class="lead-text">A notch takes a corner or the middle of an edge of a pane: <code>tl</code>, <code>tr</code>, <code>bl</code>, <code>br</code>, <code>tc</code>, <code>bc</code>. It holds pills. Use one for what concerns the whole pane; never put a notch inside a strip.</p>
+    <div class="demo"><div class="stage onpage"><div class="pane frame">
+      <div class="surface"></div>
+      <div class="notch tl"><span class="pill small">tl</span></div><div class="notch tr"><span class="pill small">tr</span></div>
+      <div class="notch bl"><span class="pill small">bl</span></div><div class="notch br"><span class="pill small">br</span></div>
+      <div class="notch tc"><span class="pill small">tc</span></div><div class="notch bc"><span class="pill small">bc</span></div>
+    </div></div><pre>${esc('<div class="pane">\n  <div class="surface"> ... </div>\n  <div class="notch tl"><span class="pill lead">My App</span></div>\n  <div class="notch tr"><button class="pill primary">Save</button></div>\n</div>')}</pre></div>
+    <h2>Strips, pockets and discs: the cut in a row</h2>
+    <p class="lead-text">Three steps, always in this order: the <strong>strip</strong> carries the label, a <strong>pocket</strong> in the pane's colour is cut into its end, and in the pocket lies the <strong>control</strong> or a <strong>disc</strong> with an icon. The shape says what can be done, not the colour:</p>
+    <div class="group">
+      <div class="row"><span class="grow">A value that is only read</span><span class="val">plain text on the strip</span></div>
+      <div class="row"><span class="grow">A value that can be changed</span><ak-field label="Example" value="in a pocket"></ak-field></div>
+      <div class="row"><span class="grow">A choice</span><ak-seg label="Choice" value="a"><option value="a">in a</option><option value="b">pocket</option></ak-seg></div>
+      <button class="row" type="button"><span class="cut start"><span class="go">${icon('folder')}</span></span><span class="grow"><span class="title">A strip that is pressed as a whole</span><span class="sub">A disc at its start says what it is, one at its end where it leads</span></span><span class="cut end"><span class="go">${icon('next')}</span></span></button>
+    </div>
+    <div class="caprow"><span class="cap">A form</span><button class="round" type="button" aria-label="Add" data-tip="A round button beside a caption adds to the list under it">${icon('plus')}</button></div>
+    <div class="group">
+      <div class="row"><span class="grow">Name</span><ak-field label="Name" value="Entrance"></ak-field></div>
+      <div class="row"><span class="grow">Address</span><span class="val">This camera</span></div>
+      <div class="row"><span class="grow">Resolution</span><ak-select label="Resolution" value="1080"><option value="2160">3840 x 2160</option><option value="1080">1920 x 1080</option><option value="720">1280 x 720</option></ak-select></div>
+      <div class="row"><span class="grow">Keep recordings</span><ak-seg label="Keep recordings" value="days"><option value="days">For days</option><option value="full">Until full</option></ak-seg></div>
+      <div class="row"><span class="grow">Days</span><ak-number label="Days" value="7" min="1" max="365"></ak-number></div>
+      <div class="row"><span class="grow">Marker</span><ak-color label="Marker" value="#ffcc00"></ak-color></div>
+      <div class="row"><span class="grow"><span class="title">Record sound</span><span class="sub">A label with a line under it carries the contrast</span></span><ak-switch label="Record sound" checked></ak-switch></div>
+      <div class="row"><span class="grow">Restart the stream</span><button class="pill small" type="button">Restart</button></div>
+    </div>
+    <p class="hint">A hint under a group says what the rows cannot.</p>
+    <div class="cap">A list</div>
+    <ak-table selectable icon="play" label="Cameras"><table><thead><tr><th data-key="name" data-sort>Name</th><th data-key="model">Model</th><th data-key="os">AXIS OS</th><th data-key="state">Storage</th></tr></thead><tbody><tr><td>Entrance</td><td>P3265-V</td><td>12.11</td><td>118.9 GB</td></tr><tr><td>Car park</td><td>P3265-LVE</td><td>12.11</td><td>No SD card</td></tr></tbody></table></ak-table>
+    <div class="demo rules"><header>How to write it</header><pre>${esc('<div class="cap">Stream</div>\n<div class="group">\n  <!-- a control as the last child of a row gets its pocket by itself -->\n  <div class="row"><span class="grow">Resolution</span><ak-select label="Resolution"> ... </ak-select></div>\n  <!-- a value that is only read -->\n  <div class="row"><span class="grow">Address</span><span class="val">This camera</span></div>\n  <!-- several controls, or your own: say the pocket -->\n  <div class="row"><span class="grow">Clip</span><span class="pocket"><button class="pill small">Rename</button><button class="pill small icon"> ... </button></span></div>\n  <!-- a strip that is pressed as a whole, with a disc at each end -->\n  <button class="row"><span class="cut start"><span class="go"> icon </span></span><span class="grow"><span class="title">Entrance</span><span class="sub">P3265-V</span></span><span class="cut end"><span class="go"> arrow </span></span></button>\n</div>')}</pre></div>
+    <h2>The rules</h2>
+    <div class="group">
+      <div class="row"><span class="grow"><span class="title">One strip, one thing</span><span class="sub">A strip is one setting, one file, one device. Strips of a kind stand in a group, 4 pixels apart, with a caption above.</span></span></div>
+      <div class="row"><span class="grow"><span class="title">A pocket only at an end</span><span class="sub">The control is at the right end, a disc that says what the strip is at the left end. Nothing is cut into the middle.</span></span></div>
+      <div class="row"><span class="grow"><span class="title">Everything round</span><span class="sub">Buttons are pills, fields are pills, icons lie in discs. A pocket's inner corner has half the strip's height, so the control lies in it with an even gap of 5 pixels.</span></span></div>
+      <div class="row"><span class="grow"><span class="title">Labels are quiet, values are strong</span><span class="sub">A label is grey, what is read or changed is white. One fill colour marks the one thing that is on or primary.</span></span></div>
+      <div class="row"><span class="grow"><span class="title">No lines, no shadows on a pane</span><span class="sub">Things are told apart by the step in colour between page, pane, strip and field. Only what floats above the page (a list that opened, a dialog) has a shadow.</span></span></div>
+    </div>
     <h2>Colours</h2>
     <div class="swatches">${TOKENS.map((t) => `<div class="swatch"><i data-token="${t}"></i><span>${t}</span></div>`).join('')}</div>
     <h2>Pills</h2>
@@ -183,22 +230,6 @@ function designPage() {
       <button class="pill small">Small</button><button class="pill small icon" aria-label="Refresh">${icon('refresh')}</button>
       <button class="pill tiny">Tiny</button><button class="pill tiny icon" aria-label="Close">${icon('close')}</button>
     </div>
-    <h2>Notches</h2>
-    <p class="lead-text">A notch takes a corner or the middle of an edge of a pane: <code>tl</code>, <code>tr</code>, <code>bl</code>, <code>br</code>, <code>tc</code>, <code>bc</code>.</p>
-    <div class="demo"><div class="stage onpage"><div class="pane frame">
-      <div class="surface"></div>
-      <div class="notch tl"><span class="pill small">tl</span></div><div class="notch tr"><span class="pill small">tr</span></div>
-      <div class="notch bl"><span class="pill small">bl</span></div><div class="notch br"><span class="pill small">br</span></div>
-      <div class="notch tc"><span class="pill small">tc</span></div><div class="notch bc"><span class="pill small">bc</span></div>
-    </div></div></div>
-    <h2>Groups and rows</h2>
-    <div class="cap">Stream</div>
-    <div class="group">
-      <div class="row"><span class="grow"><span class="title">Resolution</span><span class="sub">Of the picture the app reads</span></span><span class="val">1920 x 1080</span></div>
-      <div class="row"><span class="grow">Frames per second</span><span class="val">25</span></div>
-      <div class="row"><span class="grow">State</span><span class="badge on">Running</span></div>
-    </div>
-    <p class="hint">A hint under a group says what the rows cannot.</p>
     <h2>Density</h2>
     <p class="lead-text">Three densities, as an attribute on any element: <code>density="default"</code>, <code>"comfortable"</code>, <code>"compact"</code>. Everything inside follows, also inside components. Use compact where much must fit, default where fingers press.</p>
     <div class="densities">${['default', 'comfortable', 'compact'].map((d) => `

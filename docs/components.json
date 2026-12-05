@@ -1309,7 +1309,7 @@
       "slots": [],
       "parts": [],
       "tag": "ak-table",
-      "purpose": "Rows of the same kind with columns that can be sorted: recordings, devices, users, results.",
+      "purpose": "Rows of the same kind with columns that can be sorted: recordings, devices, users, results. Every row is a strip of its own.",
       "attributes": [
         {
           "name": "sort",
@@ -1331,7 +1331,12 @@
         {
           "name": "selectable",
           "type": "boolean",
-          "description": "A row can be pressed: it takes the focus and sends `rowclick`."
+          "description": "A row can be pressed: it takes the focus, ends in a disc with an arrow, and sends `rowclick`."
+        },
+        {
+          "name": "icon",
+          "type": "string",
+          "description": "The name of an icon shown in a disc at the start of every row, to say what the rows are."
         }
       ],
       "states": [

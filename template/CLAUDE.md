@@ -78,8 +78,18 @@ node acapkit/tools/acap.mjs site .                         the website into buil
   and the helpers of `./kit/kit.js` (`get`, `send`, `watch`, `toast`, `confirmDialog`, `data-tip`,
   `data-confirm`). Exact attributes and events: `acapkit/docs/components.json`. Do not build a
   control by hand that the kit has; if one is missing, add it to the kit.
-- A button is `<button class="pill">`. A settings list is `.group` with `.row`s; the control sits
-  at the end of the row and gets a `label` for screen readers.
+- The design is one idea: a control never floats on a surface, it lies in a piece cut out of it.
+  For a pane that is a `.notch` (its name, its tabs, its main button). Inside a pane it is a
+  strip with a pocket: a list is `.group` with `.row`s, each row starts with
+  `<span class="grow">` (the label, or `.title` over `.sub`) and ends with the control. A kit
+  control, a `.pill` or an `<ak-seg>` as the last child of a row gets its pocket by itself;
+  several controls go in `<span class="pocket">`; a value that is only read is
+  `<span class="val">`. A row that is pressed as a whole is `<button class="row">` with
+  `<span class="cut start"><span class="go">icon</span></span>` and the same with `cut end`.
+  A caption is `.cap`; with a round add button beside it, `.caprow` holding `.cap` and
+  `button.round`. Never put a bare field, a card with a border, or a line between rows on a
+  pane. The gallery's Design page shows all of it.
+- A button is `<button class="pill">`. Every control gets a `label` for screen readers.
 - A view that has nothing to show holds an `<ak-empty>`: nothing there, being read, failed, or
   not allowed. Something that deletes asks first: `data-confirm` or `confirmDialog()`.
 - What the user did is confirmed with `toast()`. A failure says what went wrong in a sentence.

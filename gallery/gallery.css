@@ -48,3 +48,7 @@ table.api td:nth-child(2) { font-family: var(--mono); letter-spacing: 0; color: 
 /* The panes of the split examples. */
 .stage > .tall { height: 220px; }
 .pane-demo { display: grid; place-items: center; border-radius: 12px; background: var(--group); color: var(--sec); font-size: 13px; }
+/* The design page. */
+.idea { margin: 14px 0; }
+.demo.rules { margin-top: 14px; }
+.demo.rules > header { padding-bottom: 10px; }
