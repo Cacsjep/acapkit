@@ -170,7 +170,9 @@ add it to `template/`, not to one project. Words in the template written as `__N
   snapshot before and after the example's demo mark is shown. Do the same for a new kind of layer.
 - `node tools/acap.mjs camask <app> "/axis-cgi/..." --as viewer --lines 12 --env <camera.env>` asks a
   path of the camera itself as one account: the way to find out what each level may read. Keep
-  `--lines` small, some answers are long. `--post` and `--delete` send those methods. In Git Bash
+  `--lines` small, some answers are long. `--post`, `--put` and `--delete` send those methods;
+  `--data '{..}'` or `--data-file <file>` sends JSON with it (an app's own path works too:
+  `/local/<app>/api/admin/..`). In Git Bash
   a path that starts with `/` is rewritten: set `MSYS_NO_PATHCONV=1` and give `--env` as `G:/...`.
 - `node tools/acap.mjs testusers <app> --env <camera.env>` makes an operator and a viewer test
   account on the camera (once); `levels` then asks every level's path as every account. Their

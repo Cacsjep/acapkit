@@ -115,7 +115,10 @@ export async function camask(dirArg, args) {
     if (!have[level]?.password) throw new Error(`There is no test account "${level}". Run "testusers" first.`);
     who = { ip: cam.ip, username: have[level].user, password: have[level].password };
   }
-  const answer = ask(who, `https://${cam.ip}${path}`, [...(args.includes('--data') ? ['-X', 'POST', '-H', 'Content-Type: application/json', '-d', flag('data', '{}')] : args.includes('--post') ? ['-X', 'POST'] : args.includes('--delete') ? ['-X', 'DELETE'] : []), '-w', '\n%{http_code}']);
+  // A body is JSON: given as text (--data) or read from a file (--data-file), sent with POST, or with PUT (--put).
+  const method = args.includes('--put') ? 'PUT' : 'POST';
+  const body = args.includes('--data-file') ? ['-X', method, '-H', 'Content-Type: application/json', '--data-binary', '@' + resolve(flag('data-file', ''))] : args.includes('--data') ? ['-X', method, '-H', 'Content-Type: application/json', '-d', flag('data', '{}')] : null;
+  const answer = ask(who, `https://${cam.ip}${path}`, [...(body ?? (args.includes('--put') ? ['-X', 'PUT'] : args.includes('--post') ? ['-X', 'POST'] : args.includes('--delete') ? ['-X', 'DELETE'] : [])), '-w', '\n%{http_code}']);
   const lines = answer.split(/\r?\n/);
   const status = lines.pop();
   const most = Number(flag('lines', '30'));
