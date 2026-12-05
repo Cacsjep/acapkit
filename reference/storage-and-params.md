@@ -237,8 +237,20 @@ Measured on the dev camera (AXIS P3265-V, AXIS OS 12.11) with the example app `a
 - A value set through the library is seen by `param.cgi` at once.
 - `param.cgi?action=update&root.Akevents.Level=30` (an administrator, from the browser) reaches a
   callback registered with the short name `Level` within a second and a half.
-- Not tried: setting a `root.` parameter of the device from the app, and reading a `password`
-  parameter through `param.cgi`.
+- **What an app may reach of the device through the library.** Read with a full path: yes for
+  `root.Brand.*`, `root.Properties.*`, `root.Layout.DefaultVideoFormat`, `root.Storage.S0.DiskID`,
+  `root.HTTPS.Port`; refused (code 9, "Failed to get parameter") for `root.Network.*`,
+  `root.Time.TimeZone`, `root.Image.I0.Appearance.Resolution`, `root.ImageSource.I0.Sensor.Brightness`,
+  `root.System.Language`, `root.Audio.NbrOfConfigs`, `root.StreamProfile.MaxGroups`,
+  `root.IOPort.I0.Name`, `root.Bandwidth.Limit`, although an administrator reads them with
+  `param.cgi`. Set with a full path: refused for every one tried (code 15, "Failed to set
+  parameter"), also for one that can be read and with its own value.
+- **The other way.** `param.cgi` with the app's VAPIX service account reads and sets them:
+  `action=list&group=root.Network.Bonjour.FriendlyName` gave the value, `action=update&...` set
+  it (answer `OK`), and the camera's own list showed the change. A path that does not exist
+  answers `# Error: Error -1 getting param in group '...'`. `Params::through(vapix)` does this
+  for every `root.` path the library refuses. Changes of such a parameter are not heard.
+- Not tried: reading a `password` parameter through `param.cgi`.
 
 ## 6. SD card and network share: axstorage
 
@@ -499,6 +511,5 @@ A message channel, not storage: "It is not stored: a subscription that starts la
 - The path `ax_storage_get_path` returns, and whether two apps can see each other's folders.
 - Whether the library copies storage ids (both projects avoid the question by never freeing them).
 - The library's error codes 0 to 5 of axstorage.
-- Whether an app may set `root.` parameters of the device with `ax_parameter_set`, and with which rights (reading them works, section 5.1).
 - `NetworkShare`: only listed and typed in the WIT; no project records a test with a connected share.
 - Behaviour of an open file when the card is pulled without the EXITING notice.

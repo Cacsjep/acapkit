@@ -52,7 +52,8 @@ node acapkit/tools/acap.mjs site .                         the website into buil
   other systems through `param.cgi`): `acapkit-param`. `let params = Params::open("<appName>")?;`
   once. `params.get("Level")` is a parameter of the app, `params.get("root.Brand.ProdShortName")`
   any parameter of the device. Also `set`, `set_all`, `add`, `ensure`, `remove`, `list`,
-  `on_change`. Declare the app's parameters with `.param("Level", "10", &Type::choice(..).to_string())`
+  `on_change`. The library lets an app read only a few groups of the device and set none:
+  `Params::open(..)?.through(vapix)` sends the others through the camera's `param.cgi`. Declare the app's parameters with `.param("Level", "10", &Type::choice(..).to_string())`
   on the `App`: the build writes them into the manifest. To show them as a form:
   `let (form, wrong) = acapkit_param::form(&params, vec![Field::text("Greeting", "Greeting"), ..])`,
   `acapkit_param::form_routes(app, Level::Viewer, Level::Admin, "camera", form)` and

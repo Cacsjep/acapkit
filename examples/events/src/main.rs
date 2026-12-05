@@ -18,6 +18,7 @@
 //!   PUT  api/admin/settings    changes settings
 //!   GET  api/view/params       the app's own camera parameters, as they are kept
 //!   GET  api/admin/camera      camera parameters as a form, for a second <ak-params>; PUT changes them
+//!   GET  api/admin/param       one camera parameter by name, the app's own or any of the device; POST sets it
 //!   GET  api/view/overlays     what the overlays are doing
 //!   POST api/op/demo/mark      shows (on=true) or hides the demo mark in the middle of the video
 //!   GET  api/view/card         how the SD card stands
@@ -121,6 +122,11 @@ fn main() {
     // Camera parameters. Three are declared in the manifest (see `.param` below), one is added by
     // the app when it first runs, and two of the device itself are shown without being changed.
     let params = Params::open("akevents").map_err(|why| missing.push(("camera parameters".to_string(), why))).ok();
+    // The library keeps most of the device's parameters from an app: those go through param.cgi.
+    let params = match (params, &vapix) {
+        (Some(params), Some(vapix)) => Some(params.through(vapix.clone())),
+        (params, _) => params,
+    };
     let camera = params.as_ref().map(|params| {
         if let Err(why) = params.ensure("Added", "3", &Type::whole().min(0).max(9)) {
             eprintln!("{why}");
@@ -134,6 +140,7 @@ fn main() {
                 Field::number("Added", "Added", 0.0, 9.0).hint("Added by the app when it first ran"),
                 Field::text("root.Brand.ProdShortName", "Model").group("Of the device").read_only(),
                 Field::text("root.Properties.Firmware.Version", "AXIS OS").group("Of the device").read_only(),
+                Field::text("root.Network.Bonjour.FriendlyName", "Bonjour name").group("Of the device").hint("Read and set through param.cgi").max(63),
             ],
         );
         for sentence in wrong {
@@ -199,10 +206,23 @@ fn main() {
     // The two routes behind <ak-params>.
     let app = acapkit_data::routes(app, Level::Viewer, Level::Admin, settings);
     let app = match (params, camera) {
-        (Some(params), Some(camera)) => acapkit_param::form_routes(app, Level::Viewer, Level::Admin, "camera", camera).get(Level::Viewer, "params", "The app's own camera parameters, as they are kept.", move |_, _| match params.to_json() {
-            Ok(json) => document(json),
-            Err(why) => error(500, &why.to_string()),
-        }),
+        (Some(params), Some(camera)) => {
+            let (for_get, for_set) = (params.clone(), params.clone());
+            acapkit_param::form_routes(app, Level::Viewer, Level::Admin, "camera", camera)
+                .get(Level::Viewer, "params", "The app's own camera parameters, as they are kept.", move |_, _| match params.to_json() {
+                    Ok(json) => document(json),
+                    Err(why) => error(500, &why.to_string()),
+                })
+                // Any parameter by its name: a short one of the app, or a full root. path of the device.
+                .get(Level::Admin, "param", "One camera parameter: ?name=Level or ?name=root.Brand.ProdShortName.", move |r, _| match for_get.get(&r.param("name").unwrap_or_default()) {
+                    Ok(value) => document(format!("{{\"value\":{}}}", json::string(&value))),
+                    Err(why) => error(if why.missing() { 404 } else { 500 }, &format!("{why} (code {})", why.code)),
+                })
+                .post(Level::Admin, "param", "Sets one camera parameter: ?name=...&value=...", move |r, _| match for_set.set(&r.param("name").unwrap_or_default(), &r.param("value").unwrap_or_default()) {
+                    Ok(()) => ok(),
+                    Err(why) => error(if why.missing() { 404 } else { 422 }, &format!("{why} (code {})", why.code)),
+                })
+        }
         _ => app,
     };
     // The routes behind <ak-files>, when the data folder can be used.

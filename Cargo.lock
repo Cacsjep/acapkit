@@ -79,6 +79,7 @@ dependencies = [
  "acapkit-glib",
  "acapkit-http",
  "acapkit-json",
+ "acapkit-vapix",
 ]
 
 [[package]]

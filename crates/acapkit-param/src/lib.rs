@@ -18,6 +18,10 @@
 //! # let _ = model;
 //! ```
 //!
+//! The library lets an app read some groups of the device and set none of them (measured on AXIS
+//! OS 12.11). [`Params::through`] adds the device's own `param.cgi` as a second way, so that
+//! every parameter can be read and set.
+//!
 //! The library allows one call at a time and forbids calls from inside its callbacks. Both are
 //! taken care of here: every call waits for the one before it, and a change is handed to the
 //! listener on a thread of this crate, where it may call `get` and `set` freely.
@@ -103,6 +107,8 @@ pub const ADDED_BEFORE: u32 = 13;
 pub const NOT_SET: u32 = 15;
 
 type Listener = Arc<dyn Fn(&str, &str) + Send + Sync>;
+/// Asks the device's own web interface: takes a path with its query, gives the answer's text.
+type Web = Arc<dyn Fn(&str) -> Result<String, String> + Send + Sync>;
 
 enum Backend {
     /// The device's library and its handle (a pointer).
@@ -128,6 +134,8 @@ struct Inner {
     listeners: Mutex<Vec<(String, Listener)>>,
     /// Changes on their way to the listeners: (the name the listener was registered with, the value).
     changes: Mutex<Option<Sender<(String, String)>>>,
+    /// The second way to a device parameter, when one was given with `through`.
+    web: Mutex<Option<Web>>,
 }
 
 /// The parameters of the device. Cheap to copy; all copies are the same one.
@@ -202,6 +210,7 @@ impl Params {
             backend: Mutex::new(backend),
             listeners: Mutex::new(Vec::new()),
             changes: Mutex::new(None),
+            web: Mutex::new(None),
         }));
         Params { inner }
     }
@@ -226,6 +235,41 @@ impl Params {
 
     /// The value of a parameter: a short name of the app's own, or a full `root.` path.
     pub fn get(&self, name: &str) -> Result<String, Refused> {
+        match self.get_here(name) {
+            Err(why) if name.starts_with("root.") => match self.web() {
+                Some(web) => web_get(&web, name).map_err(|message| Refused { message, ..why }),
+                None => Err(why),
+            },
+            answer => answer,
+        }
+    }
+
+    /// Lets the parameters of the device that the library keeps from the app go through the
+    /// device's own `param.cgi`, with the app's VAPIX account. The library lets an app read a few
+    /// groups of the device (`root.Brand`, `root.Properties`, ...) and set none; with this, a
+    /// `root.` path the library refuses is read and set the other way. Changes of such a
+    /// parameter are not heard: `on_change` is the library's alone.
+    pub fn through(&self, vapix: Arc<acapkit_vapix::Vapix>) -> Params {
+        self.through_with(move |path| match vapix.get(path) {
+            Ok(answer) if answer.status == 200 => Ok(answer.text()),
+            Ok(answer) => Err(format!("The camera answered {}", answer.status)),
+            Err(why) => Err(why.message),
+        })
+    }
+
+    /// The same with a way of your own to ask `param.cgi`: `ask` gets a path with its query,
+    /// such as `/axis-cgi/param.cgi?action=list&group=root.Network.HostName`, and gives the text
+    /// of the answer.
+    pub fn through_with(&self, ask: impl Fn(&str) -> Result<String, String> + Send + Sync + 'static) -> Params {
+        *self.inner.web.lock().unwrap_or_else(|e| e.into_inner()) = Some(Arc::new(ask));
+        self.clone()
+    }
+
+    fn web(&self) -> Option<Web> {
+        self.inner.web.lock().unwrap_or_else(|e| e.into_inner()).clone()
+    }
+
+    fn get_here(&self, name: &str) -> Result<String, Refused> {
         let refused = |code, message: String| Refused {
             code,
             message,
@@ -272,6 +316,16 @@ impl Params {
     }
 
     fn put(&self, name: &str, value: &str, sync: bool) -> Result<(), Refused> {
+        match self.put_here(name, value, sync) {
+            Err(why) if name.starts_with("root.") => match self.web() {
+                Some(web) => web_set(&web, name, value).map_err(|message| Refused { message, ..why }),
+                None => Err(why),
+            },
+            answer => answer,
+        }
+    }
+
+    fn put_here(&self, name: &str, value: &str, sync: bool) -> Result<(), Refused> {
         let refused = |code, message: String| Refused {
             code,
             message,
@@ -592,6 +646,41 @@ impl Params {
     }
 }
 
+/// Text as it may stand in a query.
+fn coded(text: &str) -> String {
+    let mut out = String::new();
+    for b in text.bytes() {
+        if b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.' | b'~') {
+            out.push(b as char);
+        } else {
+            out.push_str(&format!("%{b:02X}"));
+        }
+    }
+    out
+}
+
+/// One parameter through `param.cgi?action=list`: the answer is the line "root.A.B=value", or
+/// "# Error: ..." when there is none.
+fn web_get(web: &Web, name: &str) -> Result<String, String> {
+    let text = web(&format!("/axis-cgi/param.cgi?action=list&group={}", coded(name)))?;
+    for line in text.lines() {
+        if let Some(value) = line.strip_prefix(name).and_then(|rest| rest.strip_prefix('=')) {
+            return Ok(value.trim_end_matches('\r').to_string());
+        }
+    }
+    Err(text.lines().next().unwrap_or("The camera gave no value").trim_start_matches("# ").to_string())
+}
+
+/// One parameter through `param.cgi?action=update`: the answer is "OK", or "# Error: ...".
+fn web_set(web: &Web, name: &str, value: &str) -> Result<(), String> {
+    let text = web(&format!("/axis-cgi/param.cgi?action=update&{}={}", coded(name), coded(value)))?;
+    if text.trim() == "OK" {
+        Ok(())
+    } else {
+        Err(text.lines().next().unwrap_or("The camera gave no answer").trim_start_matches("# ").to_string())
+    }
+}
+
 /// The library's callback, on the GLib thread. It must not call into the library and must not
 /// panic: it only passes the change on.
 unsafe extern "C" fn changed(_name: *const c_char, value: *const c_char, user: Ptr) {
@@ -717,6 +806,29 @@ mod tests {
             rx.recv_timeout(Duration::from_millis(150)).is_err(),
             "B is not listened to any more"
         );
+    }
+
+    #[test]
+    fn a_device_parameter_the_library_refuses_goes_through_param_cgi() {
+        use std::sync::Mutex;
+        let asked = Arc::new(Mutex::new(Vec::new()));
+        let log = asked.clone();
+        let p = Params::stand_in("demo", &[("Own", "1"), ("root.Brand.Brand", "AXIS")]).through_with(move |path| {
+            log.lock().unwrap().push(path.to_string());
+            Ok(match path {
+                "/axis-cgi/param.cgi?action=list&group=root.Network.HostName" => "root.Network.HostName=axis-cam\n".into(),
+                "/axis-cgi/param.cgi?action=update&root.Network.HostName=front%20door" => "OK\n".into(),
+                _ => "# Error: Error -1 getting param in group 'x'\n".into(),
+            })
+        });
+        assert_eq!(p.get("root.Brand.Brand").unwrap(), "AXIS", "what the library gives is not asked twice");
+        assert_eq!(p.get("root.Network.HostName").unwrap(), "axis-cam");
+        p.set("root.Network.HostName", "front door").unwrap();
+        let no = p.get("root.Nothing.There").unwrap_err();
+        assert_eq!((no.code, no.message.as_str()), (NOT_GOT, "Error: Error -1 getting param in group 'x'"));
+        assert!(p.set("root.Nothing.There", "1").unwrap_err().message.starts_with("Error"));
+        assert!(p.get("Missing").unwrap_err().missing(), "the app's own never go the other way");
+        assert_eq!(asked.lock().unwrap().len(), 4);
     }
 
     #[test]
