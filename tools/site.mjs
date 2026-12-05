@@ -137,7 +137,11 @@ export async function create(folderArg, args) {
   const git = (a, opts = {}) => execFileSync('git', a, { cwd: folder, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], ...opts });
   git(['init', '-q', '-b', 'main']);
   // The kit comes in as a submodule: crates, UI and tools from one checkout, also in the build container and on GitHub.
-  const kit = flag(args, 'kit', '');
+  // Without --kit the address is where this copy of the kit came from.
+  let kit = flag(args, 'kit', '');
+  if (!kit) {
+    try { const from = execFileSync('git', ['remote', 'get-url', 'origin'], { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim(); if (/^https:\/\/[^@]+$/.test(from)) kit = from; } catch { /* the kit has no origin */ }
+  }
   if (kit) git(['submodule', 'add', '-q', kit, 'acapkit']);
   else git(['-c', 'protocol.file.allow=always', 'submodule', 'add', '-q', root.replaceAll('\\', '/'), 'acapkit']);
   console.log(`A new app "${name}" is in ${folder}.`);

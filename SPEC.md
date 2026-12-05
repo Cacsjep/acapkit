@@ -396,7 +396,8 @@ Facts about the camera that the kit encodes once:
 
 1. **Licence.** microapp and video_acap are MIT, NAVE is AGPL-3.0-only. A kit that all of them use
    should be MIT or Apache-2.0. Recommendation: MIT.
-2. **Public or private** repository, and the GitHub account it lives under.
+2. **Public or private.** Decided in December 2026: public, at `github.com/Cacsjep/acapkit`, with
+   the website on GitHub Pages (`cacsjep.github.io/acapkit`).
 3. **Tag prefix** `ak-`. Earlier examples in conversation used `ax-`; `ak-` avoids suggesting an
    Axis product.
 4. **Camera for testing**: which device and whether the kit may install example apps on it.

@@ -93,6 +93,8 @@ export async function run() {
     check(await ev(`getComputedStyle(document.querySelector('#motion .row')).animationName === 'ak-in' && getComputedStyle(document.documentElement).getPropertyValue('--t2').trim() === '200ms'`), 'things that appear are animated with the motion tokens');
     check(await ev(`(() => { const b = document.createElement('div'); b.setAttribute('motion', 'off'); document.body.append(b); const t = getComputedStyle(b).getPropertyValue('--t2').trim(); b.remove(); return t === '0.01ms'; })()`), 'motion="off" takes the motion away');
     await shot('design-dark');
+    // A first visit follows the system's setting, and that differs between machines: start from dark.
+    await ev(`document.documentElement.removeAttribute('data-theme')`);
     await click(`document.getElementById('theme')`);
     check(await ev(`document.documentElement.dataset.theme === 'light' && getComputedStyle(document.body).backgroundColor === 'rgb(233, 233, 238)'`), 'the light theme switches on');
     await sleep(400); // the colours fade over
