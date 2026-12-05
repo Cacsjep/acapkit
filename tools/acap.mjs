@@ -71,11 +71,12 @@ async function check() {
       const at = `${f}:${i + 1}`;
       if (line.includes(dash)) problems.push(`${at}: an em dash`);
       if (f.startsWith('ui/') || f.startsWith('gallery/')) {
-        for (const m of line.matchAll(/https?:\/\/[^\s'"`)<>]+/g)) if (!/^https?:\/\/(localhost|127\.0\.0\.1|x)([:/]|$)/.test(m[0]) && !/example\.com/.test(m[0])) problems.push(`${at}: an outside address, ${m[0]}`);
+        for (const m of line.matchAll(/https?:\/\/[^\s'"`)<>]+/g)) if (!/^https?:\/\/(localhost|127\.0\.0\.1|x)([:/]|$)/.test(m[0]) && !/example\.com/.test(m[0]) && !m[0].startsWith('http://www.w3.org/')) problems.push(`${at}: an outside address, ${m[0]}`);
       }
       if (f.endsWith('.html')) {
         if (/<script(?![^>]*\ssrc=)[^>]*>/i.test(line)) problems.push(`${at}: an inline script`);
         if (/\son[a-z]+\s*=/i.test(line)) problems.push(`${at}: an inline event attribute`);
+        if (/\sstyle\s*=/i.test(line) || /<style[\s>]/i.test(line)) problems.push(`${at}: an inline style (the camera forbids it)`);
       }
     });
   }
@@ -95,7 +96,12 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
     } else if (cmd === 'docs') await docs();
     else if (cmd === 'check') await check();
     else if (cmd === 'uicheck') await (await import('./uicheck.mjs')).run(arg);
-    else { console.log('Use: node tools/acap.mjs gallery | docs | check | uicheck'); process.exit(cmd ? 1 : 0); }
+    else if (cmd === 'camcheck') await (await import('./camcheck.mjs')).run(arg, process.argv.slice(4));
+    else if (cmd === 'build') await (await import('./app.mjs')).build(arg);
+    else if (cmd === 'deploy') await (await import('./app.mjs')).deploy(arg, process.argv.slice(4));
+    else if (cmd === 'logs') await (await import('./app.mjs')).logs(arg, process.argv.slice(4));
+    else if (cmd === 'fetch') await (await import('./app.mjs')).fetchPath(arg, process.argv[4], process.argv.slice(5));
+    else { console.log('Use: node tools/acap.mjs gallery | docs | check | uicheck | build <app> | deploy <app> | logs <app> | fetch <app> <path>'); process.exit(cmd ? 1 : 0); }
   } catch (e) {
     console.error(e.message || e);
     process.exit(1);

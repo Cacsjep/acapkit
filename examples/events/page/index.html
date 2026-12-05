@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>acapkit Events</title>
+  <link rel="stylesheet" href="kit/design/kit.css">
+  <link rel="stylesheet" href="app.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <div class="screen">
+    <div class="pane">
+      <div class="surface"><div class="scroll pad"><main>
+        <h1>Event picker on a camera</h1>
+        <p class="sec">The picker reads <code>api/op/events</code>, which needs an operator. The rows below show which of the app's levels your user reaches.</p>
+        <div class="cap">Trigger</div>
+        <div class="group">
+          <div class="row"><span class="grow"><span class="title">Event</span><span class="sub">With key values and insight</span></span><ak-event-picker id="picker" src="../api/op/events" keys label="Trigger"></ak-event-picker></div>
+        </div>
+        <pre id="value">Nothing chosen yet.</pre>
+        <div class="cap">Your user</div>
+        <div class="group" id="levels"></div>
+        <div class="cap">App</div>
+        <div class="group" id="info"></div>
+      </main></div></div>
+      <div class="notch tl"><span class="pill lead">acapkit Events</span></div>
+    </div>
+  </div>
+</body>
+</html>

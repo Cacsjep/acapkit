@@ -18,7 +18,7 @@ is known about other chips (video_acap/README.md:157).
 | --- | --- | --- |
 | Who draws | The app, pixel by pixel | The camera, from a text or a stored picture |
 | Lifetime | Gone when removed or when the app's process ends (microapp/crates/host/src/packages/overlay.rs:7-8, :371-372) | Stays after the app ends and after a restart, until removed (microapp/stdlib/overlays.js:9-12) |
-| Reached through | `libaxoverlay2.so.2`, opened at run time | HTTP on the device, see section 12 |
+| Reached through | `libaxoverlay2.so.2`, opened at run time | HTTP on the device, see section 14 |
 | Manifest | `"resources": { "overlay": { "enabled": true } }` (interstream/app/manifest.json:4, microapp/app/manifest.json:16, video_acap/app/manifest.json:11) | The VAPIX service account, see `vapix-inside-app.md` |
 
 ## 2. The model of axoverlay2
@@ -400,7 +400,7 @@ cairo_surface_destroy(surface);
 - Thread note: "cairo keeps no state between calls here: every sprite has a surface and a context of
   its own" (sprites.rs:105-107).
 - Cost: drawing text is slow enough to show as a late hover (render.rs:531-532); creating the
-  overlays and sprites of a new stream took 90 to 320 ms (section 11).
+  overlays and sprites of a new stream took 90 to 320 ms (section 13).
 
 ## 11. Drawing with the GPU (video_acap)
 
@@ -446,7 +446,8 @@ glCheckFramebufferStatus(FRAMEBUFFER) == FRAMEBUFFER_COMPLETE
   viewport; clear the padding transparent first (player.rs:404-414).
 - Orientation: "Row 0 of the overlay buffer is the top of the picture and y = -1 of the
   framebuffer", so the vertex shader maps `uv = pos * 0.5 + 0.5` without a flip (player.rs:205-212).
-  Scissor rectangles likewise count y from the top (bench.rs counter comment near :750).
+  Scissor rectangles likewise count y from the top: "Row 0 of the buffer is y = 0 of the
+  framebuffer" (video_acap/src/bin/overlaybench/bench.rs:750).
 - **`glFinish()` before submit**: "The buffers are submitted next, so the GPU must be done with
   them" (player.rs:516-518). This wait is the fixed cost of the GPU path (section 13).
 - Video planes: three `R8` textures (luma full size, cb and cr half size, `div_ceil(2)`), uploaded

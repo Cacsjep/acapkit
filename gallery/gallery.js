@@ -30,7 +30,7 @@ function designPage() {
     <h1>The design</h1>
     <p class="lead-text">A page in the background colour, rounded surfaces on it, and notches: pieces of the page colour cut into a surface's edge that hold pills. This page is built from the same stylesheet.</p>
     <h2>Colours</h2>
-    <div class="swatches">${TOKENS.map((t) => `<div class="swatch"><i style="background: var(${t})"></i><span>${t}</span></div>`).join('')}</div>
+    <div class="swatches">${TOKENS.map((t) => `<div class="swatch"><i data-token="${t}"></i><span>${t}</span></div>`).join('')}</div>
     <h2>Pills</h2>
     <div class="wrap">
       <button class="pill">Default</button><button class="pill primary">Primary</button><button class="pill danger">Danger</button>
@@ -41,7 +41,7 @@ function designPage() {
     </div>
     <h2>Notches</h2>
     <p class="lead-text">A notch takes a corner or the middle of an edge of a pane: <code>tl</code>, <code>tr</code>, <code>bl</code>, <code>br</code>, <code>tc</code>, <code>bc</code>.</p>
-    <div class="demo"><div class="stage" style="background: var(--bg)"><div class="pane frame">
+    <div class="demo"><div class="stage onpage"><div class="pane frame">
       <div class="surface"></div>
       <div class="notch tl"><span class="pill small">tl</span></div><div class="notch tr"><span class="pill small">tr</span></div>
       <div class="notch bl"><span class="pill small">bl</span></div><div class="notch br"><span class="pill small">br</span></div>
@@ -88,6 +88,8 @@ function show() {
   const page = pages.find((p) => p.id === id) || pages[0];
   document.getElementById('page').innerHTML = page.html();
   document.getElementById('tabs').innerHTML = pages.map((p) => `<a class="pill small" href="#${p.id}"${p === page ? ' aria-pressed="true" aria-current="page"' : ''}>${esc(p.name)}</a>`).join('');
+  // Colours are set from script: the camera's policy forbids style attributes in markup.
+  document.querySelectorAll('[data-token]').forEach((el) => { el.style.background = `var(${el.dataset.token})`; });
   document.querySelector('.scroll').scrollTop = 0;
 }
 

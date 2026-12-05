@@ -114,7 +114,7 @@ count  (INT)  for a pulse  | active (BOOL) for a toggle     marked as data
   list (line 118).
 - The stateless flag is 1 for a pulse and 0 for a toggle (line 168).
 - One declaration per button, so each button can be picked on its own in a rule of the camera
-  (lines 4-5; interstream/SPEC.md:355).
+  (lines 4-5; interstream/SPEC.md:354).
 
 Disagreement inside interstream: SPEC.md says toggles use `ax_event_handler_declare2` "with the
 name of the stateful property" (interstream/SPEC.md:351-352, 464). The code uses
@@ -460,7 +460,7 @@ video_acap has no event code. A rule of the camera starts a clip with an HTTP re
 
 Such a request has no `Origin` header. video_acap's origin check lets a request without `Origin`
 pass for that reason: "a script, the camera's own event rules" (video_acap/src/http.rs:221-229).
-microapp refuses a request without `Origin` (per inv-rust, `main.rs:339`; not re-read here), so
+microapp refuses a request without `Origin` (microapp/crates/host/src/main.rs:339-341), so
 this trick does not work there unchanged.
 
 ## 14. Checklist

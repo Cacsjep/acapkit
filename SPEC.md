@@ -306,7 +306,7 @@ fixtures of the browser check.
 ## 9. Tools, template, and camera facts
 
 One command replaces the copied scripts: `node tools/acap.mjs <build|deploy|logs|new|gallery|check>`.
-Each app has one `acap.toml` with what differs between apps today: name, friendly name, port,
+Each app has one `acap.json` with what differs between apps today: name, friendly name, port,
 SDK version, Rust version, pages, extra build steps. The version of an app is written in one place.
 
 Apps use the kit as a git submodule pinned to a tag. That gives the crates (path dependencies), the
@@ -330,7 +330,7 @@ Facts about the camera that the kit encodes once:
 | --- | --- | --- |
 | 0 | This spec, repository, agent instructions | read by the owner |
 | 1 | Design stylesheet, first elements, gallery, `ak-event-picker` with fake data | browser check of every state |
-| 2 | Base crates (dl, glib, http, assets, json, sys), tools, template, an example app with levels | runs on a camera as admin, operator, viewer |
+| 2 | Base crates (dl, glib, http, assets, json, sys), tools, template, an example app with levels | runs on a camera as admin, operator, viewer. *Done as admin, December 2026: `examples/events`. Not yet tried as operator and viewer: that needs such accounts on the camera.* |
 | 3 | `acapkit-vapix`, `acapkit-event`; the event picker against a real camera | picked event fires in the example app |
 | 4 | `ak-live` with all three paths, `ak-source`, `acapkit-vdo` | measured delay and figures on a camera |
 | 5 | `ak-draw`, `acapkit-axo`, `acapkit-cairo` | drawn shape appears in the stream |

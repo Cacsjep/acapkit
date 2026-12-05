@@ -1,0 +1,179 @@
+// Building an app for the camera and putting it there.
+//   node tools/acap.mjs build  <app folder>
+//   node tools/acap.mjs deploy <app folder> [--env <camera.env>]
+//   node tools/acap.mjs logs   <app folder> [--env <camera.env>]
+//   node tools/acap.mjs fetch  <app folder> <path under the app> [--env <camera.env>]
+//
+// An app folder holds acap.json (what differs between apps), Cargo.toml, src/ and page/.
+// The build runs in a container that holds the Axis SDK and Rust. The sources are copied in as an
+// archive, not shared as a folder: that works on every Docker setup.
+import { execFileSync, execSync, spawnSync } from 'node:child_process';
+import { cp, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
+import { basename, join, relative, resolve } from 'node:path';
+import { root } from './lib.mjs';
+
+const BUILDER = 'acapkit-builder';
+const TARGET = 'aarch64-unknown-linux-gnu';
+
+async function config(dir) {
+  const file = join(dir, 'acap.json');
+  if (!existsSync(file)) throw new Error(`${file} is missing. An app folder needs acap.json.`);
+  const c = JSON.parse(await readFile(file, 'utf8'));
+  for (const k of ['name', 'friendlyName', 'package', 'vendor', 'vendorId', 'minOs', 'image']) if (!c[k]) throw new Error(`${file}: "${k}" is missing`);
+  return c;
+}
+
+const docker = (args, opts = {}) => execFileSync('docker', args, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, env: { ...process.env, MSYS_NO_PATHCONV: '1' }, ...opts });
+
+/** Runs a shell script in the builder and shows what it prints. Returns what it printed on stdout. */
+function inBuilder(script, { quiet = false } = {}) {
+  const r = spawnSync('docker', ['exec', '-i', '-w', '/src', BUILDER, 'bash', '-leo', 'pipefail', '-s'], { input: script, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, env: { ...process.env, MSYS_NO_PATHCONV: '1' } });
+  if (!quiet && r.stderr) process.stderr.write(r.stderr);
+  if (r.status !== 0) throw new Error(`The build step failed (exit ${r.status}).${quiet && r.stderr ? '\n' + r.stderr : ''}`);
+  return r.stdout;
+}
+
+function ensureBuilder(image) {
+  const all = docker(['ps', '-a', '--format', '{{.Names}}\t{{.Image}}']).split('\n').map((l) => l.split('\t'));
+  const mine = all.find((l) => l[0] === BUILDER);
+  if (mine && mine[1] !== image) { docker(['rm', '-f', BUILDER]); }
+  if (!mine || mine[1] !== image) {
+    // The target folder and the downloaded crates are kept between builds.
+    docker(['run', '-d', '--name', BUILDER, '-v', 'acapkit-target:/target', '-v', 'acapkit-registry:/opt/rust/cargo/registry', '-e', 'CARGO_TARGET_DIR=/target', image, 'sleep', 'infinity']);
+  } else docker(['start', BUILDER]);
+}
+
+/** The pages of an app: its own page folder, with the kit's UI beside it as kit/. */
+async function assemble(dir) {
+  const dist = join(dir, 'dist');
+  await rm(dist, { recursive: true, force: true });
+  await cp(join(dir, 'page'), dist, { recursive: true });
+  await cp(join(root, 'ui'), join(dist, 'kit'), { recursive: true, filter: (src) => !relative(join(root, 'ui'), src).startsWith('fake') });
+  if (!existsSync(join(dist, 'index.html'))) throw new Error(`${join(dir, 'page')} needs an index.html`);
+}
+
+function manifest(c, described) {
+  return {
+    schemaVersion: '2.2.0',
+    ...(c.resources ? { resources: c.resources } : {}),
+    acapPackageConf: {
+      setup: { friendlyName: c.friendlyName, appName: c.name, vendor: c.vendor, vendorId: c.vendorId, version: described.version, runMode: c.runMode || 'respawn', compatibleOsVersions: [{ min: c.minOs, max: '99' }] },
+      // The proxy entries come from the app's own route table: code and manifest cannot drift apart.
+      configuration: { settingPage: 'redirect.html', reverseProxy: described.reverseProxy },
+    },
+  };
+}
+
+export async function build(dirArg) {
+  const dir = resolve(dirArg || '.');
+  const c = await config(dir);
+  const rel = relative(root, dir).replaceAll('\\', '/');
+  if (rel.startsWith('..')) throw new Error('For now an app must live inside the acapkit folder (examples/ or template/).');
+  console.log(`== pages of ${c.name}`);
+  await assemble(dir);
+
+  console.log('== sources into the build container');
+  ensureBuilder(c.image);
+  docker(['exec', BUILDER, 'bash', '-c', 'rm -rf /src && mkdir -p /src']);
+  execSync(`tar -c --exclude=.git --exclude=target --exclude=out --exclude=node_modules --exclude=build --exclude=camera.env -C "${root}" . | docker exec -i ${BUILDER} tar x -C /src`, { stdio: ['ignore', 'inherit', 'inherit'], env: { ...process.env, MSYS_NO_PATHCONV: '1' } });
+
+  console.log('== tests, and the route table of the app');
+  inBuilder('cargo fetch --locked >/dev/null 2>&1 || true', { quiet: true }); // crates are downloaded once and kept
+  inBuilder('cargo test -q --offline --workspace 2>&1 | grep -E "test result|FAILED|error" | sort | uniq -c');
+  const described = JSON.parse(inBuilder(`cargo run -q --offline -p ${c.package} -- --describe`));
+  if (described.name !== c.name) throw new Error(`acap.json says "${c.name}", the app says "${described.name}". They must be the same.`);
+  for (const p of described.reverseProxy) console.log(`   ${p.access.padEnd(8)} ${p.apiPath}`);
+
+  const out = join(dir, 'build');
+  await rm(out, { recursive: true, force: true });
+  await mkdir(join(out, 'stage/html'), { recursive: true });
+  await writeFile(join(out, 'stage/manifest.json'), JSON.stringify(manifest(c, described), null, 2) + '\n');
+  await writeFile(join(out, 'routes.json'), JSON.stringify(described.routes, null, 2) + '\n');
+  for (const f of await readdir(join(root, 'tools/html'))) {
+    const text = (await readFile(join(root, 'tools/html', f), 'utf8')).replaceAll('{{friendlyName}}', c.friendlyName);
+    await writeFile(join(out, 'stage/html', f), text);
+  }
+  await cp(join(root, 'LICENSE'), join(out, 'stage/LICENSE'));
+  docker(['exec', BUILDER, 'rm', '-rf', '/tmp/stage']);
+  docker(['cp', join(out, 'stage'), `${BUILDER}:/tmp/stage`]);
+
+  console.log(`== binary (${TARGET})`);
+  inBuilder(`
+cargo build --release --offline -p ${c.package} --target ${TARGET} --features embed 2>&1 | tail -3
+BIN=/target/${TARGET}/release/${c.name}
+echo "== libraries the binary needs (camera libraries are opened at run time, none may be here)" >&2
+NEEDED=$(readelf -d "$BIN" | grep NEEDED || true)
+echo "$NEEDED" >&2
+if echo "$NEEDED" | grep -qvE 'lib(c|m|dl|pthread|rt|gcc_s)\\.so|ld-linux'; then echo "error: the binary is linked against a library that not every device has" >&2; exit 1; fi
+cp "$BIN" /tmp/stage/${c.name}
+cd /tmp/stage
+. /opt/axis/acapsdk/environment-setup* >/dev/null
+acap-build --build no-build . >/dev/null
+ls -l /tmp/stage/*.eap >&2
+`);
+  const eap = inBuilder('ls /tmp/stage/*.eap', { quiet: true }).trim().split('\n')[0];
+  docker(['cp', `${BUILDER}:${eap}`, join(out, basename(eap))]);
+  await rm(join(out, 'stage'), { recursive: true, force: true });
+  console.log(`Built ${join(rel, 'build', basename(eap))}`);
+}
+
+// ---------- the camera
+
+/** The camera and its admin account, from a file that is never committed and never printed. */
+async function camera(dir, args) {
+  const at = args.indexOf('--env');
+  const file = at >= 0 ? resolve(args[at + 1]) : [join(dir, 'camera.env'), join(root, 'camera.env')].find(existsSync);
+  if (!file || !existsSync(file)) throw new Error('camera.env is missing (ip, username, password). Put it into the app folder or name it with --env.');
+  const cfg = {};
+  for (const line of (await readFile(file, 'utf8')).split(/\r?\n/)) {
+    const m = /^\s*([A-Za-z_]+)\s*[:=]\s*(.*)$/.exec(line);
+    if (m) cfg[m[1].toLowerCase()] = m[2].trim();
+  }
+  if (!cfg.ip || !cfg.username || !cfg.password) throw new Error(`${file} must hold ip, username and password`);
+  return cfg;
+}
+
+/** One request to the camera with curl. The password goes to curl through its config on stdin, so it is not in the process list. */
+function ask(cam, url, extra = [], seconds = 60) {
+  const cfgText = `user = "${cam.username.replaceAll('"', '\\"')}:${cam.password.replaceAll('"', '\\"')}"\n`;
+  const r = spawnSync(process.platform === 'win32' ? 'curl.exe' : 'curl', ['-sS', '-k', '-m', String(seconds), '--anyauth', '-K', '-', ...extra, url], { input: cfgText, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+  if (r.status !== 0) throw new Error(`The camera could not be reached (curl exit ${r.status}): ${(r.stderr || '').trim()}`);
+  return r.stdout.trim();
+}
+
+export async function deploy(dirArg, args) {
+  const dir = resolve(dirArg || '.');
+  const c = await config(dir);
+  const cam = await camera(dir, args);
+  const eaps = existsSync(join(dir, 'build')) ? (await readdir(join(dir, 'build'))).filter((f) => f.endsWith('.eap')) : [];
+  if (eaps.length !== 1) throw new Error(`Expected one .eap in ${join(dir, 'build')}, found ${eaps.length}. Run "build" first.`);
+  const base = `https://${cam.ip}/axis-cgi/applications`;
+  // Few calls on purpose: AXIS OS blocks a client after about five requests to the same address in 30 seconds.
+  console.log('Allowing unsigned apps:', ask(cam, `${base}/config.cgi?action=set&name=AllowUnsigned&value=true`));
+  console.log('Stopping the old version:', ask(cam, `${base}/control.cgi?action=stop&package=${c.name}`));
+  console.log(`Installing ${eaps[0]}`);
+  // Installing can take minutes; cutting it short leaves no app at all.
+  const answer = ask(cam, `${base}/upload.cgi`, ['-F', `packfil=@${join(dir, 'build', eaps[0])}`], 600);
+  console.log(answer);
+  if (!/^OK/.test(answer)) throw new Error(`The camera refused the package: ${answer}`);
+  console.log('Starting:', ask(cam, `${base}/control.cgi?action=start&package=${c.name}`));
+  console.log(`Open https://<camera>/local/${c.name}/ui/`);
+}
+
+export async function logs(dirArg, args) {
+  const dir = resolve(dirArg || '.');
+  const c = await config(dir);
+  const cam = await camera(dir, args);
+  const text = ask(cam, `https://${cam.ip}/axis-cgi/admin/systemlog.cgi?appname=${c.name}&n=${Date.now().toString(36)}`);
+  console.log(text.split('\n').slice(-40).join('\n'));
+}
+
+/** Reads one path of the installed app as the camera's admin and prints status, headers and body. */
+export async function fetchPath(dirArg, path, args) {
+  const dir = resolve(dirArg || '.');
+  const c = await config(dir);
+  const cam = await camera(dir, args);
+  const sep = path.includes('?') ? '&' : '?';
+  console.log(ask(cam, `https://${cam.ip}/local/${c.name}/${path}${sep}n=${Date.now().toString(36)}`, ['-i']).replace(/\r/g, ''));
+}

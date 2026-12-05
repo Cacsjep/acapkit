@@ -1,0 +1,87 @@
+// Opens an installed app's page on the camera in a headless browser, as the account of camera.env,
+// and reports what the browser says: console errors (also what the camera's content security
+// policy blocks), failed requests, and a picture. The password is given to the browser only when
+// the camera asks for it; it is never printed.
+//   node tools/acap.mjs camcheck <app folder> [--env <camera.env>]
+import { spawn } from 'node:child_process';
+import { existsSync } from 'node:fs';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { join, resolve } from 'node:path';
+import { tmpdir } from 'node:os';
+import { root } from './lib.mjs';
+
+const BROWSERS = [process.env.ACAPKIT_BROWSER, 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', 'C:/Program Files/Microsoft/Edge/Application/msedge.exe', 'C:/Program Files/Google/Chrome/Application/chrome.exe', '/usr/bin/chromium', '/usr/bin/google-chrome'];
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+export async function run(dirArg, args) {
+  const dir = resolve(dirArg || '.');
+  const app = JSON.parse(await readFile(join(dir, 'acap.json'), 'utf8'));
+  const at = args.indexOf('--env');
+  const envFile = at >= 0 ? resolve(args[at + 1]) : [join(dir, 'camera.env'), join(root, 'camera.env')].find(existsSync);
+  if (!envFile || !existsSync(envFile)) throw new Error('camera.env is missing. Name it with --env.');
+  const cam = {};
+  for (const line of (await readFile(envFile, 'utf8')).split(/\r?\n/)) {
+    const m = /^\s*([A-Za-z_]+)\s*[:=]\s*(.*)$/.exec(line);
+    if (m) cam[m[1].toLowerCase()] = m[2].trim();
+  }
+  const exe = BROWSERS.find((p) => p && existsSync(p));
+  if (!exe) throw new Error('No browser found. Set ACAPKIT_BROWSER.');
+  const hide = (text) => String(text).replaceAll(cam.ip, '<camera>');
+  const debug = 9392;
+  const profile = await mkdtemp(join(tmpdir(), 'acapkit-cam-'));
+  const out = join(root, 'out/camcheck');
+  await mkdir(out, { recursive: true });
+  const browser = spawn(exe, ['--headless=new', '--disable-gpu', '--ignore-certificate-errors', `--remote-debugging-port=${debug}`, `--user-data-dir=${profile}`, '--window-size=1100,900', 'about:blank'], { stdio: 'ignore' });
+  let ws;
+  for (let i = 0; i < 60 && !ws; i++) {
+    await sleep(200);
+    try { ws = new WebSocket((await (await fetch(`http://127.0.0.1:${debug}/json`)).json()).find((t) => t.type === 'page').webSocketDebuggerUrl); } catch { /* not up yet */ }
+  }
+  if (!ws) throw new Error('The browser did not start.');
+  await new Promise((r) => ws.addEventListener('open', r));
+  let id = 0;
+  const waits = new Map();
+  const said = [];
+  const send = (method, params = {}) => new Promise((ok, fail) => { waits.set(++id, (d) => (d.error ? fail(new Error(method + ': ' + d.error.message)) : ok(d.result))); ws.send(JSON.stringify({ id, method, params })); });
+  ws.addEventListener('message', (m) => {
+    const d = JSON.parse(m.data);
+    if (d.id && waits.has(d.id)) { waits.get(d.id)(d); waits.delete(d.id); }
+    if (d.method === 'Fetch.authRequired') send('Fetch.continueWithAuth', { requestId: d.params.requestId, authChallengeResponse: { response: 'ProvideCredentials', username: cam.username, password: cam.password } }).catch(() => {});
+    if (d.method === 'Fetch.requestPaused') send('Fetch.continueRequest', { requestId: d.params.requestId }).catch(() => {});
+    if (d.method === 'Runtime.exceptionThrown') said.push('exception: ' + (d.params.exceptionDetails.exception?.description || d.params.exceptionDetails.text));
+    if (d.method === 'Runtime.consoleAPICalled' && ['error', 'warning'].includes(d.params.type)) said.push(`console ${d.params.type}: ` + d.params.args.map((a) => a.value ?? a.description).join(' '));
+    if (d.method === 'Log.entryAdded' && ['error', 'warning'].includes(d.params.entry.level)) said.push(`${d.params.entry.source} ${d.params.entry.level}: ${d.params.entry.text}${d.params.entry.url ? ' (' + d.params.entry.url + ')' : ''}`);
+    if (d.method === 'Network.responseReceived' && d.params.response.status >= 400 && d.params.response.status !== 401) said.push(`${d.params.response.status} for ${d.params.response.url}`);
+  });
+  const ev = async (expression) => {
+    const r = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
+    if (r.exceptionDetails) throw new Error('in page: ' + (r.exceptionDetails.exception?.description || r.exceptionDetails.text));
+    return r.result.value;
+  };
+  const shot = async (name) => writeFile(join(out, name + '.png'), Buffer.from((await send('Page.captureScreenshot', { format: 'png' })).data, 'base64'));
+  let failure = null;
+  try {
+    await send('Runtime.enable'); await send('Log.enable'); await send('Network.enable'); await send('Page.enable');
+    await send('Fetch.enable', { handleAuthRequests: true });
+    await send('Page.navigate', { url: `https://${cam.ip}/local/${app.name}/ui/?n=${Date.now().toString(36)}` });
+    await sleep(5000);
+    console.log('title: ' + (await ev('document.title')));
+    console.log('page text:\n' + (await ev(`document.querySelector('main')?.innerText || document.body.innerText`)).split('\n').filter(Boolean).map((l) => '  ' + l).join('\n'));
+    const picker = await ev(`(() => { const p = document.querySelector('ak-event-picker'); return p ? { defined: !!customElements.get('ak-event-picker'), styled: p.shadowRoot ? getComputedStyle(p.shadowRoot.querySelector('.field')).borderRadius : null } : null; })()`);
+    console.log('picker: ' + JSON.stringify(picker));
+    await shot(app.name + '-page');
+    if (picker?.defined) {
+      await ev(`document.querySelector('ak-event-picker').open()`);
+      await sleep(2500);
+      console.log('events listed in the dialog: ' + (await ev(`document.querySelector('ak-event-picker').shadowRoot.querySelectorAll('.opt').length`)));
+      await shot(app.name + '-picker');
+    }
+  } catch (e) {
+    failure = e;
+  }
+  browser.kill();
+  await sleep(300);
+  await rm(profile, { recursive: true, force: true }).catch(() => {});
+  console.log(said.length ? 'the browser said:\n' + [...new Set(said)].map((s) => '  ' + hide(s)).join('\n') : 'the browser reported no errors or warnings');
+  if (failure) throw new Error(hide(failure.message));
+}

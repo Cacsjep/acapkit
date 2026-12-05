@@ -17,4 +17,5 @@ table.api td:nth-child(2) { font-family: var(--mono); letter-spacing: 0; color: 
 .swatch i { display: block; height: 44px; box-shadow: inset 0 0 0 1px var(--sep); }
 .swatch span { display: block; padding: 6px 10px 8px; font-family: var(--mono); letter-spacing: 0; }
 .wrap { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.stage.onpage { background: var(--bg); }
 .frame { position: relative; height: 200px; display: flex; }

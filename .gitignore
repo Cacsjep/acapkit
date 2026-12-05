@@ -3,6 +3,7 @@ target/
 build/
 dist/
 out/
+examples/*/dist/
 camera.env
 .env
 .env.local

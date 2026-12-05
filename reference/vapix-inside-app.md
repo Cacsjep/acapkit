@@ -338,7 +338,7 @@ XML `disks>disk` with the attributes `diskid` (`SD_DISK`, `NetworkShare`), `tota
 `status` (`OK`, `failed`, `disconnected`, `connected`), `filesystem`, `group` (the parameter
 group, for example `S0`) (cameravms/backend/vapix.go:169-222). A `NetworkShare` that is missing
 with total size 0 was never set up and is not a storage (lines 215-218). An empty SD slot is not a
-fault when another storage works (cameravms/CLAUDE.md, "An empty SD slot").
+fault when another storage works (cameravms/CLAUDE.md:177).
 
 ### 7.7 Recordings
 
@@ -426,7 +426,7 @@ the opposite of its normal state (microapp/stdlib/vapix.js:39-42, 358-418).
 Older devices without that API (firmware 5 and 6, an I/O module) answer 404; they are switched
 with `GET /axis-cgi/io/port.cgi?action=<n>%3A%2F` (active) or `%3A%5C` (inactive), that is
 `<n>:/` and `<n>:\`, where n counts from 1 (microapp/stdlib/vapix.js:378-392, 410). This path was
-tested against a mock, not a real device (microapp/CLAUDE.md, note on `tests/http-server.mjs`).
+tested against a mock, not a real device (microapp/CLAUDE.md:198-199).
 
 ### 7.10 Virtual inputs
 
@@ -521,7 +521,7 @@ Lessons (cameravms/backend/rules.go:312-446, 451-490):
 ### 7.12 The camera's own overlays, pictures and masks
 
 Used by microapp's `std/overlays`, which is the camera's overlay API, not axoverlay
-(microapp/CLAUDE.md, note on `std/overlays`). Detail belongs to overlay.md; the endpoints:
+(microapp/CLAUDE.md:200-205). Detail belongs to overlay.md; the endpoints:
 
 | Endpoint | Calls | Source |
 | --- | --- | --- |
@@ -550,7 +550,7 @@ Content-Type: image/png
 ```
 
 The overlay API's own error codes are 100 to 321; microapp adds 1000 so they do not read as HTTP
-statuses (microapp/CLAUDE.md, note on `std/overlays`). What these calls make stays on the camera
+statuses (microapp/CLAUDE.md:200-205). What these calls make stays on the camera
 after the app ends.
 
 ### 7.13 Audio clips
@@ -608,10 +608,9 @@ the host camera that is plain TCP to `127.0.0.12:80`. See video.md.
   the same functions aimed at another device, through the outbound `http` package with digest
   login; a self-signed certificate needs `insecure: true`; default timeout 10 s; 401 means the
   login was refused (microapp/stdlib/vapix.js:616-687). Tested against a mock server only
-  (microapp/CLAUDE.md, note on `tests/http-server.mjs`).
+  (microapp/CLAUDE.md:198-199).
 - NAVE: section 5. It is "not a generic VAPIX proxy: fixed calls only, and only to the registered
-  address of a device id; never a client-chosen host or path" (cameravms/CLAUDE.md, Security and
-  access).
+  address of a device id; never a client-chosen host or path" (cameravms/CLAUDE.md:87-88).
 
 ## 9. Error mapping worth copying
 
