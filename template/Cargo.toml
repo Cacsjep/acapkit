@@ -17,6 +17,7 @@ embed = []
 [dependencies]
 acapkit-http = { path = "acapkit/crates/acapkit-http" }
 acapkit-sys = { path = "acapkit/crates/acapkit-sys" }
+acapkit-data = { path = "acapkit/crates/acapkit-data" }
 
 [build-dependencies]
 acapkit-assets = { path = "acapkit/crates/acapkit-assets" }

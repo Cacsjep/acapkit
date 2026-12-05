@@ -15,6 +15,7 @@ acapkit-http.workspace = true
 acapkit-json.workspace = true
 acapkit-vapix.workspace = true
 acapkit-event.workspace = true
+acapkit-data.workspace = true
 acapkit-sys.workspace = true
 
 [build-dependencies]

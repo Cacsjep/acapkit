@@ -127,6 +127,24 @@ export async function run(dirArg, args) {
       await ev(`fetch('../api/op/demo/switch?on=false', { method: 'POST' }).then((r) => r.status)`);
       console.log('status rows: ' + (await ev(`[...document.querySelectorAll('ak-status .row')].map((r) => r.innerText.split(String.fromCharCode(10)).join(' = ')).join(' | ')`)).replace(/[0-9A-F]{12}/g, '<serial>'));
     }
+    // The settings form: what is kept, a real click on a switch, and what is kept afterwards.
+    if (await ev(`!!document.querySelector('ak-params')`)) {
+      // The insight dialog may still be open from the step before: a press beside it would only close it.
+      for (const type of ['keyDown', 'keyUp']) await send('Input.dispatchKeyEvent', { type, key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+      await sleep(600);
+      const kept = () => ev(`fetch('../api/view/settings', { cache: 'no-store' }).then((r) => r.json()).then((d) => JSON.stringify(d.values), (e) => 'failed: ' + e.message)`);
+      console.log('settings kept before: ' + (await kept()));
+      console.log('settings rows: ' + (await ev(`[...document.querySelectorAll('ak-params .row')].map((r) => r.dataset.key || r.innerText).join(', ')`)));
+      const sw = await ev(`(() => { const b = document.querySelector('ak-params [data-key=loud] ak-switch'); if (!b) return null; b.scrollIntoView({ block: 'center' }); const r = b.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; })()`);
+      if (sw) {
+        for (const type of ['mousePressed', 'mouseReleased']) await send('Input.dispatchMouseEvent', { type, x: sw.x, y: sw.y, button: 'left', clickCount: 1 });
+        await sleep(1500);
+        console.log('the row after a click: ' + (await ev(`(() => { const r = document.querySelector('ak-params [data-key=loud]'); return (r.dataset.state || 'no state') + ' / ' + r.querySelector('.sub').textContent; })()`)));
+        console.log('settings kept after: ' + (await kept()));
+        console.log('the number field: ' + (await ev(`(() => { const n = document.querySelector('ak-params ak-number'); const i = n.querySelector('input'); return 'disabled ' + i.disabled + ', opacity ' + getComputedStyle(n).opacity + '/' + getComputedStyle(i).opacity + ', colour ' + getComputedStyle(i).color; })()`)));
+        await shot(app.name + '-settings');
+      }
+    }
   } catch (e) {
     failure = e;
   }

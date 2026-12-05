@@ -1,0 +1,10 @@
+[package]
+name = "acapkit-data"
+description = "What an app keeps: files in its data folder, written safely, and settings with a form."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+acapkit-http.workspace = true
+acapkit-json.workspace = true

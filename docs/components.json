@@ -1572,6 +1572,83 @@
       "example": "<ak-live><ak-draw slot=\"overlay\" tool=\"polygon\" max=\"4\"></ak-draw></ak-live>"
     },
     {
+      "tag": "ak-params",
+      "purpose": "The app's settings as a form. The app lists its fields in Rust (text, number, flag, choice, with limits, hints and groups); the form is built from that list, and every change is saved at once and checked by the app.",
+      "level": "admin",
+      "crate": "acapkit-data",
+      "routes": [
+        {
+          "method": "GET",
+          "path": "api/admin/settings",
+          "answer": "{ \"fields\": [ { \"key\", \"label\", \"kind\": \"text\" | \"number\" | \"flag\" | \"choice\", \"hint\"?, \"group\"?, \"default\", and per kind: \"max\", \"lines\"? | \"min\", \"max\", \"step\", \"unit\"? | \"options\": [ { \"value\", \"label\" } ] } ], \"values\": { key: value } }. Added by acapkit_data::routes."
+        },
+        {
+          "method": "PUT",
+          "path": "api/admin/settings",
+          "answer": "Body: { key: value } with the keys to change. Answers like GET with the values as they are kept now. 422 with { \"error\": sentence } when a value does not fit; nothing changes then."
+        }
+      ],
+      "attributes": [
+        {
+          "name": "src",
+          "type": "string",
+          "default": "api/admin/settings",
+          "description": "Where the settings are read and changed. From a page in ui/ it is \"../api/admin/settings\"."
+        },
+        {
+          "name": "readonly",
+          "type": "boolean",
+          "description": "Shows the values and lets nothing be changed. For a page of a lower level, with src at the address that level may read."
+        }
+      ],
+      "properties": [
+        {
+          "name": "values",
+          "type": "object",
+          "readonly": true,
+          "description": "The values as they are kept, by key."
+        }
+      ],
+      "methods": [
+        {
+          "name": "reload()",
+          "returns": "Promise<void>",
+          "description": "Reads fields and values again."
+        }
+      ],
+      "events": [
+        {
+          "name": "loaded",
+          "detail": "{ fields, values }",
+          "description": "The settings were read and the form is there."
+        },
+        {
+          "name": "change",
+          "detail": "{ key, value, values }",
+          "description": "A change was kept by the app. `value` is what is kept, which may differ from what was typed (a number goes onto its step)."
+        },
+        {
+          "name": "error",
+          "detail": "string",
+          "description": "Reading failed, or a change was refused or could not be kept. The detail is a sentence for the user; the form shows it too."
+        }
+      ],
+      "slots": [],
+      "parts": [],
+      "states": [
+        "reading",
+        "the form, in groups",
+        "saving a change",
+        "saved",
+        "a change refused",
+        "reading failed",
+        "read only",
+        "no settings"
+      ],
+      "keyboard": "Tab goes from control to control; each control has its own keys. A text is saved when the field is left or Enter is pressed.",
+      "example": "<ak-params src=\"../api/admin/settings\"></ak-params>"
+    },
+    {
       "tag": "ak-event-picker",
       "purpose": "Lets the user choose one of the camera's events, and optionally values of its keys. Closed, it is a field that shows the choice; open, it is a dialog with search, where the events are listed by group. Opening reads the camera's events again, because an app that started since the last read brings its own.",
       "level": "operator",

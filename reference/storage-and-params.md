@@ -9,6 +9,15 @@ Sources: `microapp` (param, storage, kv, files), `video_acap` (SD card, upload o
 `native-libraries.md`, manifest keys in `manifest.md`, the upload protocol in
 `http-api-conventions.md`.
 
+## 0. What the kit has for this
+
+`acapkit-data` holds the two parts every app needs. `Folder::app()` is `localdata`: `read`,
+`write` (beside and renamed, section 2) and `remove`, with names that cannot lead out of the
+folder. `Settings` is a list of fields (text, number, flag, choice) with limits and defaults,
+kept in one file of the folder and changed over `GET` and `PUT api/<level>/settings`; `<ak-params>`
+builds its form from it. Measured on the dev camera (AXIS OS 12.11, December 2026): a change made
+in the form was written to `localdata/settings.json` and read back through the proxy.
+
 ## 1. The app's own folder: `localdata`
 
 - On the camera the app runs in its own folder; the relative path `localdata/` is "the part that

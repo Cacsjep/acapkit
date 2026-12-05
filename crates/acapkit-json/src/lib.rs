@@ -1,5 +1,8 @@
 //! JSON text written by hand. An app mostly writes JSON; requests carry small values in the query.
 
+mod read;
+pub use read::{parse, Value};
+
 use std::fmt::Write as _;
 
 /// A text as a JSON string, quotes included.

@@ -10,6 +10,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "acapkit-data"
+version = "0.1.0"
+dependencies = [
+ "acapkit-http",
+ "acapkit-json",
+]
+
+[[package]]
 name = "acapkit-dl"
 version = "0.1.0"
 dependencies = [
@@ -68,6 +76,7 @@ name = "akevents"
 version = "0.1.0"
 dependencies = [
  "acapkit-assets",
+ "acapkit-data",
  "acapkit-event",
  "acapkit-http",
  "acapkit-json",

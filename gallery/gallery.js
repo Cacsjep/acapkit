@@ -4,8 +4,9 @@ import { all, setFake, icon, iconNames, toast, confirmDialog } from '../ui/kit.j
 import { esc } from '../ui/core/dom.js';
 import { fakeEvents } from '../ui/fake/events.js';
 import { fakeInfo } from '../ui/fake/info.js';
+import { fakeSettings } from '../ui/fake/settings.js';
 
-setFake(async (method, path, data) => (await fakeEvents(method, path, data)) ?? fakeInfo(method, path, data));
+setFake(async (method, path, data) => (await fakeEvents(method, path, data)) ?? (await fakeInfo(method, path, data)) ?? fakeSettings(method, path, data));
 
 // The states shown per tag. `html` is what an app would write; it is shown as code and run as is.
 const RES = '<option value="2160">3840 x 2160</option><option value="1080">1920 x 1080</option><option value="720">1280 x 720</option><option value="480" disabled>640 x 480</option>';
@@ -91,6 +92,14 @@ const demos = {
     { title: 'Drawing on the live picture', note: 'Choose a tool and press or drag on the picture. A polygon grows by a corner per press; Enter, a double press or a press on its first corner ends it.', html: '<div class="grow stack"><div class="wrap"><ak-seg id="drawtool" value="rect" label="Tool"><option value="">Change only</option><option value="point">Point</option><option value="line">Line</option><option value="rect">Rectangle</option><option value="polygon">Polygon</option></ak-seg><button class="pill small" data-draw="undo">Undo</button><button class="pill small" data-draw="redo">Redo</button><button class="pill small" data-draw="clear" data-confirm="Remove all?">Clear</button></div><ak-live demo="playing" resolution="1280x720" hide="source snapshot stats" bar="below"><ak-draw slot="overlay" id="draw" tool="rect" direction></ak-draw></ak-live></div>' },
     { title: 'Shown only', note: 'readonly: shapes with labels and their own colours; presses go through.', html: '<div class="canvas"><ak-draw id="shown" readonly></ak-draw></div>' },
     { title: 'Squares, at most two', note: 'aspect="1" keeps the shape in pixels of the picture; max="2" stops after two.', html: '<div class="canvas"><ak-draw id="squares" tool="rect" aspect="1" max="2"></ak-draw></div>' },
+  ],
+  'ak-params': [
+    { title: 'Settings of every kind', note: 'Change something: it is saved at once. Gain goes onto quarters, as the app keeps it.', html: '<ak-params class="grow" id="params" src="fake/settings"></ak-params>' },
+    { title: 'A change that cannot be kept', note: 'The sentence comes from the app and stands where the hint was.', html: '<ak-params class="grow" src="fake/settings-refuse"></ak-params>' },
+    { title: 'Read only', html: '<ak-params class="grow" src="fake/settings-denied" readonly></ak-params>' },
+    { title: 'Reading failed', html: '<ak-params class="grow" src="fake/settings-error"></ak-params>' },
+    { title: 'Reading takes long', html: '<ak-params class="grow" src="fake/settings-slow"></ak-params>' },
+    { title: 'No settings', html: '<ak-params class="grow" src="fake/settings-none"></ak-params>' },
   ],
   'ak-event-picker': [
     { title: 'Nothing chosen', note: 'Open it: search, arrow keys, Enter, Escape.', html: '<ak-event-picker src="fake/events"></ak-event-picker>' },

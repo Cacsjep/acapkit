@@ -43,6 +43,13 @@ node acapkit/tools/acap.mjs site .                         the website into buil
 - A route: `.get(Level::Operator, "events", "One sentence that says what it does.", handler)` in
   `src/main.rs`. It is reachable at `api/op/events` only. Never write proxy entries by hand: the
   build writes the manifest from the route table.
+- A setting: add a `Field` to `fields()` in `src/main.rs` (`Field::text`, `number`, `flag`,
+  `choice`, with `.hint()`, `.group()`, `.default()`). The form `<ak-params>` on the page shows it
+  without a change to the page, the app checks every change, and the value is kept in
+  `localdata/settings.json`. Read it with `settings.text("key")`, `.number(..)`, `.flag(..)`;
+  `settings.on_change(..)` tells when the user changed something.
+- Another file the app keeps: `Folder::app()?.write("name.json", &text)` from `acapkit-data`. It
+  writes beside and renames, so a power cut never leaves half a file.
 - A page: plain HTML, CSS and modules in `page/`. Paths are relative: `../api/view/...`.
 - Every control comes from the kit. Read `acapkit/docs/llms.txt` first: it lists each tag with an
   example (`<ak-switch>`, `<ak-select>`, `<ak-field>`, `<ak-number>`, `<ak-slider>`, `<ak-seg>`,

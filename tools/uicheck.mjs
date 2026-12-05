@@ -571,6 +571,37 @@ ${complaints}`); }
     }
     check(await ev(`(() => { const d = ${SQ}; const r = d.getBoundingClientRect(); const v = d.value; return v.length === 2 && v.every((s) => Math.abs(s.w * r.width - s.h * r.height) < 1.5); })()`), 'aspect keeps rectangles square in pixels, and max stops at two');
 
+    console.log('Params');
+    await ev(`location.hash = '#ak-params'`);
+    const PA = (n) => `document.querySelectorAll('ak-params')[${n}]`;
+    await until(`document.querySelectorAll('ak-params').length === 6 && ${PA(0)}.querySelectorAll('.row').length === 6 && !!${PA(3)}.querySelector('[role=alert] button')`, 'the settings page');
+    check(await ev(`(() => { const p = ${PA(0)}; const caps = [...p.querySelectorAll('.cap')].map((c) => c.textContent); return caps.join() === 'Video,More' && p.querySelectorAll('.group').length === 3 && p.querySelector('[data-key=name] ak-field').value === 'Front door' && p.querySelector('[data-key=fps] ak-number').value === 25 && p.querySelector('[data-key=mode] ak-select').value === 'always' && !p.querySelector('[data-key=sound] ak-switch').checked && !!p.querySelector('[data-key=note] textarea'); })()`), 'the form is built from the fields: groups, kinds and values');
+    check(await ev(`(() => { const p = ${PA(0)}; return p.querySelector('[data-key=name] input').maxLength === 40 && p.querySelector('[data-key=fps] ak-number').getAttribute('max') === '30' && p.querySelector('[data-key=name] .sub').textContent === 'Shown in the picture'; })()`), 'limits and hints come from the fields');
+    await ev(`window.__pc = []; ${PA(0)}.addEventListener('change', (e) => window.__pc.push(e.detail))`);
+    await click(`${PA(0)}.querySelector('[data-key=sound] ak-switch')`);
+    check(await ev(`${PA(0)}.querySelector('[data-key=sound]').dataset.state === 'saving' && window.__pc.length === 0`), 'a change is being saved, and is not reported before it is kept');
+    await until(`${PA(0)}.querySelector('[data-key=sound]').dataset.state === 'saved'`, 'saved');
+    check(await ev(`window.__pc.length === 1 && window.__pc[0].key === 'sound' && window.__pc[0].value === true && ${PA(0)}.values.sound === true && !!${PA(0)}.querySelector('[data-key=sound] .ak-pmark svg')`), 'once kept it shows a mark and fires one "change" with key, value and all values');
+    await click(`${PA(0)}.querySelector('[data-key=name] input')`);
+    await ev(`${PA(0)}.querySelector('[data-key=name] input').select()`);
+    await type('Back gate');
+    await key('Enter');
+    await until(`window.__pc.length === 2`, 'the name saved');
+    check(await ev(`window.__pc[1].key === 'name' && window.__pc[1].value === 'Back gate'`), 'a typed text is saved with Enter');
+    await ev(`(() => { const n = ${PA(0)}.querySelector('[data-key=gain] ak-number'); n.querySelector('input').focus(); n.querySelector('input').select(); })()`);
+    await type('1.5');
+    await key('Enter');
+    await until(`window.__pc.length === 3`, 'the gain saved');
+    check(await ev(`window.__pc[2].value === 1.5 && ${PA(0)}.querySelector('[data-key=gain] ak-number').value === 1.5`), 'a number is saved as a number');
+    await until(`!${PA(0)}.querySelector('[data-key=sound]').dataset.state`, 'the mark going away', 4000);
+    await shot('params');
+    await ev(`window.__pe = []; ${PA(1)}.addEventListener('error', (e) => window.__pe.push(e.detail)); ${PA(1)}.scrollIntoView({ block: 'center' })`);
+    await click(`${PA(1)}.querySelector('[data-key=sound] ak-switch')`);
+    await until(`${PA(1)}.querySelector('[data-key=sound]').dataset.state === 'refused'`, 'refused');
+    check(await ev(`(() => { const r = ${PA(1)}.querySelector('[data-key=sound]'); const s = r.querySelector('.sub'); return s.textContent.includes('No space left on device') && s.getAttribute('role') === 'alert' && window.__pe.length === 1 && ${PA(1)}.values.sound === false; })()`), 'a change that cannot be kept says why, as an alert, and the kept values stay');
+    check(await ev(`[...${PA(2)}.querySelectorAll('ak-field, ak-number, ak-select, ak-switch')].every((c) => c.hasAttribute('disabled'))`), 'read only disables every control');
+    check(await ev(`${PA(3)}.innerText.includes('The camera did not answer') && (() => { const x = ${PA(4)}; x.reload(); return x.getAttribute('aria-busy') === 'true'; })() && ${PA(5)}.innerText.includes('no settings')`), 'failed, reading and empty are designed');
+
     check(trouble.length === 0, 'no errors in the console' + (trouble.length ? ': ' + trouble.join(' | ') : ''));
     check(outside.length === 0, 'nothing was loaded from another host' + (outside.length ? ': ' + outside.join(', ') : ''));
   } catch (e) {

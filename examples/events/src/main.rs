@@ -13,7 +13,11 @@
 //!   GET  api/op/events/watch   one event live
 //!   POST api/op/demo/switch    the app's own event with a state, on or off
 //!   POST api/op/demo/pulse     the app's own event without a state
+//!   GET  api/view/settings     the settings, to look at
+//!   GET  api/admin/settings    the settings, for <ak-params>
+//!   PUT  api/admin/settings    changes settings
 
+use acapkit_data::{Field, Folder, Settings};
 use acapkit_event::{Events, Source};
 use acapkit_http::{document, error, ok, App, Level};
 use acapkit_json as json;
@@ -25,6 +29,16 @@ include!(concat!(env!("OUT_DIR"), "/pages.rs"));
 
 /// The list shown where the camera's own cannot be read: on a PC.
 const STAND_IN: &str = include_str!("events.json");
+
+/// What the user can set. The form on the page is built from this list.
+fn fields() -> Vec<Field> {
+    vec![
+        Field::text("note", "Note").hint("Kept on the camera, in the app's data folder").max(60),
+        Field::number("step", "Pulse step", 1.0, 10.0).hint("How far the demo pulse counts on each time").default(1.0),
+        Field::choice("tone", "Tone", &[("calm", "Calm"), ("busy", "Busy")]).group("More"),
+        Field::flag("loud", "Write each pulse to the log").group("More"),
+    ]
+}
 
 fn main() {
     acapkit_sys::stop::listen();
@@ -46,6 +60,23 @@ fn main() {
     };
     let count = AtomicI32::new(0);
 
+    // Settings are kept in the app's data folder. Where that cannot be used they live in memory.
+    let settings = match Folder::app() {
+        Ok(folder) => {
+            let (settings, wrong) = Settings::open(fields(), &folder, "settings.json");
+            if let Some(wrong) = wrong {
+                eprintln!("{wrong}");
+            }
+            settings
+        }
+        Err(why) => {
+            missing.push(("keeping settings".to_string(), format!("Settings are lost when the app stops: {why}")));
+            Settings::new(fields())
+        }
+    };
+    let settings = Arc::new(settings);
+    let for_pulse = settings.clone();
+
     let app = App::new("akevents", env!("CARGO_PKG_VERSION"), 2731)
         .dbus(acapkit_vapix::DBUS_METHOD)
         .pages(Level::Viewer, PAGES)
@@ -66,7 +97,11 @@ fn main() {
         })
         .post(Level::Operator, "demo/pulse", "Lets the app's demo event without a state happen, with a running count.", move |_, _| {
             let Some(pulse) = &pulse else { return error(503, "The app cannot send events on this device") };
-            let n = count.fetch_add(1, Ordering::Relaxed) + 1;
+            let step = for_pulse.number("step") as i32;
+            let n = count.fetch_add(step, Ordering::Relaxed) + step;
+            if for_pulse.flag("loud") {
+                eprintln!("akevents pulse {n}");
+            }
             match pulse.send(&[("count", n.into())]) {
                 Ok(()) => document(format!("{{\"count\":{n}}}")),
                 Err(why) => error(502, &format!("The event was not sent: {why}")),
@@ -74,6 +109,8 @@ fn main() {
         });
     // The two routes behind <ak-event-picker>: the list, and one event live.
     let app = acapkit_event::routes(app, Level::Operator, Source { vapix, events, stand_in: Some(STAND_IN.to_string()) });
+    // The two routes behind <ak-params>.
+    let app = acapkit_data::routes(app, Level::Viewer, Level::Admin, settings);
     if let Err(e) = app.run() {
         eprintln!("akevents could not start: {e}");
         std::process::exit(1);

@@ -178,6 +178,16 @@
   ak-theme { display: inline-flex; }
 
   /* Status: a group of rows. Event log: a head and a list of lines. */
+  ak-params { display: block; }
+  ak-params .cap { margin-top: var(--gap); }
+  ak-params .row > ak-field { width: 240px; }
+  ak-params .row.ak-ptall { flex-wrap: wrap; padding-right: 16px; padding-bottom: 12px; }
+  ak-params .row.ak-ptall > ak-field { width: 100%; }
+  .ak-pmark { display: inline-flex; width: 18px; height: 18px; flex: none; align-items: center; justify-content: center; color: var(--green); }
+  .ak-pmark svg { width: 18px; height: 18px; animation: ak-pin var(--t2) var(--ease-spring); }
+  .ak-pmark ak-spinner { width: 16px; height: 16px; }
+  ak-params .row[data-state='refused'] .sub { color: var(--red); }
+  @keyframes ak-pin { from { transform: scale(0.4); opacity: 0; } }
   ak-status { display: flex; }
   ak-status .val { flex: none; }
   ak-event-log { display: flex; flex-direction: column; border-radius: var(--r); background: var(--group); overflow: hidden; }

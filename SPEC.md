@@ -193,11 +193,11 @@ property. Every control reports with a `change` event whose detail is the new va
 
 ### 5.2 Camera components
 
-*Built, December 2026:* `ak-event-picker`, `ak-event-log`, `ak-live`, `ak-draw`, `ak-status`. Each
+*Built, December 2026:* `ak-event-picker`, `ak-event-log`, `ak-live`, `ak-draw`, `ak-params`, `ak-status`. Each
 is in the gallery with every state and fake data, described in `docs/components.json`, and checked
-by `uicheck`; `ak-event-picker`, `ak-event-log`, `ak-live` and `ak-status` are also checked on the
-dev camera by `camcheck`. *Still to build:* `ak-source`, `ak-params`, `ak-log`, `ak-files`,
-`ak-ptz`, `ak-schedule`, and the crates `acapkit-vdo`, `acapkit-param`, `acapkit-data`,
+by `uicheck`; `ak-event-picker`, `ak-event-log`, `ak-live`, `ak-params` and `ak-status` are also checked on the
+dev camera by `camcheck`. `ak-params` has the kinds text, number, flag and choice; colour and time wait for `ak-color` and `ak-date`. It keeps its values in the app's own file, not in the camera's parameters (`acapkit-param` is not built). *Still to build:* `ak-source`, `ak-log`, `ak-files`,
+`ak-ptz`, `ak-schedule`, and the crates `acapkit-vdo`, `acapkit-param`,
 `acapkit-storage`, `acapkit-axo`, `acapkit-cairo`.
 
 Each row is a pair: the tag, the crate that serves it, and the lowest user level that may use it.
@@ -321,7 +321,7 @@ Based on the best existing copy of each. "Lift" means the code moves almost unch
 | `acapkit-assets` | The built UI inside the binary | `build.rs`, `assets.rs` | lift |
 | `acapkit-json` | Writer and a small reader | video_acap `json.rs`, microapp `kv.rs` | lift |
 | `acapkit-sys` | Memory, disk space, signals and clean shutdown, log lines | `sys.rs`, interstream `main.rs` | lift, generalise shutdown |
-| `acapkit-data` | Files in the app's data folder, written beside and renamed | five copies | new, small |
+| `acapkit-data` | Files in the app's data folder, written beside and renamed; settings with kinds, limits and defaults, kept in a file and served to `ak-params`. *Built.* | five copies | new, small |
 | `acapkit-param` | Camera parameters of the app | microapp `param.rs` | lift |
 | `acapkit-vapix` | Calls to the camera's own API from inside the app, with the service account from D-Bus | microapp `vapix.rs` | detach from the run state |
 | `acapkit-event` | Declare, send, subscribe, list | microapp `event.rs`, interstream `events.rs` | join the two |
