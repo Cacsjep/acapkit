@@ -8,9 +8,11 @@
 //!   GET api/view/level     answers for a viewer and above
 //!   GET api/op/level       answers for an operator and above
 //!   GET api/admin/level    answers for an administrator
+//!   GET api/view/request   the names of the headers the proxy handed over
 //!   GET api/op/events      the events, for <ak-event-picker>
 
 use acapkit_http::{document, App, Level};
+use acapkit_json as json;
 
 include!(concat!(env!("OUT_DIR"), "/pages.rs"));
 
@@ -26,6 +28,10 @@ fn main() {
         .get(Level::Viewer, "level", "Answers for a viewer and above.", |_, _| document("{\"level\":\"viewer\"}"))
         .get(Level::Operator, "level", "Answers for an operator and above.", |_, _| document("{\"level\":\"operator\"}"))
         .get(Level::Admin, "level", "Answers for an administrator.", |_, _| document("{\"level\":\"admin\"}"))
+        .get(Level::Viewer, "request", "Names the headers the camera's proxy handed to the app with this request (names only).", |r, _| {
+            let names: Vec<String> = r.header_names().map(json::string).collect();
+            document(format!("{{\"headers\":{}}}", json::list(&names)))
+        })
         .get(Level::Operator, "events", "Lists the camera's events for the event picker (a stand-in list for now).", |_, _| document(EVENTS));
     if let Err(e) = app.run() {
         eprintln!("akevents could not start: {e}");

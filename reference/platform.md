@@ -148,11 +148,21 @@ proxy speaks plain text to the app also when the browser uses HTTPS (schema:693)
 - The login is the camera's business: no app reads `Authorization` or any user header (the only
   headers read are `Origin`, `X-Forwarded-Host`, `Host`, `Content-Length`, `Transfer-Encoding`:
   video_acap/src/http.rs:152-155,226-228; NAVE adds `Upgrade` and the `Sec-WebSocket-*` headers:
-  cameravms/backend/api.go:391, cameravms/backend/relay.go:36). Whether the proxy forwards the
-  `Authorization` header to the app at all was not looked at.
-- Not verified: whether the proxy passes the user's name or level in any header. No project reads
-  one. NAVE derives the level from the path instead (section 4). acapkit/SPEC.md:280-281 lists this
-  as still to confirm on a camera.
+  cameravms/backend/api.go:391, cameravms/backend/relay.go:36).
+- Measured on the dev camera (AXIS OS 12, December 2026, `node tools/acap.mjs levels` of acapkit):
+  the proxy hands the app these headers: `Host`, `Authorization`, `User-Agent`, `Accept`,
+  `X-Remote-User`, `X-Remote-User-Group`, `X-Forwarded-For`, `X-Forwarded-Host`,
+  `X-Forwarded-Server`, `Connection`.
+  - `X-Remote-User` and `X-Remote-User-Group` name the user the camera has verified. Their exact
+    values were not read (the check lists names only).
+  - `Authorization` is forwarded as the browser sent it. With digest login that is not the
+    password, with basic login it is. An app must never log, store or pass on this header.
+- Measured the same day with three accounts (administrator, operator, viewer) against the proxy
+  paths of `examples/events`: each account gets 200 on the paths of its own level and below, and
+  401 on a higher one. An operator on `api/admin` gets 401, a viewer on `api/op` and `api/admin`
+  gets 401. The answer for "known user, level too low" is 401, not 403.
+- `/axis-cgi/usergroup.cgi` answers for any account with its groups: `operator viewer` for an
+  operator, `viewer` for a viewer. A page can read its own level from it.
 - Not verified: whether a lower-level user can reach the local port around the proxy. The apps bind
   `127.0.0.1` only, which keeps the network out, not other processes on the camera.
 

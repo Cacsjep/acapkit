@@ -148,7 +148,7 @@ ls -l /tmp/stage/*.eap >&2
 // ---------- the camera
 
 /** The camera and its admin account, from a file that is never committed and never printed. */
-async function camera(dir, args) {
+export async function camera(dir, args) {
   const at = args.indexOf('--env');
   const file = at >= 0 ? resolve(args[at + 1]) : [join(dir, 'camera.env'), join(root, 'camera.env')].find(existsSync);
   if (!file || !existsSync(file)) throw new Error('camera.env is missing (ip, username, password). Put it into the app folder or name it with --env.');
@@ -162,7 +162,7 @@ async function camera(dir, args) {
 }
 
 /** One request to the camera with curl. The password goes to curl through its config on stdin, so it is not in the process list. */
-function ask(cam, url, extra = [], seconds = 60) {
+export function ask(cam, url, extra = [], seconds = 60) {
   const cfgText = `user = "${cam.username.replaceAll('"', '\\"')}:${cam.password.replaceAll('"', '\\"')}"\n`;
   const r = spawnSync(process.platform === 'win32' ? 'curl.exe' : 'curl', ['-sS', '-k', '-m', String(seconds), '--anyauth', '-K', '-', ...extra, url], { input: cfgText, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
   if (r.status !== 0) throw new Error(`The camera could not be reached (curl exit ${r.status}): ${(r.stderr || '').trim()}`);

@@ -243,7 +243,9 @@ web component, plus the keys of an event.
   name, group or topic; events listed by group; arrow keys, Enter, Escape; focus stays inside.
 - Opening reads the camera's events again, because an app started since the last read brings its
   own. Until the answer is there, the earlier list is shown.
-- Each event shows whether it has an on/off state or only happens.
+- Each event shows whether it has an on/off state or only happens. An event has a state when it
+  carries a boolean data item, normally `active`; that item is the state. `aev:isProperty` is
+  shown in the insight but does not decide.
 - Optional second step: choose values for the event's keys (for example which input port).
 - Insight: an info button beside the field, on each row of the list, and Shift+Enter. It shows
   everything the camera says about one event: the topic with its namespaces, whether it has a
@@ -323,8 +325,14 @@ scheme and the kit follows it.
   keys are camelCase, small values travel in the query, the resource is in the path, every request
   that changes something passes the origin check.
 
-*To confirm in milestone 2 on a camera: that the local port cannot be reached around the proxy by
-a lower level, and what the proxy passes on about the user.*
+Confirmed on the dev camera in December 2026 with an administrator, an operator and a viewer
+account (`node tools/acap.mjs testusers` makes the two test accounts, `levels` asks every level's
+path as every account): each account reaches its own levels and gets 401 on a higher one. The proxy
+hands the app `X-Remote-User` and `X-Remote-User-Group`, and also the browser's `Authorization`
+header, which an app must never log or store. A page reads its own level from
+`/axis-cgi/usergroup.cgi`.
+
+*Still to confirm: that the local port cannot be reached around the proxy by a lower level.*
 
 ## 8. Agent-first documentation
 
@@ -385,7 +393,7 @@ Facts about the camera that the kit encodes once:
 | --- | --- | --- |
 | 0 | This spec, repository, agent instructions | read by the owner |
 | 1 | Design stylesheet, first elements, gallery, `ak-event-picker` with fake data | browser check of every state |
-| 2 | Base crates (dl, glib, http, assets, json, sys), tools, template, an example app with levels | runs on a camera as admin, operator, viewer. *Done as admin, December 2026: `examples/events`. Not yet tried as operator and viewer: that needs such accounts on the camera.* |
+| 2 | Base crates (dl, glib, http, assets, json, sys), tools, template, an example app with levels | runs on a camera as admin, operator, viewer. *Done, December 2026: `examples/events`, checked with all three accounts.* |
 | 3 | `acapkit-vapix`, `acapkit-event`; the event picker against a real camera | picked event fires in the example app |
 | 4 | `ak-live` with all three paths, `ak-source`, `acapkit-vdo` | measured delay and figures on a camera |
 | 5 | `ak-draw`, `acapkit-axo`, `acapkit-cairo` | drawn shape appears in the stream |

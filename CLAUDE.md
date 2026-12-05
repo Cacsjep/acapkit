@@ -73,6 +73,7 @@ node tools/acap.mjs deploy examples/events --env <camera.env>  install and start
 node tools/acap.mjs fetch examples/events api/view/info --env <camera.env>   read one path as the camera's admin
 node tools/acap.mjs camcheck examples/events --env <camera.env>  open the page on the camera in a headless browser
 node tools/acap.mjs logs examples/events --env <camera.env>    the app's lines in the system log
+node tools/acap.mjs levels examples/events --env <camera.env>  every level's path as admin, operator and viewer
 node tools/acap.mjs new <folder> --name <app> --friendly "<Name>" --about "<sentence>"   a new project from template/
 node tools/acap.mjs site <app>      an app's website into <app>/build/site
 node tools/acap.mjs pages           the kit's website into out/pages (gallery, docs, reference, rustdoc)
@@ -99,6 +100,11 @@ add it to `template/`, not to one project. Words in the template written as `__N
 - One camera, several people and agents. Before `deploy`, `fetch`, `camcheck` or `logs`:
   `bash /g/microapp/scripts/camera-lock.sh acquire <who>`, and `release <who>` afterwards, also
   after a failure.
+- `node tools/acap.mjs testusers <app> --env <camera.env>` makes an operator and a viewer test
+  account on the camera (once); `levels` then asks every level's path as every account. Their
+  passwords are random and live in `camera-users.env`, which is treated like `camera.env`.
+- The proxy forwards the browser's `Authorization` header to the app. Never log, store or pass on
+  a request's headers as a whole. The verified user is in `X-Remote-User`.
 - `camera.env` (ip, username, password) is never committed, never printed, never read by hand.
   The tools read it; `camcheck` replaces the address in what it prints.
 - The build runs in the container `acapkit-builder`. Sources are copied in as an archive, because

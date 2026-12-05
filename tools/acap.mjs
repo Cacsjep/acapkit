@@ -100,6 +100,8 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
     else if (cmd === 'new') await (await import('./site.mjs')).create(arg, process.argv.slice(4));
     else if (cmd === 'site') await (await import('./site.mjs')).site(arg);
     else if (cmd === 'pages') await (await import('./site.mjs')).pages();
+    else if (cmd === 'testusers') await (await import('./users.mjs')).testusers(arg, process.argv.slice(4));
+    else if (cmd === 'levels') await (await import('./users.mjs')).levels(arg, process.argv.slice(4));
     else if (cmd === 'build') await (await import('./app.mjs')).build(arg);
     else if (cmd === 'deploy') await (await import('./app.mjs')).deploy(arg, process.argv.slice(4));
     else if (cmd === 'logs') await (await import('./app.mjs')).logs(arg, process.argv.slice(4));

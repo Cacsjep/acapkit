@@ -50,6 +50,7 @@ version = "0.1.0"
 dependencies = [
  "acapkit-assets",
  "acapkit-http",
+ "acapkit-json",
  "acapkit-sys",
 ]
 

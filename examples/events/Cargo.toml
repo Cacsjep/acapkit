@@ -12,6 +12,7 @@ embed = []
 
 [dependencies]
 acapkit-http.workspace = true
+acapkit-json.workspace = true
 acapkit-sys.workspace = true
 
 [build-dependencies]

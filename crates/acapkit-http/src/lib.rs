@@ -45,6 +45,16 @@ impl Request {
         &self.query
     }
 
+    /// The user the camera's proxy has verified, when the request came through it.
+    pub fn user(&self) -> Option<&str> {
+        self.header("X-Remote-User")
+    }
+
+    /// The names of the headers the request carried, in their order.
+    pub fn header_names(&self) -> impl Iterator<Item = &str> {
+        self.headers.iter().map(|(n, _)| n.as_str())
+    }
+
     pub fn header(&self, name: &str) -> Option<&str> {
         self.headers.iter().find(|(n, _)| n.eq_ignore_ascii_case(name)).map(|(_, v)| v.as_str())
     }
