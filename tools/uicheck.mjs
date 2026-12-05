@@ -53,9 +53,10 @@ ${complaints}`); }
     if (r.exceptionDetails) throw new Error('in page: ' + (r.exceptionDetails.exception?.description || r.exceptionDetails.text) + '\n' + expression);
     return r.result.value;
   };
-  const until = async (expression, what, ms = 6000) => {
+  // `look` is an expression whose value is added to the message when the wait runs out.
+  const until = async (expression, what, ms = 6000, look = '') => {
     for (const end = Date.now() + ms; Date.now() < end; await sleep(50)) if (await ev(`!!(${expression})`)) return;
-    throw new Error('timed out waiting for: ' + what);
+    throw new Error('timed out waiting for: ' + what + (look ? ' ' + JSON.stringify(await ev(look).catch((e) => String(e))) : ''));
   };
   // The middle of an element, scrolled into view. `el` is an expression.
   const point = async (el) => {
@@ -426,7 +427,8 @@ ${complaints}`); }
 
     const st = (n) => `${A(`${E('ak-status')} ak-status`)}[${n}]`;
     await until(`${st(0)}.querySelectorAll('.row').length === 5 && ${st(1)}.querySelectorAll('.badge.warn').length === 2 && !!${st(2)}.querySelector('[role=alert] button')`, 'the status rows');
-    check(await ev(`${st(0)}.innerText.includes('AXIS Q1656') && ${st(0)}.innerText.includes('12.6.85') && ${st(0)}.innerText.includes('1.4.0') && !!${st(0)}.querySelector('.badge.on') && ${st(1)}.innerText.includes('libaxoverlay.so.1 could not be opened') && ${st(3)}.getAttribute('aria-busy') === 'true'`), 'the status shows device, version and what is missing with the reason; reading and failing are designed');
+    check(await ev(`${st(0)}.innerText.includes('AXIS Q1656') && ${st(0)}.innerText.includes('12.6.85') && ${st(0)}.innerText.includes('1.4.0') && !!${st(0)}.querySelector('.badge.on') && ${st(1)}.innerText.includes('libaxoverlay.so.1 could not be opened')`), 'the status shows device, version and what is missing with the reason; failing is designed');
+    check(await ev(`(() => { const x = ${st(3)}; x.reload(); return x.getAttribute('aria-busy') === 'true'; })()`), 'while it reads, the status says so');
     const log = (n) => `${A(`${E('ak-event-log')} ak-event-log`)}[${n}]`;
     await until(`${log(0)}.querySelectorAll('.ak-le').length >= 2`, 'two occurrences in the log');
     check(await ev(`${log(0)}.querySelector('.badge').textContent.startsWith('Watching, ') && ${log(0)}.querySelector('.ak-le .ak-lv b.flag') && ${log(0)}.querySelector('.ak-lr').getAttribute('role') === 'log'`), 'the event log shows each occurrence with time and values');
@@ -479,7 +481,7 @@ ${complaints}`); }
     await key(' ');
     check(await ev(`${L(0)}.state === 'stopped' && ${LS(0, '[data-do=play]')}.getAttribute('aria-label') === 'Play' && ${LS(0, '.live')}.textContent === 'Stopped'`), 'Space stops it; the last picture stays');
     await click(LS(0, '[data-do=play]'));
-    await until(`${L(0)}.state === 'playing'`, 'playing again');
+    await until(`${L(0)}.state === 'playing'`, 'playing again', 6000, `(() => { const l = ${L(0)}; const b = l.shadowRoot.querySelector('[data-do=play]'); const r = b.getBoundingClientRect(); const top = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return [l.state, l.error, document.hidden, b.getAttribute('aria-label'), top && top.localName + '.' + top.className, r.x, r.y, innerHeight]; })()`);
     check(await ev(`${L(0)}.snapshot().then((b) => b.type === 'image/jpeg' && b.size > 2000)`), 'snapshot() gives the picture as a JPEG');
     await shot('live-playing');
     await until(`${L(1)}.state === 'playing'`, 'the second test picture');
