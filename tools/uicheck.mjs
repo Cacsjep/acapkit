@@ -830,6 +830,70 @@ ${complaints}`); }
     check(await ev(`(() => { const f = document.querySelectorAll('ak-files')[7]; f.upload([new File([new Uint8Array(8)], 'big.bin')]); Object.defineProperty(File.prototype, '__x', { value: 1, configurable: true }); const big = { name: 'huge.mp4', size: 3600 * 1024 * 1024 }; f.upload([big]); return [...f.querySelectorAll('.row[data-id] .ak-bad')].some((x) => /are free/.test(x.textContent)); })()`), 'a file larger than the free room is refused before it is sent');
     check(await ev(`(() => { const a = document.querySelectorAll('ak-files')[8].querySelector('[role=alert]'); return /No SD card/.test(a.textContent) && /again every few seconds/.test(a.textContent); })()`), 'without a card the app\'s sentence is shown, and that it is looked for again');
 
+    console.log('Pan, tilt, zoom');
+    await ev(`location.hash = '#ak-ptz'`);
+    {
+      const P = (i) => `document.querySelectorAll('ak-ptz')[${i}]`;
+      const asked = (of) => ev(`import('/ui/fake/ptz.js').then((m) => m.fakePtzAsked.filter((x) => x.startsWith('${of}?') && !x.includes('info=1') && !x.includes('query=')).map((x) => x.split('?')[1]))`);
+      const forget = () => ev(`import('/ui/fake/ptz.js').then((m) => { m.fakePtzAsked.length = 0; })`);
+      await until(`document.querySelectorAll('ak-ptz').length === 9 && ${P(0)}.state === 'ready' && ${P(5)}.state === 'ready' && ${P(6)}.state === 'none' && ${P(7)}.state === 'error' && ${P(8)}.state === 'ready'`, 'the PTZ examples', 6000, `[...document.querySelectorAll('ak-ptz')].map((x) => x.state)`);
+      check(await ev(`${P(0)}.querySelectorAll('[data-dir]').length === 4 && !!${P(0)}.querySelector('[data-do=home]') && ${P(0)}.querySelectorAll('.ak-pside > button').length === 2 && ${P(0)}.querySelector('ak-menu').options.length === 4 && ${P(0)}.getAttribute('role') === 'group' && JSON.stringify(${P(0)}.info) === '{"move":true,"zoom":true,"home":true,"presets":["Home","Gate","Car park","Loading bay"]}'`), 'it shows what the camera offers: a pad, home, zoom and four presets');
+      check(await ev(`!${P(2)}.querySelector('.ak-pad') && ${P(2)}.querySelectorAll('button').length === 2 && !!${P(3)}.querySelector('.ak-pad') && !${P(3)}.querySelector('ak-menu')`), 'a camera with zoom only gets no pad, one without presets no preset button');
+      check(await ev(`${P(6)}.offsetWidth === 0 && ${P(7)}.offsetWidth === 0 && ${P(6)}.children.length === 0 && ${P(6)}.info === null`), 'no PTZ and no answer draw nothing: a state, not an error');
+      check(await ev(`${P(0)}.querySelector('[data-dir]').offsetWidth === 32 && ${P(4)}.querySelector('[data-dir]').offsetWidth === 24 && [...${P(5)}.querySelectorAll('button')].every((b) => b.disabled)`), 'it follows the density and can be disabled');
+      // Hold: one move on press, one stop on release, never a stream.
+      await forget();
+      const up = await point(`${P(0)}.querySelector('[data-dir=up]')`);
+      await send('Input.dispatchMouseEvent', { type: 'mouseMoved', ...up });
+      await send('Input.dispatchMouseEvent', { type: 'mousePressed', ...up, button: 'left', clickCount: 1 });
+      await sleep(700);
+      check(JSON.stringify(await asked('fake/ptz')) === '["camera=1&continuouspantiltmove=0,50&timeout=15"]' && await ev(`${P(0)}.moving && ${P(0)}.querySelector('[data-dir=up]').getAttribute('aria-pressed') === 'true'`), 'a held arrow is one move with a timeout, however long it is held');
+      await send('Input.dispatchMouseEvent', { type: 'mouseReleased', ...up, button: 'left', clickCount: 1 });
+      await sleep(350);
+      check(JSON.stringify(await asked('fake/ptz')) === '["camera=1&continuouspantiltmove=0,50&timeout=15","camera=1&continuouspantiltmove=0,0"]' && await ev(`!${P(0)}.moving`), 'letting go is one stop');
+      await shot('ptz');
+      await forget();
+      const right = await point(`${P(0)}.querySelector('[data-dir=right]')`);
+      await send('Input.dispatchMouseEvent', { type: 'mouseMoved', ...right });
+      await send('Input.dispatchMouseEvent', { type: 'mousePressed', ...right, button: 'left', clickCount: 1 });
+      await sleep(200);
+      await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: right.x + 200, y: right.y - 60, buttons: 1 });
+      await sleep(350);
+      check(JSON.stringify(await asked('fake/ptz')) === '["camera=1&continuouspantiltmove=50,0&timeout=15","camera=1&continuouspantiltmove=0,0"]', 'leaving the arrow while holding stops too');
+      await send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: right.x + 200, y: right.y - 60, button: 'left', clickCount: 1 });
+      // Keys, with the focus inside.
+      await forget();
+      await ev(`${P(0)}.querySelector('[data-do=home]').focus()`);
+      const hold = { key: 'ArrowLeft', code: 'ArrowLeft', windowsVirtualKeyCode: 37 };
+      await send('Input.dispatchKeyEvent', { type: 'keyDown', ...hold });
+      await send('Input.dispatchKeyEvent', { type: 'keyDown', ...hold, autoRepeat: true });
+      await send('Input.dispatchKeyEvent', { type: 'keyDown', ...hold, autoRepeat: true });
+      await sleep(250);
+      await send('Input.dispatchKeyEvent', { type: 'keyUp', ...hold });
+      await send('Input.dispatchKeyEvent', { type: 'keyDown', key: '+', code: 'NumpadAdd', windowsVirtualKeyCode: 107 });
+      await send('Input.dispatchKeyEvent', { type: 'keyUp', key: '+', code: 'NumpadAdd', windowsVirtualKeyCode: 107 });
+      await key('Home');
+      await sleep(600);
+      check(JSON.stringify(await asked('fake/ptz')) === '["camera=1&continuouspantiltmove=-50,0&timeout=15","camera=1&continuouspantiltmove=0,0","camera=1&rzoom=1000","camera=1&move=home"]', 'keys: a held arrow moves once and stops on release, + zooms, Home goes home: ' + JSON.stringify(await asked('fake/ptz')));
+      // A preset from the menu.
+      await forget();
+      await click(`${P(0)}.querySelector('ak-menu button')`);
+      await until(`${P(0)}.querySelector('ak-menu [role=menuitem]')`, 'the presets');
+      await click(`[...${P(0)}.querySelectorAll('ak-menu [role=menuitem]')].find((o) => o.textContent.trim() === 'Car park')`);
+      await sleep(350);
+      check(JSON.stringify(await asked('fake/ptz')) === '["camera=1&gotoserverpresetname=Car%20park"]' && await ev(`${P(0)}.closest('.stage').querySelector('output').textContent === 'command: {"action":"preset","preset":"Car park"}'`), 'a preset is gone to by its name, and the command is reported');
+      await click(`${P(8)}.querySelector('[data-do=in]')`);
+      await until(`${P(8)}.closest('.stage').querySelector('output').textContent.startsWith('error')`, 'the refusal');
+      check(await ev(`${P(8)}.closest('.stage').querySelector('output').textContent === 'error: The camera is controlled by somebody else'`), 'a command the camera refuses is reported with the camera\'s sentence');
+      check(await ev(`(() => { const p = ${P(1)}; const r = p.getBoundingClientRect(); const b = p.parentElement.getBoundingClientRect(); return getComputedStyle(p).position === 'absolute' && Math.round(r.left - b.left) === 10 && Math.round(b.bottom - r.bottom) === 10; })()`), 'with over it lies at the bottom left of the picture');
+      // A change of channel stops the old one and asks again.
+      await forget();
+      await ev(`${P(3)}.move(30, -20).then(() => { ${P(3)}.channel = 2; })`);
+      await until(`${P(3)}.state === 'ready' && !${P(3)}.moving`, 'the other channel');
+      await sleep(300);
+      check(JSON.stringify(await asked('fake/ptz-plain')) === '["camera=1&continuouspantiltmove=30,-20&timeout=15","camera=1&continuouspantiltmove=0,0"]', 'another channel stops the move on the old one first');
+    }
+
     console.log('Gallery');
     await ev(`location.hash = '#design'`);
     await until(`document.querySelectorAll('#side a').length > 20 && document.querySelector('#side [aria-current]')?.textContent === 'Design'`, 'the list at the left');

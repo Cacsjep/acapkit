@@ -186,6 +186,11 @@ export async function run(dirArg, args) {
       await sleep(1000);
       console.log('files after: ' + (await ev(`${F}.files.map((f) => f.name + ' ' + f.size).join(', ') || 'none'`)));
     }
+    // Pan, tilt, zoom over the picture: what this camera offers. A fixed camera says "PTZ disabled", which is the state "none".
+    if (await ev(`!!document.getElementById('ptz')`)) {
+      for (let i = 0; i < 40 && (await ev(`document.getElementById('ptz').state`)) === 'reading'; i++) await sleep(250);
+      console.log('ptz: ' + (await ev(`(() => { const p = document.getElementById('ptz'); return p.state + ' ' + JSON.stringify(p.info) + ', drawn ' + p.offsetWidth + ' px wide'; })()`)));
+    }
     // A folder on the SD card: how the card stands, and when it is ready a file there and back.
     if (await ev(`!!document.querySelector('ak-files#card')`)) {
       const C = `document.querySelector('ak-files#card')`;

@@ -21,9 +21,10 @@ on a real one:
 | Settings | `ak-params` | `acapkit-data` (`Settings`) |
 | The user's files, in the app's folder or on the SD card | `ak-files` | `acapkit-data` (`Files`), `acapkit-storage` |
 | Drawing into the video | | `acapkit-axo` (layers), `acapkit-cairo`, `acapkit-vdo` |
+| Pan, tilt, zoom | `ak-ptz` | |
 | About and log | `ak-status`, `ak-log` | |
 
-Not built yet: camera parameters, PTZ, schedules. `SPEC.md` says what is planned; `reference/` holds what is known about the
+Not built yet: camera parameters. `SPEC.md` says what is planned; `reference/` holds what is known about the
 platform, with sources and measurements.
 
 ```

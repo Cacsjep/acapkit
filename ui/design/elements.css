@@ -347,6 +347,35 @@
   ak-split[disabled] > .ak-bar { cursor: default; }
   ak-split[disabled] > .ak-bar > i { opacity: 0; }
 
+  /* Pan, tilt, zoom. On a page: a pad and a column in the strip colour with discs in them. Over a
+     picture: the same shapes on a dark plate, quiet until used. */
+  ak-ptz { --pz: calc(var(--ctl-s) - 4px); display: inline-flex; align-items: flex-end; gap: 6px; color: var(--text); touch-action: none; user-select: none; -webkit-user-select: none; }
+  ak-ptz:not([data-state='ready']) { display: none; }
+  ak-ptz button { display: grid; place-items: center; width: var(--pz); height: var(--pz); padding: 0; border: 0; border-radius: 50%; background: none; color: var(--sec); cursor: pointer; transition: background var(--t1) var(--ease), color var(--t1) var(--ease), transform var(--t1) var(--ease-spring); }
+  ak-ptz button svg { width: 20px; height: 20px; }
+  ak-ptz button:hover:not(:disabled) { background: var(--field); color: var(--text); }
+  ak-ptz button:active:not(:disabled) { transform: scale(0.92); }
+  ak-ptz button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+  ak-ptz button:disabled { opacity: 0.4; cursor: default; }
+  .ak-pad { position: relative; flex: none; width: calc(var(--pz) * 3 + 6px); height: calc(var(--pz) * 3 + 6px); border-radius: 50%; background: var(--label); }
+  .ak-pad .ak-dir, .ak-pad .ak-mid { position: absolute; }
+  .ak-pad [data-dir='up'] { top: 3px; left: calc(var(--pz) + 3px); rotate: 180deg; }
+  .ak-pad [data-dir='right'] { right: 3px; top: calc(var(--pz) + 3px); rotate: 270deg; }
+  .ak-pad [data-dir='down'] { bottom: 3px; left: calc(var(--pz) + 3px); }
+  .ak-pad [data-dir='left'] { left: 3px; top: calc(var(--pz) + 3px); rotate: 90deg; }
+  .ak-pad .ak-mid { left: calc(var(--pz) + 3px); top: calc(var(--pz) + 3px); background: var(--field); }
+  .ak-pad .ak-dir[aria-pressed='true'] { background: var(--on-bg); color: var(--on-fg); }
+  .ak-pside { display: flex; flex-direction: column; gap: 2px; padding: 3px; border-radius: calc(var(--pz) / 2 + 3px); background: var(--label); }
+  .ak-pside ak-menu .pill { width: var(--pz); min-width: 0; height: var(--pz); padding: 0; background: none; color: var(--sec); }
+  .ak-pside ak-menu .pill:hover:not(:disabled), .ak-pside ak-menu .pill[aria-expanded='true'] { background: var(--field); color: var(--text); }
+  ak-ptz[over] { position: absolute; left: 10px; bottom: 10px; z-index: 3; color: #fff; opacity: 0.7; pointer-events: auto; transition: opacity var(--t1) var(--ease); }
+  ak-ptz[over]:hover, ak-ptz[over]:focus-within, ak-ptz[over][data-moving] { opacity: 1; }
+  ak-ptz[over] .ak-pad, ak-ptz[over] .ak-pside { background: rgba(0, 0, 0, 0.6); }
+  ak-ptz[over] button, ak-ptz[over] .ak-pside ak-menu .pill { color: #fff; }
+  ak-ptz[over] .ak-pad .ak-mid { background: none; }
+  ak-ptz[over] button:hover:not(:disabled), ak-ptz[over] .ak-pside ak-menu .pill:hover:not(:disabled), ak-ptz[over] .ak-pside ak-menu .pill[aria-expanded='true'] { background: rgba(255, 255, 255, 0.16); color: #fff; }
+  ak-ptz[over] .ak-pad .ak-dir[aria-pressed='true'] { background: rgba(255, 255, 255, 0.16); color: var(--accent); }
+
   /* Controls at the end of a strip sit in a pocket. The element itself is the pocket; its face is
      a pill in the field colour. A page writes nothing for this: a control as a row's last child is enough. */
   .row > :is(ak-select, ak-field, ak-number, ak-color, ak-date, ak-switch, ak-check, ak-slider, ak-menu):last-child { flex: none; align-self: stretch; flex-direction: row; align-items: center; gap: 0; width: auto; max-width: none; padding: 0 5px; border-radius: calc(var(--row) / 2) 0 0 calc(var(--row) / 2); background: var(--panel); }

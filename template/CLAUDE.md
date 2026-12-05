@@ -74,7 +74,8 @@ node acapkit/tools/acap.mjs site .                         the website into buil
 - A page: plain HTML, CSS and modules in `page/`. Paths are relative: `../api/view/...`.
 - Every control comes from the kit. Read `acapkit/docs/llms.txt` first: it lists each tag with an
   example (`<ak-switch>`, `<ak-select>`, `<ak-field>`, `<ak-number>`, `<ak-slider>`, `<ak-seg>`,
-  `<ak-tabs>`, `<ak-menu>`, `<ak-dialog>`, `<ak-empty>`, `<ak-banner>`, `<ak-event-picker>` ...)
+  `<ak-tabs>`, `<ak-menu>`, `<ak-dialog>`, `<ak-empty>`, `<ak-banner>`, `<ak-event-picker>`,
+  `<ak-ptz>` ...)
   and the helpers of `./kit/kit.js` (`get`, `send`, `watch`, `toast`, `confirmDialog`, `data-tip`,
   `data-confirm`). Exact attributes and events: `acapkit/docs/components.json`. Do not build a
   control by hand that the kit has; if one is missing, add it to the kit.

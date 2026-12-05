@@ -52,3 +52,4 @@ table.api td:nth-child(2) { font-family: var(--mono); letter-spacing: 0; color: 
 .idea { margin: 14px 0; }
 .demo.rules { margin-top: 14px; }
 .demo.rules > header { padding-bottom: 10px; }
+.stage > .picture { position: relative; min-height: 240px; border-radius: var(--r); background: linear-gradient(160deg, #31455a, #1b2a38 55%, #3a3324); }

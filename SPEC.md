@@ -206,11 +206,11 @@ property. Every control reports with a `change` event whose detail is the new va
 
 ### 5.2 Camera components
 
-*Built, December 2026:* `ak-event-picker`, `ak-event-log`, `ak-live`, `ak-draw`, `ak-params`, `ak-log`, `ak-files`, `ak-status`. Each
+*Built, December 2026:* `ak-event-picker`, `ak-event-log`, `ak-live`, `ak-draw`, `ak-params`, `ak-log`, `ak-files`, `ak-status`, `ak-ptz`. Each
 is in the gallery with every state and fake data, described in `docs/components.json`, and checked
 by `uicheck`; `ak-event-picker`, `ak-event-log`, `ak-live`, `ak-params`, `ak-log`, `ak-files` and `ak-status` are also checked on the
 dev camera by `camcheck`. `ak-params` has the kinds text, number, flag and choice; colour and time wait for `ak-color` and `ak-date`. It keeps its values in the app's own file, not in the camera's parameters (`acapkit-param` is not built). `ak-files` works on a folder of the app's data folder; the SD card and network shares wait for `acapkit-storage`. `ak-source` is not needed as a tag: `ak-live` asks the camera for its sizes and codecs itself. *Still to build:*
-`ak-ptz`, `ak-schedule`, and the crate `acapkit-param`. `acapkit-storage` (SD card and network
+Not built: the crate `acapkit-param`. `ak-schedule` was dropped: no app needs it. `ak-ptz` speaks to the camera's own address from the page and needs no crate; the dev camera is a fixed one, so on a camera only its state "no PTZ" was seen, and moving was checked against fake answers. `acapkit-storage` (SD card and network
 share) is built and was used with a real card in the dev camera; the network share was not tried. The overlay crates
 `acapkit-vdo` (streams and sizes), `acapkit-cairo` (drawing) and `acapkit-axo` (overlays, and layers
 that follow the streams) are built and were seen in the video of the dev camera; drawing with the
@@ -228,9 +228,8 @@ Each row is a pair: the tag, the crate that serves it, and the lowest user level
 | `ak-params` | A form from a schema: text, number, flag, choice, colour, time, line, area. Saves by itself. | `acapkit-param`, `acapkit-data` | admin |
 | `ak-log` | Lines with time and level, follows the end, search; the app's own log or the camera's system log | `acapkit-vapix` | admin |
 | `ak-files` | Browse, upload in pieces, rename, delete; app data or SD card | `acapkit-storage` | admin |
-| `ak-ptz` | Hold to move, zoom, home, presets | `acapkit-vapix` | operator |
+| `ak-ptz` | Hold to move, zoom, home, presets. Alone or over the picture of `ak-live` | none: the camera's own address | operator |
 | `ak-status` | Device, firmware, app version, what is missing and why (from `api/info`) | `acapkit-http` | viewer |
-| `ak-schedule` | Weekly times | none | admin |
 
 Later, when a second app needs them: I/O ports, privacy masks, overlay text and image editor.
 

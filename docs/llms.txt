@@ -422,6 +422,24 @@ Events: statechange, sourcechange, stats, resize, snapshot, error.
 Route: WS /rtsp-over-websocket answers The camera's own stream endpoint, with the browser's login. Not a route of the app.
 Route: GET /axis-cgi/mjpg/video.cgi answers The camera's own MJPEG stream, used when the first way cannot work.
 
+### <ak-ptz>
+
+Pan, tilt and zoom of a camera: a pad that moves while it is held, zoom, the home position and the presets. It shows only what the camera offers and nothing at all on a camera without PTZ.
+
+Level: operator. Crate: none.
+
+```html
+<ak-live><ak-ptz slot="overlay" over></ak-ptz></ak-live>
+```
+
+Attributes: src (string), channel (number), speed (number), over (boolean), disabled (boolean), label (string).
+Properties: info, state, moving, channel, speed.
+Methods: move(pan, tilt), stop(), zoom(sign), home(), preset(name), reload().
+Events: ready, command, error.
+Route: GET /axis-cgi/com/ptz.cgi?camera=<n>&info=1 answers The camera's own: the commands this channel knows, as text. "Error: PTZ disabled" means no PTZ here.
+Route: GET /axis-cgi/com/ptz.cgi?camera=<n>&query=presetposcam answers The presets, one line "presetposno<i>=<name>" each.
+Route: GET /axis-cgi/com/ptz.cgi?camera=<n>&continuouspantiltmove=<x>,<y>&timeout=15 answers Starts a move (x, y from -100 to 100); 0,0 stops it. Also rzoom=<steps>, move=home, gotoserverpresetname=<name>.
+
 ### <ak-draw>
 
 Shapes over a picture: points, lines with a direction, rectangles and polygons. The user draws, moves and reshapes them; an app reads them as fractions of the picture, or only shows them.

@@ -15,7 +15,7 @@
         <h1>Event picker on a camera</h1>
         <p class="sec">The picker reads <code>api/op/events</code>, which needs an operator. The rows below show which of the app's levels your user reaches.</p>
         <div class="cap">Live</div>
-        <ak-live id="live" resolutions="camera" codecs="camera" resolution="1280x720"></ak-live>
+        <ak-live id="live" resolutions="camera" codecs="camera" resolution="1280x720"><ak-ptz id="ptz" slot="overlay" over></ak-ptz></ak-live>
         <p class="hint" id="livesaid"></p>
         <div class="group">
           <div class="row"><span class="grow"><span class="title">Mark in the video</span><span class="sub">A square in the middle, drawn by the app on every stream</span></span><ak-switch id="mark" label="Mark in the video"></ak-switch></div>

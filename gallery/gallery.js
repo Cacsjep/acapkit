@@ -7,8 +7,9 @@ import { fakeInfo } from '../ui/fake/info.js';
 import { fakeSettings } from '../ui/fake/settings.js';
 import { fakeLog } from '../ui/fake/log.js';
 import { fakeFiles } from '../ui/fake/files.js';
+import { fakePtz } from '../ui/fake/ptz.js';
 
-setFake(async (method, path, data) => (await fakeEvents(method, path, data)) ?? (await fakeInfo(method, path, data)) ?? (await fakeSettings(method, path, data)) ?? (await fakeLog(method, path, data)) ?? fakeFiles(method, path, data));
+setFake(async (method, path, data) => (await fakeEvents(method, path, data)) ?? (await fakePtz(method, path)) ?? (await fakeInfo(method, path, data)) ?? (await fakeSettings(method, path, data)) ?? (await fakeLog(method, path, data)) ?? fakeFiles(method, path, data));
 
 // The states shown per tag. `html` is what an app would write; it is shown as code and run as is.
 const RES = '<option value="2160">3840 x 2160</option><option value="1080">1920 x 1080</option><option value="720">1280 x 720</option><option value="480" disabled>640 x 480</option>';
@@ -101,6 +102,13 @@ const demos = {
     { title: 'Four kinds', html: '<div class="grow stack"><ak-banner>A new version of the app is available.</ak-banner><ak-banner kind="ok">The licence is valid until the end of next year.</ak-banner><ak-banner kind="warn" closable>The SD card is almost full. <button class="pill tiny">Open storage</button></ak-banner><ak-banner kind="bad">The camera is not reachable. Trying again.</ak-banner></div>' },
   ],
   'ak-theme': [{ title: 'Dark and light', note: 'Remembers the choice in this browser.', html: '<ak-theme store="acapkit.theme"></ak-theme>' }],
+  'ak-ptz': [
+    { title: 'Everything the camera offers', note: 'Hold an arrow: one move goes out, and one stop when you let go. With the focus inside, the arrow keys, + and -, and Home work too.', html: '<ak-ptz src="fake/ptz"></ak-ptz>' },
+    { title: 'Over a picture', note: 'With the attribute over it lies at the bottom left on a dark plate, quiet until it is used. In an app: in the overlay slot of ak-live.', html: '<div class="grow tall picture"><ak-ptz over src="fake/ptz"></ak-ptz></div>' },
+    { title: 'Zoom only, without presets, compact, disabled', html: '<ak-ptz src="fake/ptz-zoom"></ak-ptz><ak-ptz src="fake/ptz-plain"></ak-ptz><ak-ptz src="fake/ptz" density="compact"></ak-ptz><ak-ptz src="fake/ptz" disabled></ak-ptz>' },
+    { title: 'No PTZ, and a camera that does not answer', note: 'Both show nothing: something a camera cannot do is a state, not an error. The page reads the state when it wants to say so.', html: '<ak-ptz src="fake/ptz-none"></ak-ptz><ak-ptz src="fake/ptz-error"></ak-ptz><span class="sec" id="ptz-none">Nothing is drawn here.</span>' },
+    { title: 'A camera that refuses', note: 'Somebody else controls it: each command fails with the sentence of the camera.', html: '<ak-ptz src="fake/ptz-refuse"></ak-ptz>' },
+  ],
   'ak-status': [
     { title: 'Everything present', html: '<ak-status class="grow" src="fake/info" device="fake/device"></ak-status>' },
     { title: 'Something missing', note: 'Each with the reason the app gave.', html: '<ak-status class="grow" src="fake/info-missing" device="fake/device"></ak-status>' },
@@ -343,6 +351,10 @@ document.addEventListener('select', (e) => {
 document.addEventListener('close', (e) => {
   const out = e.target.closest?.('.stage')?.querySelector(':scope > output');
   if (out && e.target.localName === 'ak-dialog') out.textContent = 'close: ' + JSON.stringify(e.detail);
+});
+document.addEventListener('command', (e) => {
+  const out = e.target.closest?.('.stage')?.querySelector(':scope > output');
+  if (out) out.textContent = 'command: ' + JSON.stringify(e.detail);
 });
 document.addEventListener('statechange', (e) => {
   const out = e.target.closest?.('.stage')?.querySelector(':scope > output');
