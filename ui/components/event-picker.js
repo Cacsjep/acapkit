@@ -226,7 +226,7 @@ export class EventPicker extends Base {
     ],
     states: ['nothing chosen', 'chosen', 'chosen with key values', 'reading', 'no events', 'no match', 'could not be read', 'not allowed', 'disabled', 'insight of an event', 'insight with the event live', 'live not connected'],
     keyboard: 'Enter or Space opens. In the dialog: type to search, Arrow keys move, Enter chooses, Shift+Enter shows the insight of the marked event, Escape closes or goes one step back. Focus stays in the dialog and returns to where it came from.',
-    example: '<ak-event-picker src="api/op/events" keys></ak-event-picker>',
+    example: '<ak-event-picker src="../api/op/events" keys></ak-event-picker>',
   };
 
   static observedAttributes = ['value', 'src', 'keys', 'only', 'placeholder', 'label', 'disabled', 'no-insight', 'no-live'];

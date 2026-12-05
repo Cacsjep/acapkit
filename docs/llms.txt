@@ -14,16 +14,16 @@ Do not set up a build, a manifest, a workflow or a website by hand: the kit has 
 ## Use in a page
 
 ```html
-<link rel="stylesheet" href="acapkit/ui/design/kit.css">
-<script type="module" src="acapkit/ui/kit.js"></script>
+<link rel="stylesheet" href="kit/design/kit.css">
+<script type="module" src="app.js"></script>
 ```
 
 ## Rules an app must keep
 
 - Nothing is loaded from another host. No inline scripts: the camera forbids them.
-- Read from the backend with get() from acapkit/ui/kit.js, never with a bare fetch.
+- Read from the backend with get() from "./kit/kit.js" (the build puts the ui/ of the kit beside the pages as kit/), never with a bare fetch.
 - Attributes configure a tag, properties and methods drive it, DOM events report.
-- Paths are relative to the page: "api/op/..." for an operator, "api/admin/..." for an administrator, "api/view/..." for a viewer.
+- Paths are relative to the page, which lies in ui/: "../api/op/..." for an operator, "../api/admin/..." for an administrator, "../api/view/..." for a viewer.
 
 ## Components
 
@@ -515,7 +515,7 @@ Lets the user choose one of the camera's events, and optionally values of its ke
 Level: operator. Crate: acapkit-event.
 
 ```html
-<ak-event-picker src="api/op/events" keys></ak-event-picker>
+<ak-event-picker src="../api/op/events" keys></ak-event-picker>
 ```
 
 Attributes: value (string), src (string), keys (boolean), only ("state" | "pulse"), placeholder (string), label (string), disabled (boolean), no-insight (boolean), no-live (boolean).
@@ -552,7 +552,7 @@ Each is added to Cargo.toml as `acapkit-<name> = { path = "acapkit/crates/acapki
 - `acapkit-data`: What an app keeps: files in its data folder written safely, settings with a form, and files the user brings.
 - `acapkit-datahub`: The Device Data Hub of AXIS OS: topics that apps and the device write to and read from, such as the scene metadata. Needs: AXIS OS 12.11 (`"minOs": "12.11"`), and `.data_hub()` or `.data_hub_topic(name, readers)` on the App.
 - `acapkit-dl`: Opens camera libraries at run time, never linked.
-- `acapkit-event`: The camera's events: the list for the event picker.
+- `acapkit-event`: The camera's events: the app's own declared and sent, others subscribed to, and the list for the event picker. Needs: nothing to declare, send and subscribe; the list of the events of the camera for `<ak-event-picker>` goes through `acapkit-vapix` and needs its entry.
 - `acapkit-glib`: The one GLib main loop, and what GLib-based camera libraries hand back.
 - `acapkit-http`: The local HTTP server of a camera app: routes with user levels, pages, no caching.
 - `acapkit-json`: JSON text written by hand.

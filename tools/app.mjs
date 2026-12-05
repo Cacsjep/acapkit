@@ -124,7 +124,7 @@ export async function build(dirArg) {
   console.log('== sources into the build container');
   ensureBuilder(c.image);
   docker(['exec', BUILDER, 'bash', '-c', 'rm -rf /src && mkdir -p /src']);
-  execSync(`tar -c --exclude=.git --exclude=target --exclude=out --exclude=node_modules --exclude=build --exclude=camera.env -C "${project}" . | docker exec -i ${BUILDER} tar x -C /src`, { stdio: ['ignore', 'inherit', 'inherit'], env: { ...process.env, MSYS_NO_PATHCONV: '1' } });
+  execSync(`tar -c --exclude=.git --exclude=target --exclude=out --exclude=node_modules --exclude=build --exclude=camera.env --exclude=camera-users.env --exclude=.env -C "${project}" . | docker exec -i ${BUILDER} tar x -C /src`, { stdio: ['ignore', 'inherit', 'inherit'], env: { ...process.env, MSYS_NO_PATHCONV: '1' } });
 
   console.log('== tests, and the route table of the app');
   // Crates are downloaded once and kept in a volume. A project without Cargo.lock gets one, and it is copied back to be committed.

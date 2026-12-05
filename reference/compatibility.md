@@ -36,7 +36,7 @@ How to read it:
 | `acapkit-json`, `acapkit-sys`, `acapkit-assets`, `acapkit-dl` | none | none | | any | 12.11 |
 | `acapkit-glib` | `libglib-2.0.so.0` | none | | not known | 12.11 |
 | `acapkit-vapix` | `libgio-2.0.so.0` | `resources.dbus.requiredMethods`: `com.axis.HTTPConf1.VAPIXServiceAccounts1.GetCredentials` | `.dbus(acapkit_vapix::DBUS_METHOD)` | VAPIX service account for apps: AXIS OS 11.x, exact version not known | 12.11 |
-| `acapkit-event` | `libaxevent.so.1`, `libglib-2.0.so.0` | none for declaring, sending and subscribing. Listing the camera's events goes through `acapkit-vapix` and needs its entry | | not known | 12.11 |
+| `acapkit-event` | `libaxevent.so.1`, `libglib-2.0.so.0` | none for declaring, sending and subscribing. Listing the camera's events goes through `acapkit-vapix` and needs its entry | `.dbus(acapkit_vapix::DBUS_METHOD)` for the list | not known | 12.11 |
 | `acapkit-param` | `libaxparameter.so.1` | none to use it. `acapPackageConf.configuration.paramConfig` to have parameters made at install | `.param(name, default, type)` | not known | 12.11 |
 | `acapkit-storage` | `libaxstorage.so.1`, `libglib-2.0.so.0` | `resources.linux.user.groups`: `storage` | `.group("storage")` | not known | 12.11, SD card. Network share **not tried** |
 | `acapkit-vdo` | `libvdostream.so.1`, `libglib-2.0.so.0`, `libgobject-2.0.so.0` | none | | not known | 12.11 |

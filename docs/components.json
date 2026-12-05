@@ -2663,7 +2663,7 @@
         "live not connected"
       ],
       "keyboard": "Enter or Space opens. In the dialog: type to search, Arrow keys move, Enter chooses, Shift+Enter shows the insight of the marked event, Escape closes or goes one step back. Focus stays in the dialog and returns to where it came from.",
-      "example": "<ak-event-picker src=\"api/op/events\" keys></ak-event-picker>"
+      "example": "<ak-event-picker src=\"../api/op/events\" keys></ak-event-picker>"
     }
   ]
 }
