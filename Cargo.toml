@@ -19,6 +19,9 @@ acapkit-assets = { path = "crates/acapkit-assets" }
 acapkit-vapix = { path = "crates/acapkit-vapix" }
 acapkit-event = { path = "crates/acapkit-event" }
 acapkit-data = { path = "crates/acapkit-data" }
+acapkit-vdo = { path = "crates/acapkit-vdo" }
+acapkit-cairo = { path = "crates/acapkit-cairo" }
+acapkit-axo = { path = "crates/acapkit-axo" }
 
 # The profile of every camera binary: small and fast, and a panic ends the process so that the
 # camera restarts the app.

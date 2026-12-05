@@ -17,6 +17,9 @@
         <div class="cap">Live</div>
         <ak-live id="live" resolutions="camera" codecs="camera" resolution="1280x720"></ak-live>
         <p class="hint" id="livesaid"></p>
+        <div class="group">
+          <div class="row"><span class="grow"><span class="title">Mark in the video</span><span class="sub">A square in the middle, drawn by the app on every stream</span></span><ak-switch id="mark" label="Mark in the video"></ak-switch></div>
+        </div>
         <div class="cap">Trigger</div>
         <div class="group">
           <div class="row"><span class="grow"><span class="title">Event</span><span class="sub">With key values and insight</span></span><ak-event-picker id="picker" src="../api/op/events" keys label="Trigger"></ak-event-picker></div>

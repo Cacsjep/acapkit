@@ -82,6 +82,7 @@ function manifest(c, described) {
     resources.dbus ||= {};
     resources.dbus.requiredMethods = [...new Set([...(resources.dbus.requiredMethods || []), ...described.dbus])];
   }
+  if (described.overlay) resources.overlay = { enabled: true };
   return {
     schemaVersion: '2.2.0',
     ...(Object.keys(resources).length ? { resources } : {}),

@@ -92,6 +92,22 @@ export async function run(dirArg, args) {
       console.log('live: ' + (await ev(`${live}.state + ' ' + ${live}.error`)));
       await sleep(3500);
       console.log('live figures: ' + JSON.stringify(await ev(`${live}.stats`)));
+      // Overlays the app draws: the colour in the middle of the picture before and after the demo
+      // mark is switched on, and at the badge top left. The picture is the stream as the browser got it.
+      if (await ev(`fetch('../api/view/overlays', { cache: 'no-store' }).then((r) => r.ok, () => false)`)) {
+        const colour = (x, y) => ev(`${live}.snapshot().then((b) => createImageBitmap(b)).then((bmp) => { const c = document.createElement('canvas'); c.width = bmp.width; c.height = bmp.height; const g = c.getContext('2d'); g.drawImage(bmp, 0, 0); const d = g.getImageData(Math.round(bmp.width * ${x}), Math.round(bmp.height * ${y}), 1, 1).data; return 'rgb ' + d[0] + ' ' + d[1] + ' ' + d[2]; }, (e) => 'failed: ' + e.message)`);
+        const said = () => ev(`fetch('../api/view/overlays', { cache: 'no-store' }).then((r) => r.text())`);
+        console.log('overlays: ' + (await said()));
+        console.log('middle without the mark: ' + (await colour(0.5, 0.5)) + ' / in the badge (left end): ' + (await colour(0.03, 0.0775)));
+        await ev(`fetch('../api/op/demo/mark?on=true', { method: 'POST' }).then((r) => r.status)`);
+        await sleep(2000);
+        console.log('middle with the mark (magenta is 255 0 255): ' + (await colour(0.5, 0.5)) + ' / just outside it: ' + (await colour(0.5, 0.58)));
+        console.log('overlays: ' + (await said()));
+        await shot(app.name + '-overlay');
+        await ev(`fetch('../api/op/demo/mark?on=false', { method: 'POST' }).then((r) => r.status)`);
+        await sleep(1500);
+        console.log('middle after hiding it: ' + (await colour(0.5, 0.5)));
+      }
       console.log('live size: ' + JSON.stringify(await ev(`${live}.size`)));
       await ev(`${live}.shadowRoot.querySelector('[data-do=source]').click()`);
       await sleep(400);

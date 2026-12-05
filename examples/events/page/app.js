@@ -40,3 +40,8 @@ document.getElementById('pulse').addEventListener('click', () => {
     (e) => { said.textContent = e.message; },
   );
 });
+
+// The demo mark: the app draws it into the video itself, so it shows in the live view above.
+document.getElementById('mark').addEventListener('change', (e) => {
+  send('POST', `../api/op/demo/mark?on=${e.detail}`).catch((err) => { said.textContent = err.message; });
+});

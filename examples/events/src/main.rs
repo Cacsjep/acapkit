@@ -16,8 +16,11 @@
 //!   GET  api/view/settings     the settings, to look at
 //!   GET  api/admin/settings    the settings, for <ak-params>
 //!   PUT  api/admin/settings    changes settings
+//!   GET  api/view/overlays     what the overlays are doing
+//!   POST api/op/demo/mark      shows (on=true) or hides the demo mark in the middle of the video
 //!   GET  api/admin/files       the user's files, for <ak-files>; PUT, POST and DELETE change them
 
+use acapkit_axo::{Layer, Layers};
 use acapkit_data::{Field, Files, Folder, Limits, Settings};
 use acapkit_event::{Events, Source};
 use acapkit_http::{document, error, ok, App, Level};
@@ -34,7 +37,7 @@ const STAND_IN: &str = include_str!("events.json");
 /// What the user can set. The form on the page is built from this list.
 fn fields() -> Vec<Field> {
     vec![
-        Field::text("note", "Note").hint("Kept on the camera, in the app's data folder").max(60),
+        Field::text("note", "Note").hint("Shown in the video, top left, on every stream").max(60),
         Field::number("step", "Pulse step", 1.0, 10.0).hint("How far the demo pulse counts on each time").default(1.0),
         Field::choice("tone", "Tone", &[("calm", "Calm"), ("busy", "Busy")]).group("More"),
         Field::flag("loud", "Write each pulse to the log").group("More"),
@@ -84,7 +87,33 @@ fn main() {
     let settings = Arc::new(settings);
     let for_pulse = settings.clone();
 
+    // Overlays: a badge with the note of the settings, and a mark that a route shows and hides.
+    // Both are placed as fractions of the picture, so they are at the same place in every stream.
+    let layers = Layers::open(1).map_err(|why| missing.push(("overlays".to_string(), format!("Nothing is drawn into the video: {why}")))).ok().map(Arc::new);
+    let mark = layers.as_ref().map(|layers| {
+        let for_badge = settings.clone();
+        let badge = layers.add(Layer::at(0.02, 0.04).size(0.34, 0.075).z(1), move |c, w, h| {
+            let note = for_badge.text("note");
+            c.hex("#000000a0");
+            c.round_rect(0.0, 0.0, w, h, h / 2.0);
+            c.fill();
+            c.hex("#ffffff");
+            c.text_in(h * 0.4, 0.0, w - h * 0.8, h, h * 0.5, true, if note.is_empty() { "acapkit" } else { &note });
+        });
+        // The note is read when the badge is drawn: after a change it is drawn again.
+        settings.on_change(move |_| badge.redraw());
+        let mark = layers.add(Layer::at(0.5, 0.5).size(0.1, 0.1).anchor(0.5, 0.5).z(2), |c, w, h| {
+            c.hex("#ff00ff");
+            c.rect(0.0, 0.0, w, h);
+            c.fill();
+        });
+        mark.show(false);
+        mark
+    });
+    let for_status = layers.clone();
+
     let app = App::new("akevents", env!("CARGO_PKG_VERSION"), 2731)
+        .overlay()
         .dbus(acapkit_vapix::DBUS_METHOD)
         .pages(Level::Viewer, PAGES)
         .info(missing)
@@ -112,6 +141,22 @@ fn main() {
             match pulse.send(&[("count", n.into())]) {
                 Ok(()) => document(format!("{{\"count\":{n}}}")),
                 Err(why) => error(502, &format!("The event was not sent: {why}")),
+            }
+        });
+    let app = app
+        .get(Level::Viewer, "overlays", "Says what the overlays are doing: the streams, how many overlays there are, and what went wrong last.", move |_, _| match &for_status {
+            None => error(503, "Nothing is drawn into the video on this device"),
+            Some(layers) => {
+                let s = layers.status();
+                let streams: Vec<String> = s.streams.iter().map(|(id, w, h)| format!("{{\"id\":{id},\"width\":{w},\"height\":{h}}}")).collect();
+                document(format!("{{\"streams\":{},\"overlays\":{},\"error\":{}}}", json::list(&streams), s.overlays, s.error.as_deref().map(json::string).unwrap_or("null".into())))
+            }
+        })
+        .post(Level::Operator, "demo/mark", "Shows (on=true) or hides the demo mark, a square in the middle of the video.", move |r, _| match &mark {
+            None => error(503, "Nothing is drawn into the video on this device"),
+            Some(mark) => {
+                mark.show(r.param("on").as_deref() == Some("true"));
+                ok()
             }
         });
     // The two routes behind <ak-event-picker>: the list, and one event live.

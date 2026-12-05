@@ -1,0 +1,9 @@
+[package]
+name = "acapkit-cairo"
+description = "Drawing with the camera's cairo: shapes and text into a picture of pixels, for overlays."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+acapkit-dl.workspace = true

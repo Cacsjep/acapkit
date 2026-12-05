@@ -1,0 +1,11 @@
+[package]
+name = "acapkit-axo"
+description = "Overlays in the camera's video: layers placed as fractions of the picture, drawn with cairo, on every stream."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+acapkit-dl.workspace = true
+acapkit-vdo.workspace = true
+acapkit-cairo.workspace = true

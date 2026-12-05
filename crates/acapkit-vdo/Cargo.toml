@@ -1,0 +1,9 @@
+[package]
+name = "acapkit-vdo"
+description = "What the camera's video system knows: the streams that run and the sizes of a channel."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+acapkit-dl.workspace = true

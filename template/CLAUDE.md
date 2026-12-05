@@ -54,6 +54,12 @@ node acapkit/tools/acap.mjs site .                         the website into buil
   with `acapkit_data::file_routes(app, Level::Viewer, Level::Admin, files)`, and `<ak-files
   src="../api/admin/files">` on the page. `files.path(name)` is where a file lies;
   `files.on_change(..)` tells when the user changed something.
+- Drawing into the video: `acapkit-axo`. `Layers::open(1)` once, then
+  `layers.add(Layer::at(0.02, 0.04).size(0.3, 0.08), |c, w, h| { ... })` with a closure that draws
+  in pixels of its own size (`c.round_rect`, `c.fill`, `c.text_in`, colours with `c.hex("#rrggbbaa")`).
+  Places and sizes are fractions of the picture, so a layer is at the same place in every stream.
+  `handle.redraw()` after its content changed, `handle.place(x, y)` to move it, `handle.show(false)`
+  to hide it. Add `.overlay()` to the `App`, and the crate to `Cargo.toml` like the others.
 - The app's log on a page: `<ak-log app="__NAME__">`. The app writes with `eprintln!`; only an
   administrator may read it.
 - Live video: `<ak-live resolutions="camera" codecs="camera">` asks the camera which sizes and

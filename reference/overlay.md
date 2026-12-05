@@ -12,6 +12,26 @@ Every measured number here comes from one device: AXIS P3265-V, ARTPEC-8, 4 x Co
 AXIS OS 12.11 (video_acap/docs/poc-results.md:3, :56; interstream/docs/poc-results.md:3). Nothing
 is known about other chips (video_acap/README.md:157).
 
+## 0. What the kit has for this, and what was measured with it
+
+`acapkit-axo` holds the binding of section 2 to 8 (CPU buffers only) and `Layers`: a layer has a
+place and a size as fractions of the picture and a closure that draws it with `acapkit-cairo`; one
+thread asks `acapkit-vdo` for the streams twice a second and keeps one overlay per layer and
+stream, by stream id, sized for that stream. `App::overlay()` makes the build write
+`resources.overlay.enabled` into the manifest.
+
+Measured with the example app on the dev camera (AXIS P3265-V, AXIS OS 12.11, December 2026):
+
+- With a 1920x1080 stream of another client and the page's own 1280x720 stream running, the two
+  layers gave four overlays, and `error` stayed empty.
+- The picture the browser decoded showed the layers: the middle of the picture was grey
+  (116 116 116), with the mark shown it was 255 40 255 (drawn as #ff00ff, then through H.264), a
+  little below the mark still grey, and grey again 1.5 s after the mark was hidden. The badge's
+  dark fill was there at its left end (45 45 45).
+- A layer was in the picture within two seconds of being shown; the exact delay was not measured.
+- cairo's text writes "Fontconfig error: No writable cache directories" into the app's log, once
+  per first use. The text is drawn all the same. Not looked into further.
+
 ## 1. Two different things called "overlay"
 
 | | axoverlay2 (library) | The camera's overlay API (VAPIX) |
