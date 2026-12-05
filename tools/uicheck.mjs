@@ -688,6 +688,21 @@ ${complaints}`); }
     await ev(`${F(0)}.scrollIntoView({ block: 'center' })`);
     await shot('files');
 
+    console.log('Gallery');
+    await ev(`location.hash = '#design'`);
+    await until(`document.querySelectorAll('#side a').length > 20 && document.querySelector('#side [aria-current]')?.textContent === 'Design'`, 'the list at the left');
+    await click(`[...document.querySelectorAll('#side a')].find((a) => a.textContent === 'ak-select')`);
+    await until(`location.hash === '#elements/ak-select' && document.querySelector('#side [aria-current]')?.textContent === 'ak-select' && Math.abs(document.getElementById('el-ak-select').getBoundingClientRect().top - document.querySelector('.scroll').getBoundingClientRect().top) < 120`, 'the jump to an element');
+    check(true, 'the list at the left jumps to an element and marks it');
+    await click(`[...document.querySelectorAll('#side a')].find((a) => a.textContent === 'ak-files')`);
+    await until(`location.hash === '#ak-files' && !!document.querySelector('ak-files [data-do=add]')`, 'the jump to a component');
+    check(await ev(`document.querySelector('#side [aria-current]').textContent === 'ak-files'`), 'and to a component');
+    check(await ev(`(() => { const b = document.querySelector('ak-files [data-do=add]'); const r = b.getBoundingClientRect(); const t = document.createRange(); t.selectNodeContents(b); const x = t.getBoundingClientRect(); return r.right - x.right >= 10 && x.left - r.left >= 10; })()`), 'a button in a row keeps its padding on both sides');
+    await ev(`location.hash = '#elements/ak-switch'`);
+    await until(`!!document.querySelector('#el-ak-switch ak-switch .ak-mark')`, 'the switches');
+    check(await ev(`(() => { const r = document.querySelector('#el-ak-switch ak-switch .ak-mark').getBoundingClientRect(); return r.height === 20 && r.width === 36; })()`), 'a switch is 36 by 20 at the default density');
+    await shot('gallery-side');
+
     check(trouble.length === 0, 'no errors in the console' + (trouble.length ? ': ' + trouble.join(' | ') : ''));
     check(outside.length === 0, 'nothing was loaded from another host' + (outside.length ? ': ' + outside.join(', ') : ''));
   } catch (e) {

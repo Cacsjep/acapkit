@@ -52,7 +52,7 @@
 
   /* Pills: the button of the design. */
   .pill {
-    height: var(--ctl); min-width: var(--ctl); box-sizing: border-box; padding: 0 var(--ctl-pad); border-radius: calc(var(--ctl) / 2); background: var(--surface);
+    height: var(--ctl); min-width: var(--ctl); flex: none; box-sizing: border-box; padding: 0 var(--ctl-pad); border-radius: calc(var(--ctl) / 2); background: var(--surface);
     display: inline-flex; align-items: center; justify-content: center; gap: 8px; font-weight: 600; white-space: nowrap; text-decoration: none; color: var(--text);
     transition: background var(--t1) var(--ease), color var(--t1) var(--ease), transform var(--t1) var(--ease-spring);
   }

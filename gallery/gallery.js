@@ -240,11 +240,24 @@ function apiTables(d) {
 
 const pages = [{ id: 'design', name: 'Design', html: designPage }, { id: 'elements', name: 'Elements', html: elementsPage }, ...all.filter((c) => c.describe.kind !== 'element').map((c) => ({ id: c.describe.tag, name: c.describe.tag, html: () => componentPage(c.describe) }))];
 
+/** The list at the left: the pages, and under "Elements" each element. The current one is marked. */
+function paintSide(page, part) {
+  const link = (href, text, on, cls = '') => `<a href="#${href}"${cls ? ` class="${cls}"` : ''}${on ? ' aria-current="true"' : ''}>${esc(text)}</a>`;
+  const elements = all.map((c) => c.describe).filter((d) => d.kind === 'element');
+  const components = pages.filter((p) => p.id.startsWith('ak-'));
+  document.getElementById('side').innerHTML = link('design', 'Design', page.id === 'design')
+    + '<h3>Elements</h3>' + link('elements', 'All elements', page.id === 'elements' && !part)
+    + elements.map((d) => link(`elements/${d.tag}`, d.tag, page.id === 'elements' && part === d.tag, 'in')).join('')
+    + '<h3>Components</h3>' + components.map((p) => link(p.id, p.name, p === page, 'in')).join('');
+  document.querySelector('#side [aria-current]')?.scrollIntoView({ block: 'nearest' });
+}
+
 let shownPage = null;
 function show() {
   // "#elements/ak-select" is the elements page, scrolled to that element.
   const [id, part] = (decodeURIComponent(location.hash.slice(1)) || 'design').split('/');
   const page = pages.find((p) => p.id === id) || pages[0];
+  paintSide(page, part);
   if (page === shownPage && part) return document.getElementById(`el-${part}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   shownPage = page;
   document.getElementById('page').innerHTML = page.html();
