@@ -34,3 +34,28 @@ export function fire(el, name, detail) {
 let ids = 0;
 /** An id that is unique on the page. */
 export const uid = (word) => `ak-${word}-${++ids}`;
+
+/**
+ * The class of an element without a shadow root. `make()` builds its inside once, when it first
+ * enters the page; `update(name, value)` runs when an observed attribute changes after that.
+ */
+export class Light extends Base {
+  #made = false;
+  connectedCallback() {
+    if (this.#made) return;
+    this.#made = true;
+    this.make();
+  }
+  attributeChangedCallback(name, before, now) {
+    if (this.#made && before !== now) this.update?.(name, now);
+  }
+  /** A boolean attribute as a property. */
+  flag(name, on) {
+    if (on === undefined) return this.hasAttribute(name);
+    this.toggleAttribute(name, !!on);
+    return !!on;
+  }
+}
+
+/** The description fields every element shares, so each file only writes what is its own. */
+export const plain = { kind: 'element', level: 'viewer', crate: 'none', routes: [], properties: [], methods: [], events: [], slots: [], parts: [] };

@@ -1,13 +1,72 @@
 // The gallery: the design, and one page per component with every state and its description.
 // The description tables come from each component's own `describe`, the same source as the docs.
-import { all, setFake, icon } from '../ui/kit.js';
+import { all, setFake, icon, iconNames, toast, confirmDialog } from '../ui/kit.js';
 import { esc } from '../ui/core/dom.js';
 import { fakeEvents } from '../ui/fake/events.js';
 
 setFake(fakeEvents);
 
 // The states shown per tag. `html` is what an app would write; it is shown as code and run as is.
+const RES = '<option value="2160">3840 x 2160</option><option value="1080">1920 x 1080</option><option value="720">1280 x 720</option><option value="480" disabled>640 x 480</option>';
 const demos = {
+  'ak-switch': [
+    { title: 'Off, on, disabled', html: '<ak-switch>Record sound</ak-switch><ak-switch checked>Show the overlay</ak-switch><ak-switch checked disabled>Managed by the camera</ak-switch>' },
+    { title: 'In a row', note: 'The row says what it is; the switch gets a label for screen readers.', html: '<div class="group grow"><div class="row"><span class="grow">Night mode</span><ak-switch label="Night mode" checked></ak-switch></div><div class="row"><span class="grow">Send statistics</span><ak-switch label="Send statistics"></ak-switch></div></div>' },
+  ],
+  'ak-check': [
+    { title: 'Off, on, disabled', html: '<ak-check>Keep the file after sending</ak-check><ak-check checked>Include sound</ak-check><ak-check disabled>Not available</ak-check>' },
+  ],
+  'ak-seg': [
+    { title: 'Chosen', note: 'Arrow keys move the choice; the thumb slides.', html: '<ak-seg value="h264" label="Codec"><option value="h264">H.264</option><option value="h265">H.265</option><option value="av1" disabled>AV1</option><option value="jpeg">MJPEG</option></ak-seg>' },
+    { title: 'With icons, nothing chosen', html: '<ak-seg label="View"><option value="live" icon="play">Live</option><option value="chart" icon="chart">Figures</option><option value="set" icon="cog">Settings</option></ak-seg>' },
+    { title: 'Compact, and disabled', html: '<ak-seg density="compact" value="b" label="Size"><option value="a">S</option><option value="b">M</option><option value="c">L</option></ak-seg><ak-seg value="a" disabled label="Locked"><option value="a">On</option><option value="b">Off</option></ak-seg>' },
+  ],
+  'ak-radio': [
+    { title: 'One per line', html: '<ak-radio value="motion" label="Record"><option value="always">All the time</option><option value="motion">While something moves</option><option value="rule" disabled>When a rule says so</option><option value="never">Never</option></ak-radio>' },
+  ],
+  'ak-tabs': [
+    { title: 'Sections', html: '<ak-tabs label="Settings" class="grow"><section name="stream" label="Stream"><div class="group"><div class="row"><span class="grow">Resolution</span><span class="val">1920 x 1080</span></div><div class="row"><span class="grow">Frames per second</span><span class="val">25</span></div></div></section><section name="rules" label="Rules"><ak-empty heading="No rules yet" text="A rule says what happens when an event occurs."><button class="pill small primary">Add a rule</button></ak-empty></section><section name="about" label="About"><p class="sec">Version 1.0.0</p></section></ak-tabs>' },
+  ],
+  'ak-field': [
+    { title: 'Text', html: '<ak-field label="Name" placeholder="Front door" hint="Shown in the list of cameras."></ak-field><ak-field label="Timeout" value="250" unit="ms"></ak-field>' },
+    { title: 'Password and search', html: '<ak-field type="password" label="Password" value="correct horse"></ak-field><ak-field type="search" label="Search" placeholder="Search recordings" value="door"></ak-field>' },
+    { title: 'Wrong, disabled, read only', html: '<ak-field label="Address" value="192.168.0" error="This is not a complete address."></ak-field><ak-field label="Serial number" value="ACCC8E000000" readonly></ak-field><ak-field label="Disabled" value="Nothing to do" disabled></ak-field>' },
+    { title: 'Several lines', html: '<ak-field label="Note" rows="3" placeholder="What this camera watches"></ak-field>' },
+  ],
+  'ak-number': [
+    { title: 'Stepped or typed', note: 'Hold a button to go on. Arrow keys step, Page keys step ten times.', html: '<ak-number label="Frames per second" value="25" min="1" max="60" unit="fps"></ak-number><ak-number label="Gain" value="1.50" min="0" max="4" step="0.25"></ak-number><ak-number label="Empty" min="0" max="10"></ak-number><ak-number label="Disabled" value="3" disabled></ak-number>' },
+  ],
+  'ak-slider': [
+    { title: 'With number', html: '<ak-slider label="Brightness" value="60" unit="%"></ak-slider><ak-slider label="Threshold" value="0.3" min="0" max="1" step="0.1"></ak-slider>' },
+    { title: 'Without number, disabled', html: '<ak-slider label="Volume" value="30" no-value></ak-slider><ak-slider label="Disabled" value="80" disabled></ak-slider>' },
+  ],
+  'ak-select': [
+    { title: 'Chosen, and nothing chosen', note: 'Typing letters goes to the option that starts with them.', html: `<ak-select label="Resolution" value="1080">${RES}</ak-select><ak-select label="Stream profile" placeholder="Pick a profile"><option>Quality</option><option>Balanced</option><option>Bandwidth</option><option>Mobile</option></ak-select>` },
+    { title: 'In a row, compact, disabled, empty', html: `<div class="group grow" density="compact"><div class="row"><span class="grow">Resolution</span><ak-select label="Resolution" value="720">${RES}</ak-select></div><div class="row"><span class="grow">Locked</span><ak-select label="Locked" value="1080" disabled>${RES}</ak-select></div><div class="row"><span class="grow">Nothing to choose</span><ak-select label="Nothing to choose"></ak-select></div></div>` },
+  ],
+  'ak-menu': [
+    { title: 'A button with a list', html: '<ak-menu label="More for this recording"><option value="download" icon="copy">Download</option><option value="rename">Rename</option><option value="lock" disabled>Lock</option><option value="delete" icon="trash" danger>Delete</option></ak-menu><ak-menu text="Add" icon="plus" label="Add"><option value="rule">A rule</option><option value="area">An area</option></ak-menu><ak-menu class="small" align="end" label="Small, lined up at the end"><option value="a">First</option><option value="b">Second</option></ak-menu>' },
+  ],
+  'ak-dialog': [
+    { title: 'Opened by a button', note: 'The focus goes inside and comes back. Escape or a press beside it closes it.', html: '<button class="pill" data-open="rename">Rename</button><ak-dialog id="rename" label="Rename the camera"><ak-field label="Name" value="Front door"></ak-field><button slot="foot" class="pill" data-close>Cancel</button><button slot="foot" class="pill primary" data-close="save">Save</button></ak-dialog>' },
+    { title: 'A question, and a button pressed twice', note: 'confirmDialog() asks with a dialog; data-confirm asks on the button itself.', html: '<button class="pill" data-ask>Restart the app</button><button class="pill" data-confirm="Really delete?" data-said="Deleted">Delete the recording</button>' },
+    { title: 'Toasts', note: 'toast(text, { kind, action }). They leave by themselves; a failure stays longer.', html: '<button class="pill" data-toast="">Saved</button><button class="pill" data-toast="ok">With a dot</button><button class="pill" data-toast="bad">A failure</button><button class="pill" data-toast="undo">With undo</button>' },
+    { title: 'Tooltips', note: 'data-tip on anything. Shown under the pointer after a moment, and with the keyboard focus at once.', html: `<button class="pill icon" aria-label="Refresh" data-tip="Read the list again">${icon('refresh')}</button><button class="pill icon" aria-label="Settings" data-tip="Settings of this view">${icon('cog')}</button>` },
+  ],
+  'ak-icon': [
+    { title: 'Every name', html: iconNames.map((n) => `<span class="ico" data-tip="${n}" tabindex="0"><ak-icon name="${n}"></ak-icon></span>`).join('') },
+  ],
+  'ak-spinner': [{ title: 'Alone, and with text', html: '<ak-spinner></ak-spinner><ak-spinner label="Reading the settings"></ak-spinner>' }],
+  'ak-progress': [{ title: 'Known and unknown', html: '<div class="grow stack"><ak-progress value="40" label="Upload"></ak-progress><ak-progress value="100" label="Done"></ak-progress><ak-progress label="Preparing"></ak-progress></div>' }],
+  'ak-empty': [
+    { title: 'Nothing there', html: '<ak-empty class="grow" heading="No recordings yet" text="They appear here once a rule has recorded something."></ak-empty>' },
+    { title: 'Failed, with a way to try again', html: '<ak-empty class="grow" kind="error" heading="The camera did not answer" text="It may be restarting."><button class="pill small">Try again</button></ak-empty>' },
+    { title: 'Being read', html: '<ak-empty class="grow" kind="loading" heading="Reading the recordings"></ak-empty>' },
+  ],
+  'ak-banner': [
+    { title: 'Four kinds', html: '<div class="grow stack"><ak-banner>A new version of the app is available.</ak-banner><ak-banner kind="ok">The licence is valid until the end of next year.</ak-banner><ak-banner kind="warn" closable>The SD card is almost full. <button class="pill tiny">Open storage</button></ak-banner><ak-banner kind="bad">The camera is not reachable. Trying again.</ak-banner></div>' },
+  ],
+  'ak-theme': [{ title: 'Dark and light', note: 'Remembers the choice in this browser.', html: '<ak-theme store="acapkit.theme"></ak-theme>' }],
   'ak-event-picker': [
     { title: 'Nothing chosen', note: 'Open it: search, arrow keys, Enter, Escape.', html: '<ak-event-picker src="fake/events"></ak-event-picker>' },
     { title: 'Chosen', note: 'The name is read from the camera; until then the end of the topic is shown.', html: '<ak-event-picker src="fake/events" value="tns1:VideoSource/tnsaxis:DayNightVision"></ak-event-picker>' },
@@ -87,42 +146,90 @@ function table(title, rows, cols) {
     .join('')}</tbody></table>`;
 }
 
+const shownStates = (d) => (demos[d.tag] || [])
+  .map((m, i) => `<section class="demo" data-demo="${i}"><header>${esc(m.title)}${m.note ? `<small>${esc(m.note)}</small>` : ''}</header><div class="stage">${m.html}<output></output></div><pre>${esc(m.html)}</pre></section>`)
+  .join('');
+
 function componentPage(d) {
-  const shown = (demos[d.tag] || [])
-    .map((m, i) => `<section class="demo" data-demo="${i}"><header>${esc(m.title)}${m.note ? `<small>${esc(m.note)}</small>` : ''}</header><div class="stage">${m.html}<output></output></div><pre>${esc(m.html)}</pre></section>`)
-    .join('');
   return `
     <h1><code>&lt;${d.tag}&gt;</code></h1>
     <p class="lead-text">${esc(d.purpose)}</p>
     <div class="wrap"><span class="badge">Level: ${esc(d.level)}</span><span class="badge">Crate: ${esc(d.crate || 'none')}</span></div>
-    <h2>States</h2>${shown}
+    <h2>States</h2>${shownStates(d)}
+    ${apiTables(d)}`;
+}
+
+/** All elements on one page: each with its states, and its description folded away. */
+function elementsPage() {
+  const list = all.map((c) => c.describe).filter((d) => d.kind === 'element');
+  return `
+    <h1>Elements</h1>
+    <p class="lead-text">Small controls without a shadow root, styled by the design stylesheet. All follow <code>density</code> and the motion tokens, all work with the keyboard. Besides the tags: <code>toast()</code>, <code>confirmDialog()</code>, <code>data-tip</code> for a tooltip and <code>data-confirm</code> for a button that must be pressed twice.</p>
+    <nav class="wrap toc" aria-label="Elements">${list.map((d) => `<a class="pill tiny" href="#elements/${d.tag}">${d.tag.slice(3)}</a>`).join('')}</nav>
+    ${list.map((d) => `
+      <section class="element" id="el-${d.tag}">
+        <h2><code>&lt;${d.tag}&gt;</code></h2>
+        <p class="lead-text">${esc(d.purpose)}</p>
+        ${shownStates(d)}
+        <details><summary>Attributes, properties, events, keyboard</summary>${apiTables(d)}</details>
+      </section>`).join('')}`;
+}
+
+function apiTables(d) {
+  return `
     ${table('Attributes', d.attributes, [['Name', (r) => r.name], ['Type', (r) => r.type + (r.default ? ` = ${r.default}` : '')], ['', (r) => r.description]])}
     ${table('Properties', d.properties, [['Name', (r) => r.name], ['Type', (r) => r.type], ['', (r) => r.description]])}
     ${table('Methods', d.methods, [['Name', (r) => r.name], ['Returns', (r) => r.returns || ''], ['', (r) => r.description]])}
     ${table('Events', d.events, [['Name', (r) => r.name], ['Detail', (r) => r.detail || ''], ['', (r) => r.description]])}
     ${table('Routes', d.routes, [['Path', (r) => `${r.method} ${r.path}`], ['', () => ''], ['Answer', (r) => r.answer]])}
+    ${table('Slots', d.slots, [['Name', (r) => r.name], ['', () => ''], ['', (r) => r.description]])}
     <h2>Keyboard</h2><p class="lead-text">${esc(d.keyboard)}</p>`;
 }
 
-const pages = [{ id: 'design', name: 'Design', html: designPage }, ...all.map((c) => ({ id: c.describe.tag, name: c.describe.tag, html: () => componentPage(c.describe) }))];
+const pages = [{ id: 'design', name: 'Design', html: designPage }, { id: 'elements', name: 'Elements', html: elementsPage }, ...all.filter((c) => c.describe.kind !== 'element').map((c) => ({ id: c.describe.tag, name: c.describe.tag, html: () => componentPage(c.describe) }))];
 
+let shownPage = null;
 function show() {
-  const id = decodeURIComponent(location.hash.slice(1)) || 'design';
+  // "#elements/ak-select" is the elements page, scrolled to that element.
+  const [id, part] = (decodeURIComponent(location.hash.slice(1)) || 'design').split('/');
   const page = pages.find((p) => p.id === id) || pages[0];
+  if (page === shownPage && part) return document.getElementById(`el-${part}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  shownPage = page;
   document.getElementById('page').innerHTML = page.html();
   document.getElementById('tabs').innerHTML = pages.map((p) => `<a class="pill small" href="#${p.id}"${p === page ? ' aria-pressed="true" aria-current="page"' : ''}>${esc(p.name)}</a>`).join('');
   // Colours are set from script: the camera's policy forbids style attributes in markup.
   document.querySelectorAll('[data-token]').forEach((el) => { el.style.background = `var(${el.dataset.token})`; });
   document.querySelector('.scroll').scrollTop = 0;
+  if (part) document.getElementById(`el-${part}`)?.scrollIntoView({ block: 'start' });
 }
 
 // What a component reports is written next to it, so every hook can be seen working.
 document.addEventListener('change', (e) => {
-  const out = e.target.closest?.('.stage')?.querySelector('output');
+  const out = e.target.closest?.('.stage')?.querySelector(':scope > output');
   if (out && e.detail !== undefined) out.textContent = 'change: ' + JSON.stringify(e.detail);
 });
+document.addEventListener('select', (e) => {
+  const out = e.target.closest?.('.stage')?.querySelector(':scope > output');
+  if (out && typeof e.detail === 'string') out.textContent = 'select: ' + e.detail;
+});
+document.addEventListener('close', (e) => {
+  const out = e.target.closest?.('.stage')?.querySelector(':scope > output');
+  if (out && e.target.localName === 'ak-dialog') out.textContent = 'close: ' + JSON.stringify(e.detail);
+});
+// The buttons of the overlay examples.
+document.addEventListener('click', async (e) => {
+  const b = e.target.closest?.('button');
+  if (!b) return;
+  const out = b.closest('.stage')?.querySelector(':scope > output');
+  if (b.dataset.open) document.getElementById(b.dataset.open).open();
+  else if ('ask' in b.dataset) out.textContent = 'answer: ' + (await confirmDialog('The picture stops for a few seconds.', { title: 'Restart the app?', ok: 'Restart' }));
+  else if (b.dataset.said) { out.textContent = b.dataset.said; toast(b.dataset.said, { kind: 'ok' }); }
+  else if (b.dataset.toast === 'undo') toast('Rule deleted', { action: { label: 'Undo', run: () => toast('Rule is back', { kind: 'ok' }) } });
+  else if (b.dataset.toast === 'bad') toast('The camera did not take the setting', { kind: 'bad' });
+  else if ('toast' in b.dataset) toast('Saved', { kind: b.dataset.toast });
+});
 document.addEventListener('error', (e) => {
-  const out = e.target.closest?.('.stage')?.querySelector('output');
+  const out = e.target.closest?.('.stage')?.querySelector(':scope > output');
   if (out && typeof e.detail === 'string') out.textContent = 'error: ' + e.detail;
 });
 

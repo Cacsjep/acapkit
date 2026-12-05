@@ -2,6 +2,1075 @@
   "kit": "acapkit",
   "components": [
     {
+      "kind": "element",
+      "level": "viewer",
+      "crate": "none",
+      "routes": [],
+      "properties": [
+        {
+          "name": "checked",
+          "type": "boolean",
+          "description": "On or off."
+        },
+        {
+          "name": "disabled",
+          "type": "boolean",
+          "description": "Whether it can be changed."
+        }
+      ],
+      "methods": [],
+      "events": [
+        {
+          "name": "change",
+          "detail": "boolean",
+          "description": "The user changed it. The detail is the new state."
+        }
+      ],
+      "slots": [],
+      "parts": [],
+      "tag": "ak-switch",
+      "purpose": "A setting that is on or off and takes effect at once.",
+      "attributes": [
+        {
+          "name": "checked",
+          "type": "boolean",
+          "description": "It is on."
+        },
+        {
+          "name": "disabled",
+          "type": "boolean",
+          "description": "It cannot be changed."
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "description": "The accessible name, for one without text inside (in a settings row, where the row says what it is)."
+        }
+      ],
+      "keyboard": "Tab reaches it. Space or Enter changes it.",
+      "states": [
+        "off",
+        "on",
+        "disabled",
+        "with text",
+        "in a row"
+      ],
+      "example": "<ak-switch checked>Record sound</ak-switch>"
+    },
+    {
+      "kind": "element",
+      "level": "viewer",
+      "crate": "none",
+      "routes": [],
+      "properties": [
+        {
+          "name": "checked",
+          "type": "boolean",
+          "description": "On or off."
+        },
+        {
+          "name": "disabled",
+          "type": "boolean",
+          "description": "Whether it can be changed."
+        }
+      ],
+      "methods": [],
+      "events": [
+        {
+          "name": "change",
+          "detail": "boolean",
+          "description": "The user changed it. The detail is the new state."
+        }
+      ],
+      "slots": [],
+      "parts": [],
+      "tag": "ak-check",
+      "purpose": "One of several things that can each be chosen, or an agreement, saved with the rest of a form.",
+      "attributes": [
+        {
+          "name": "checked",
+          "type": "boolean",
+          "description": "It is on."
+        },
+        {
+          "name": "disabled",
+          "type": "boolean",
+          "description": "It cannot be changed."
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "description": "The accessible name, for one without text inside (in a settings row, where the row says what it is)."
+        }
+      ],
+      "keyboard": "Tab reaches it. Space or Enter changes it.",
+      "states": [
+        "off",
+        "on",
+        "disabled"
+      ],
+      "example": "<ak-check checked>Keep the file after sending</ak-check>"
+    },
+    {
+      "kind": "element",
+      "level": "viewer",
+      "crate": "none",
+      "routes": [],
+      "properties": [
+        {
+          "name": "value",
+          "type": "string | null",
+          "description": "The value of the chosen option."
+        },
+        {
+          "name": "options",
+          "type": "{ value, label, disabled?, icon? }[] | string[]",
+          "description": "The choices. Set it when they are not written as <option> children, or change later."
+        },
+        {
+          "name": "disabled",
+          "type": "boolean",
+          "description": "Whether something can be chosen."
+        }
+      ],
+      "methods": [],
+      "events": [
+        {
+          "name": "change",
+          "detail": "string",
+          "description": "The user chose another option. The detail is its value."
+        }
+      ],
+      "slots": [],
+      "parts": [],
+      "tag": "ak-seg",
+      "purpose": "One of two to five choices that are all visible, such as a mode or a view.",
+      "attributes": [
+        {
+          "name": "value",
+          "type": "string",
+          "description": "The value of the chosen option."
+        },
+        {
+          "name": "disabled",
+          "type": "boolean",
+          "description": "Nothing can be chosen."
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "description": "The accessible name of the group."
+        }
+      ],
+      "keyboard": "Tab reaches the chosen option. The arrow keys, Home and End choose another one.",
+      "states": [
+        "chosen",
+        "nothing chosen",
+        "with a disabled option",
+        "with icons",
+        "disabled",
+        "compact"
+      ],
+      "example": "<ak-seg value=\"h264\" label=\"Codec\"><option value=\"h264\">H.264</option><option value=\"h265\">H.265</option><option value=\"jpeg\">MJPEG</option></ak-seg>"
+    },
+    {
+      "kind": "element",
+      "level": "viewer",
+      "crate": "none",
+      "routes": [],
+      "properties": [
+        {
+          "name": "value",
+          "type": "string | null",
+          "description": "The value of the chosen option."
+        },
+        {
+          "name": "options",
+          "type": "{ value, label, disabled?, icon? }[] | string[]",
+          "description": "The choices. Set it when they are not written as <option> children, or change later."
+        },
+        {
+          "name": "disabled",
+          "type": "boolean",
+          "description": "Whether something can be chosen."
+        }
+      ],
+      "methods": [],
+      "events": [
+        {
+          "name": "change",
+          "detail": "string",
+          "description": "The user chose another option. The detail is its value."
+        }
+      ],
+      "slots": [],
+      "parts": [],
+      "tag": "ak-radio",
+      "purpose": "One of a few choices, each on its own line, where the names are too long for a segmented control.",
+      "attributes": [
+        {
+          "name": "value",
+          "type": "string",
+          "description": "The value of the chosen option."
+        },
+        {
+          "name": "disabled",
+          "type": "boolean",
+          "description": "Nothing can be chosen."
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "description": "The accessible name of the group."
+        }
+      ],
+      "keyboard": "Tab reaches the chosen option. The arrow keys, Home and End choose another one.",
+      "states": [
+        "chosen",
+        "nothing chosen",
+        "with a disabled option",
+        "disabled"
+      ],
+      "example": "<ak-radio value=\"motion\" label=\"Record\"><option value=\"always\">All the time</option><option value=\"motion\">While something moves</option><option value=\"never\">Never</option></ak-radio>"
+    },
+    {
+      "kind": "element",
+      "level": "viewer",
+      "crate": "none",
+      "routes": [],
+      "properties": [
+        {
+          "name": "value",
+          "type": "string",
+          "description": "The name of the shown section."
+        }
+      ],
+      "methods": [],
+      "events": [
+        {
+          "name": "change",
+          "detail": "string",
+          "description": "The user went to another section. The detail is its name."
+        }
+      ],
+      "slots": [
+        {
+          "name": "(children)",
+          "description": "One <section name=\"...\" label=\"...\"> per view. `icon` adds an icon to its tab, `disabled` greys it."
+        }
+      ],
+      "parts": [],
+      "tag": "ak-tabs",
+      "purpose": "Several views in the same place, one shown at a time. Each view is a <section> with a label.",
+      "attributes": [
+        {
+          "name": "value",
+          "type": "string",
+          "description": "The name of the shown section; without names, its position from 0. The first one when missing."
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "description": "The accessible name of the bar."
+        }
+      ],
+      "states": [
+        "first section",
+        "another section",
+        "with a disabled section"
+      ],
+      "keyboard": "Tab reaches the chosen tab, then the shown section. The arrow keys, Home and End go to another tab.",
+      "example": "<ak-tabs><section name=\"stream\" label=\"Stream\">...</section><section name=\"rules\" label=\"Rules\">...</section></ak-tabs>"
+    },
+    {
+      "kind": "element",
+      "level": "viewer",
+      "crate": "none",
+      "routes": [],
+      "properties": [
+        {
+          "name": "value",
+          "type": "string",
+          "description": "The text as it stands."
+        },
+        {
+          "name": "error",
+          "type": "string",
+          "description": "The sentence that says what is wrong; empty takes it away."
+        },
+        {
+          "name": "disabled",
+          "type": "boolean",
+          "description": "Whether it can be used."
+        }
+      ],
+      "methods": [
+        {
+          "name": "focus()",
+          "description": "Puts the cursor in it."
+        },
+        {
+          "name": "select()",
+          "description": "Selects all of the text."
+        }
+      ],
+      "events": [
+        {
+          "name": "input",
+          "description": "The text changed by one step of typing. Read `value`."
+        },
+        {
+          "name": "change",
+          "detail": "string",
+          "description": "The user finished: left the field or pressed Enter. The detail is the text."
+        }
+      ],
+      "slots": [],
+      "parts": [],
+      "tag": "ak-field",
+      "purpose": "One line of text, a password with a button that shows it, a search, or several lines.",
+      "attributes": [
+        {
+          "name": "type",
+          "type": "\"text\" | \"password\" | \"search\" | \"email\" | \"url\"",
+          "default": "text",
+          "description": "What is typed. Read once, when the element is made."
+        },
+        {
+          "name": "value",
+          "type": "string",
+          "description": "The text."
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "description": "The caption above. Inside a settings row it is not shown but still names the control."
+        },
+        {
+          "name": "placeholder",
+          "type": "string",
+          "description": "Shown while it is empty."
+        },
+        {
+          "name": "unit",
+          "type": "string",
+          "description": "A word after the text, such as \"ms\"."
+        },
+        {
+          "name": "hint",
+          "type": "string",
+          "description": "A sentence below."
+        },
+        {
+          "name": "error",
+          "type": "string",
+          "description": "A sentence below that says what is wrong. It replaces the hint and marks the field."
+        },
+        {
+          "name": "disabled",
+          "type": "boolean",
+          "description": "It cannot be used."
+        },
+        {
+          "name": "readonly",
+          "type": "boolean",
+          "description": "The text can be read and copied, not changed."
+        },
+        {
+          "name": "maxlength",
+          "type": "number",
+          "description": "The most characters that can be typed."
+        },
+        {
+          "name": "rows",
+          "type": "number",
+          "description": "Makes it a field of several lines, this many high. Read once, when the element is made."
+        }
+      ],
+      "states": [
+        "empty",
+        "filled",
+        "with unit",
+        "password",
+        "search",
+        "with hint",
+        "with error",
+        "disabled",
+        "read only",
+        "several lines"
+      ],
+      "keyboard": "Tab reaches the text, then the button to show a password or to clear a search.",
+      "example": "<ak-field label=\"Name\" placeholder=\"Front door\" hint=\"Shown in the list of cameras.\"></ak-field>"
+    },
+    {
+      "kind": "element",
+      "level": "viewer",
+      "crate": "none",
+      "routes": [],
+      "properties": [
+        {
+          "name": "value",
+          "type": "number | null",
+          "description": "The number, or null when there is none."
+        },
+        {
+          "name": "disabled",
+          "type": "boolean",
+          "description": "Whether it can be used."
+        }
+      ],
+      "methods": [
+        {
+          "name": "focus()",
+          "description": "Puts the cursor in it."
+        }
+      ],
+      "events": [
+        {
+          "name": "change",
+          "detail": "number",
+          "description": "The number changed, by a step or by typing and leaving. Something typed that is no number is put back."
+        }
+      ],
+      "slots": [],
+      "parts": [],
+      "tag": "ak-number",
+      "purpose": "A number that is typed or stepped, kept inside its limits.",
+      "attributes": [
+        {
+          "name": "value",
+          "type": "number",
+          "description": "The number."
+        },
+        {
+          "name": "min",
+          "type": "number",
+          "description": "The smallest number allowed."
+        },
+        {
+          "name": "max",
+          "type": "number",
+          "description": "The largest number allowed."
+        },
+        {
+          "name": "step",
+          "type": "number",
+          "default": "1",
+          "description": "How much one step is. Its digits after the point are the digits shown."
+        },
+        {
+          "name": "unit",
+          "type": "string",
+          "description": "A word after the number, such as \"fps\"."
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "description": "The caption above. Inside a settings row it is not shown but still names the control."
+        },
+        {
+          "name": "disabled",
+          "type": "boolean",
+          "description": "It cannot be used."
+        }
+      ],
+      "states": [
+        "a number",
+        "at the smallest",
+        "at the largest",
+        "with unit",
+        "with digits after the point",
+        "empty",
+        "disabled"
+      ],
+      "keyboard": "Tab reaches the number. Arrow up and down step once, Page up and down ten times, Home and End go to the limits.",
+      "example": "<ak-number label=\"Frames per second\" value=\"25\" min=\"1\" max=\"60\" unit=\"fps\"></ak-number>"
+    },
+    {
+      "kind": "element",
+      "level": "viewer",
+      "crate": "none",
+      "routes": [],
+      "properties": [
+        {
+          "name": "value",
+          "type": "number",
+          "description": "The number as it stands, also while the thumb is dragged."
+        },
+        {
+          "name": "disabled",
+          "type": "boolean",
+          "description": "Whether it can be used."
+        }
+      ],
+      "methods": [],
+      "events": [
+        {
+          "name": "input",
+          "description": "The thumb moved. Read `value`."
+        },
+        {
+          "name": "change",
+          "detail": "number",
+          "description": "The user let go of the thumb, or stepped with a key. The detail is the number."
+        }
+      ],
+      "slots": [],
+      "parts": [],
+      "tag": "ak-slider",
+      "purpose": "A number between two limits where the feel matters more than the exact figure: brightness, volume, a threshold.",
+      "attributes": [
+        {
+          "name": "value",
+          "type": "number",
+          "description": "The number."
+        },
+        {
+          "name": "min",
+          "type": "number",
+          "default": "0",
+          "description": "The left end."
+        },
+        {
+          "name": "max",
+          "type": "number",
+          "default": "100",
+          "description": "The right end."
+        },
+        {
+          "name": "step",
+          "type": "number",
+          "default": "1",
+          "description": "How much one step is."
+        },
+        {
+          "name": "unit",
+          "type": "string",
+          "description": "A word after the number, such as \"%\"."
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "description": "The caption above. Inside a settings row it is not shown but still names the control."
+        },
+        {
+          "name": "disabled",
+          "type": "boolean",
+          "description": "It cannot be used."
+        },
+        {
+          "name": "no-value",
+          "type": "boolean",
+          "description": "Leaves out the number beside the track."
+        }
+      ],
+      "states": [
+        "in the middle",
+        "at an end",
+        "with unit",
+        "with steps",
+        "without number",
+        "disabled"
+      ],
+      "keyboard": "Tab reaches the thumb. The arrow keys step once, Page up and down further, Home and End go to the ends.",
+      "example": "<ak-slider label=\"Brightness\" value=\"60\" unit=\"%\"></ak-slider>"
+    },
+    {
+      "kind": "element",
+      "level": "viewer",
+      "crate": "none",
+      "routes": [],
+      "properties": [
+        {
+          "name": "value",
+          "type": "string | null",
+          "description": "The value of the chosen option."
+        },
+        {
+          "name": "options",
+          "type": "{ value, label, disabled?, icon? }[] | string[]",
+          "description": "The choices. Set it when they are not written as <option> children, or change later."
+        },
+        {
+          "name": "disabled",
+          "type": "boolean",
+          "description": "Whether it can be opened."
+        }
+      ],
+      "methods": [
+        {
+          "name": "open()",
+          "description": "Opens the list."
+        },
+        {
+          "name": "close()",
+          "description": "Closes the list without choosing."
+        },
+        {
+          "name": "focus()",
+          "description": "Puts the focus on it."
+        }
+      ],
+      "events": [
+        {
+          "name": "change",
+          "detail": "string",
+          "description": "The user chose another option. The detail is its value."
+        },
+        {
+          "name": "open",
+          "description": "The list opened."
+        },
+        {
+          "name": "close",
+          "description": "The list closed."
+        }
+      ],
+      "slots": [],
+      "parts": [],
+      "tag": "ak-select",
+      "purpose": "One of many choices, or of choices that are read from the camera, shown in a list that opens.",
+      "attributes": [
+        {
+          "name": "value",
+          "type": "string",
+          "description": "The value of the chosen option."
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "description": "The caption above. Inside a settings row it is not shown but still names the control."
+        },
+        {
+          "name": "placeholder",
+          "type": "string",
+          "default": "Choose",
+          "description": "Shown while nothing is chosen."
+        },
+        {
+          "name": "disabled",
+          "type": "boolean",
+          "description": "It cannot be opened."
+        }
+      ],
+      "states": [
+        "nothing chosen",
+        "chosen",
+        "open",
+        "with a disabled option",
+        "no options",
+        "disabled",
+        "compact"
+      ],
+      "keyboard": "Tab reaches it. Enter, Space or an arrow key opens the list; arrows, Home and End move; Enter or Space chooses; Escape closes. Typing letters goes to the option that starts with them.",
+      "example": "<ak-select label=\"Resolution\" value=\"1080\"><option value=\"2160\">3840 x 2160</option><option value=\"1080\">1920 x 1080</option><option value=\"720\">1280 x 720</option></ak-select>"
+    },
+    {
+      "kind": "element",
+      "level": "viewer",
+      "crate": "none",
+      "routes": [],
+      "properties": [
+        {
+          "name": "options",
+          "type": "{ value, label, disabled?, icon?, danger? }[]",
+          "description": "The entries. Set it when they are not written as <option> children, or change later."
+        },
+        {
+          "name": "disabled",
+          "type": "boolean",
+          "description": "Whether it can be opened."
+        }
+      ],
+      "methods": [
+        {
+          "name": "open()",
+          "description": "Opens the list."
+        },
+        {
+          "name": "close()",
+          "description": "Closes the list."
+        }
+      ],
+      "events": [
+        {
+          "name": "select",
+          "detail": "string",
+          "description": "The user chose an entry. The detail is its value."
+        },
+        {
+          "name": "open",
+          "description": "The list opened."
+        },
+        {
+          "name": "close",
+          "description": "The list closed."
+        }
+      ],
+      "slots": [
+        {
+          "name": "(children)",
+          "description": "One <option value=\"...\"> per entry. `icon` adds an icon, `danger` marks one that deletes, `disabled` greys it. The class \"small\" or \"tiny\" on the element sizes the button."
+        }
+      ],
+      "parts": [],
+      "tag": "ak-menu",
+      "purpose": "A button that opens a short list of things to do with what is beside it.",
+      "attributes": [
+        {
+          "name": "label",
+          "type": "string",
+          "default": "More",
+          "description": "The accessible name of the button."
+        },
+        {
+          "name": "icon",
+          "type": "string",
+          "default": "more",
+          "description": "The name of the icon on the button."
+        },
+        {
+          "name": "text",
+          "type": "string",
+          "description": "A word on the button beside the icon."
+        },
+        {
+          "name": "align",
+          "type": "\"start\" | \"end\"",
+          "default": "start",
+          "description": "Which edge of the button the list lines up with."
+        },
+        {
+          "name": "disabled",
+          "type": "boolean",
+          "description": "It cannot be opened."
+        }
+      ],
+      "states": [
+        "closed",
+        "open",
+        "with icons",
+        "with a dangerous entry",
+        "with a word on the button",
+        "disabled"
+      ],
+      "keyboard": "Tab reaches the button. Enter, Space or an arrow key opens the list; arrows, Home and End move; Enter or Space chooses; Escape closes. Typing letters goes to the entry that starts with them.",
+      "example": "<ak-menu label=\"More for this recording\"><option value=\"download\" icon=\"copy\">Download</option><option value=\"delete\" icon=\"trash\" danger>Delete</option></ak-menu>"
+    },
+    {
+      "kind": "element",
+      "level": "viewer",
+      "crate": "none",
+      "routes": [],
+      "properties": [
+        {
+          "name": "isOpen",
+          "type": "boolean",
+          "readonly": true,
+          "description": "Whether it is shown."
+        }
+      ],
+      "methods": [
+        {
+          "name": "open()",
+          "description": "Shows it. The focus goes inside and returns to where it was when it closes."
+        },
+        {
+          "name": "close(result)",
+          "description": "Closes it. The result is the detail of the close event."
+        }
+      ],
+      "events": [
+        {
+          "name": "open",
+          "description": "It opened."
+        },
+        {
+          "name": "close",
+          "detail": "string",
+          "description": "It closed. The detail is the result: the `data-close` value of the button that closed it, or empty."
+        }
+      ],
+      "slots": [
+        {
+          "name": "(children)",
+          "description": "What it says and asks."
+        },
+        {
+          "name": "foot",
+          "description": "Buttons at the bottom: children with slot=\"foot\". A button with `data-close=\"result\"` closes the dialog with that result."
+        }
+      ],
+      "parts": [],
+      "tag": "ak-dialog",
+      "purpose": "Something that must be answered or finished before the page goes on, over everything else.",
+      "attributes": [
+        {
+          "name": "open",
+          "type": "boolean",
+          "description": "It is shown."
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "description": "The title."
+        },
+        {
+          "name": "fixed",
+          "type": "boolean",
+          "description": "It closes only by its own buttons: no close button, not by Escape, not by a press beside it."
+        }
+      ],
+      "states": [
+        "closed",
+        "open",
+        "with buttons",
+        "fixed"
+      ],
+      "keyboard": "Tab stays inside while it is open. Escape closes it, unless it is fixed.",
+      "example": "<ak-dialog label=\"Rename\"><ak-field label=\"Name\"></ak-field><button slot=\"foot\" class=\"pill\" data-close>Cancel</button><button slot=\"foot\" class=\"pill primary\" data-close=\"save\">Save</button></ak-dialog>"
+    },
+    {
+      "kind": "element",
+      "level": "viewer",
+      "crate": "none",
+      "routes": [],
+      "properties": [],
+      "methods": [],
+      "events": [],
+      "slots": [],
+      "parts": [],
+      "tag": "ak-icon",
+      "purpose": "One of the kit's icons, in the colour and size of the text around it.",
+      "attributes": [
+        {
+          "name": "name",
+          "type": "string",
+          "description": "Which icon: search, close, check, warn, back, next, info, copy, refresh, down, plus, minus, eye, eyeoff, more, play, pause, fullscreen, fullscreenexit, camera, sound, soundoff, chart, cog, trash, sun, moon, spinner."
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "description": "What it means, when it stands alone. Without it the icon is decoration and hidden from screen readers."
+        }
+      ],
+      "states": [
+        "every name",
+        "with a meaning"
+      ],
+      "keyboard": "None: it takes no focus.",
+      "example": "<ak-icon name=\"warn\" label=\"Warning\"></ak-icon>"
+    },
+    {
+      "kind": "element",
+      "level": "viewer",
+      "crate": "none",
+      "routes": [],
+      "properties": [],
+      "methods": [],
+      "events": [],
+      "slots": [],
+      "parts": [],
+      "tag": "ak-spinner",
+      "purpose": "Something is being done and it is not known how long it takes.",
+      "attributes": [
+        {
+          "name": "label",
+          "type": "string",
+          "description": "What is being done, shown beside it. Without it screen readers say \"Working\"."
+        }
+      ],
+      "states": [
+        "alone",
+        "with text"
+      ],
+      "keyboard": "None: it takes no focus.",
+      "example": "<ak-spinner label=\"Reading the settings\"></ak-spinner>"
+    },
+    {
+      "kind": "element",
+      "level": "viewer",
+      "crate": "none",
+      "routes": [],
+      "properties": [
+        {
+          "name": "value",
+          "type": "number | null",
+          "description": "How much is done; null for unknown."
+        }
+      ],
+      "methods": [],
+      "events": [],
+      "slots": [],
+      "parts": [],
+      "tag": "ak-progress",
+      "purpose": "How far something is: an upload, an export. Without a value it shows that something runs.",
+      "attributes": [
+        {
+          "name": "value",
+          "type": "number",
+          "description": "How much is done. Without it the bar moves without an end."
+        },
+        {
+          "name": "max",
+          "type": "number",
+          "default": "100",
+          "description": "How much there is to do."
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "default": "Progress",
+          "description": "The accessible name: what is in progress."
+        }
+      ],
+      "states": [
+        "partly done",
+        "done",
+        "unknown"
+      ],
+      "keyboard": "None: it takes no focus.",
+      "example": "<ak-progress value=\"40\" label=\"Upload\"></ak-progress>"
+    },
+    {
+      "kind": "element",
+      "level": "viewer",
+      "crate": "none",
+      "routes": [],
+      "properties": [],
+      "methods": [],
+      "events": [],
+      "slots": [
+        {
+          "name": "(children)",
+          "description": "Buttons below the text, such as \"Try again\" or \"Add the first one\"."
+        }
+      ],
+      "parts": [],
+      "tag": "ak-empty",
+      "purpose": "Fills the place of a list or a view that has nothing to show: nothing there yet, being read, failed, or not allowed. Never leave such a place blank.",
+      "attributes": [
+        {
+          "name": "icon",
+          "type": "string",
+          "description": "The name of the icon. By default it follows the kind."
+        },
+        {
+          "name": "heading",
+          "type": "string",
+          "description": "What is the case, in a few words."
+        },
+        {
+          "name": "text",
+          "type": "string",
+          "description": "One sentence more: why, or what to do."
+        },
+        {
+          "name": "kind",
+          "type": "\"\" | \"loading\" | \"error\"",
+          "description": "\"loading\" shows a spinner; \"error\" shows a warning and is read out at once."
+        }
+      ],
+      "states": [
+        "nothing there",
+        "being read",
+        "failed with a way to try again",
+        "not allowed"
+      ],
+      "keyboard": "None of its own: the buttons inside are reached with Tab.",
+      "example": "<ak-empty heading=\"No recordings yet\" text=\"They appear here once a rule has recorded something.\"></ak-empty>"
+    },
+    {
+      "kind": "element",
+      "level": "viewer",
+      "crate": "none",
+      "routes": [],
+      "properties": [],
+      "methods": [],
+      "events": [
+        {
+          "name": "close",
+          "description": "The user closed it."
+        }
+      ],
+      "slots": [
+        {
+          "name": "(children)",
+          "description": "The message, and a button or link if there is something to do."
+        }
+      ],
+      "parts": [],
+      "tag": "ak-banner",
+      "purpose": "A message that stays at its place as long as it is true: the camera is not reachable, a licence ends, a setting needs a restart.",
+      "attributes": [
+        {
+          "name": "kind",
+          "type": "\"info\" | \"ok\" | \"warn\" | \"bad\"",
+          "default": "info",
+          "description": "How serious it is. \"bad\" is read out at once."
+        },
+        {
+          "name": "closable",
+          "type": "boolean",
+          "description": "Adds a button that takes it away."
+        }
+      ],
+      "states": [
+        "info",
+        "ok",
+        "warn",
+        "bad",
+        "closable",
+        "with a button"
+      ],
+      "keyboard": "Tab reaches what is inside, then the close button.",
+      "example": "<ak-banner kind=\"warn\">The SD card is almost full. <button class=\"pill tiny\">Open storage</button></ak-banner>"
+    },
+    {
+      "kind": "element",
+      "level": "viewer",
+      "crate": "none",
+      "routes": [],
+      "properties": [
+        {
+          "name": "value",
+          "type": "\"light\" | \"dark\"",
+          "description": "The theme of the page. Setting it changes the page."
+        }
+      ],
+      "methods": [],
+      "events": [
+        {
+          "name": "change",
+          "detail": "\"light\" | \"dark\"",
+          "description": "The user changed the theme."
+        }
+      ],
+      "slots": [
+        {
+          "name": "(class)",
+          "description": "The class \"small\" or \"tiny\" on the element sizes the button."
+        }
+      ],
+      "parts": [],
+      "tag": "ak-theme",
+      "purpose": "A button that changes between the dark and the light theme and remembers the choice in this browser.",
+      "attributes": [
+        {
+          "name": "store",
+          "type": "string",
+          "default": "acapkit.theme",
+          "description": "The name under which the choice is kept in the browser's storage."
+        }
+      ],
+      "states": [
+        "dark",
+        "light"
+      ],
+      "keyboard": "Tab reaches it. Space or Enter changes the theme.",
+      "example": "<ak-theme></ak-theme>"
+    },
+    {
       "tag": "ak-event-picker",
       "purpose": "Lets the user choose one of the camera's events, and optionally values of its keys. Closed, it is a field that shows the choice; open, it is a dialog with search, where the events are listed by group. Opening reads the camera's events again, because an app that started since the last read brings its own.",
       "level": "operator",

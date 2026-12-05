@@ -27,6 +27,261 @@ Do not set up a build, a manifest, a workflow or a website by hand: the kit has 
 
 ## Components
 
+### <ak-switch>
+
+A setting that is on or off and takes effect at once.
+
+Level: viewer. Crate: none.
+
+```html
+<ak-switch checked>Record sound</ak-switch>
+```
+
+Attributes: checked (boolean), disabled (boolean), label (string).
+Properties: checked, disabled.
+Methods: .
+Events: change.
+
+### <ak-check>
+
+One of several things that can each be chosen, or an agreement, saved with the rest of a form.
+
+Level: viewer. Crate: none.
+
+```html
+<ak-check checked>Keep the file after sending</ak-check>
+```
+
+Attributes: checked (boolean), disabled (boolean), label (string).
+Properties: checked, disabled.
+Methods: .
+Events: change.
+
+### <ak-seg>
+
+One of two to five choices that are all visible, such as a mode or a view.
+
+Level: viewer. Crate: none.
+
+```html
+<ak-seg value="h264" label="Codec"><option value="h264">H.264</option><option value="h265">H.265</option><option value="jpeg">MJPEG</option></ak-seg>
+```
+
+Attributes: value (string), disabled (boolean), label (string).
+Properties: value, options, disabled.
+Methods: .
+Events: change.
+
+### <ak-radio>
+
+One of a few choices, each on its own line, where the names are too long for a segmented control.
+
+Level: viewer. Crate: none.
+
+```html
+<ak-radio value="motion" label="Record"><option value="always">All the time</option><option value="motion">While something moves</option><option value="never">Never</option></ak-radio>
+```
+
+Attributes: value (string), disabled (boolean), label (string).
+Properties: value, options, disabled.
+Methods: .
+Events: change.
+
+### <ak-tabs>
+
+Several views in the same place, one shown at a time. Each view is a <section> with a label.
+
+Level: viewer. Crate: none.
+
+```html
+<ak-tabs><section name="stream" label="Stream">...</section><section name="rules" label="Rules">...</section></ak-tabs>
+```
+
+Attributes: value (string), label (string).
+Properties: value.
+Methods: .
+Events: change.
+
+### <ak-field>
+
+One line of text, a password with a button that shows it, a search, or several lines.
+
+Level: viewer. Crate: none.
+
+```html
+<ak-field label="Name" placeholder="Front door" hint="Shown in the list of cameras."></ak-field>
+```
+
+Attributes: type ("text" | "password" | "search" | "email" | "url"), value (string), label (string), placeholder (string), unit (string), hint (string), error (string), disabled (boolean), readonly (boolean), maxlength (number), rows (number).
+Properties: value, error, disabled.
+Methods: focus(), select().
+Events: input, change.
+
+### <ak-number>
+
+A number that is typed or stepped, kept inside its limits.
+
+Level: viewer. Crate: none.
+
+```html
+<ak-number label="Frames per second" value="25" min="1" max="60" unit="fps"></ak-number>
+```
+
+Attributes: value (number), min (number), max (number), step (number), unit (string), label (string), disabled (boolean).
+Properties: value, disabled.
+Methods: focus().
+Events: change.
+
+### <ak-slider>
+
+A number between two limits where the feel matters more than the exact figure: brightness, volume, a threshold.
+
+Level: viewer. Crate: none.
+
+```html
+<ak-slider label="Brightness" value="60" unit="%"></ak-slider>
+```
+
+Attributes: value (number), min (number), max (number), step (number), unit (string), label (string), disabled (boolean), no-value (boolean).
+Properties: value, disabled.
+Methods: .
+Events: input, change.
+
+### <ak-select>
+
+One of many choices, or of choices that are read from the camera, shown in a list that opens.
+
+Level: viewer. Crate: none.
+
+```html
+<ak-select label="Resolution" value="1080"><option value="2160">3840 x 2160</option><option value="1080">1920 x 1080</option><option value="720">1280 x 720</option></ak-select>
+```
+
+Attributes: value (string), label (string), placeholder (string), disabled (boolean).
+Properties: value, options, disabled.
+Methods: open(), close(), focus().
+Events: change, open, close.
+
+### <ak-menu>
+
+A button that opens a short list of things to do with what is beside it.
+
+Level: viewer. Crate: none.
+
+```html
+<ak-menu label="More for this recording"><option value="download" icon="copy">Download</option><option value="delete" icon="trash" danger>Delete</option></ak-menu>
+```
+
+Attributes: label (string), icon (string), text (string), align ("start" | "end"), disabled (boolean).
+Properties: options, disabled.
+Methods: open(), close().
+Events: select, open, close.
+
+### <ak-dialog>
+
+Something that must be answered or finished before the page goes on, over everything else.
+
+Level: viewer. Crate: none.
+
+```html
+<ak-dialog label="Rename"><ak-field label="Name"></ak-field><button slot="foot" class="pill" data-close>Cancel</button><button slot="foot" class="pill primary" data-close="save">Save</button></ak-dialog>
+```
+
+Attributes: open (boolean), label (string), fixed (boolean).
+Properties: isOpen.
+Methods: open(), close(result).
+Events: open, close.
+
+### <ak-icon>
+
+One of the kit's icons, in the colour and size of the text around it.
+
+Level: viewer. Crate: none.
+
+```html
+<ak-icon name="warn" label="Warning"></ak-icon>
+```
+
+Attributes: name (string), label (string).
+Properties: .
+Methods: .
+Events: .
+
+### <ak-spinner>
+
+Something is being done and it is not known how long it takes.
+
+Level: viewer. Crate: none.
+
+```html
+<ak-spinner label="Reading the settings"></ak-spinner>
+```
+
+Attributes: label (string).
+Properties: .
+Methods: .
+Events: .
+
+### <ak-progress>
+
+How far something is: an upload, an export. Without a value it shows that something runs.
+
+Level: viewer. Crate: none.
+
+```html
+<ak-progress value="40" label="Upload"></ak-progress>
+```
+
+Attributes: value (number), max (number), label (string).
+Properties: value.
+Methods: .
+Events: .
+
+### <ak-empty>
+
+Fills the place of a list or a view that has nothing to show: nothing there yet, being read, failed, or not allowed. Never leave such a place blank.
+
+Level: viewer. Crate: none.
+
+```html
+<ak-empty heading="No recordings yet" text="They appear here once a rule has recorded something."></ak-empty>
+```
+
+Attributes: icon (string), heading (string), text (string), kind ("" | "loading" | "error").
+Properties: .
+Methods: .
+Events: .
+
+### <ak-banner>
+
+A message that stays at its place as long as it is true: the camera is not reachable, a licence ends, a setting needs a restart.
+
+Level: viewer. Crate: none.
+
+```html
+<ak-banner kind="warn">The SD card is almost full. <button class="pill tiny">Open storage</button></ak-banner>
+```
+
+Attributes: kind ("info" | "ok" | "warn" | "bad"), closable (boolean).
+Properties: .
+Methods: .
+Events: close.
+
+### <ak-theme>
+
+A button that changes between the dark and the light theme and remembers the choice in this browser.
+
+Level: viewer. Crate: none.
+
+```html
+<ak-theme></ak-theme>
+```
+
+Attributes: store (string).
+Properties: value.
+Methods: .
+Events: change.
+
 ### <ak-event-picker>
 
 Lets the user choose one of the camera's events, and optionally values of its keys. Closed, it is a field that shows the choice; open, it is a dialog with search, where the events are listed by group. Opening reads the camera's events again, because an app that started since the last read brings its own.

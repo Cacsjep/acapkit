@@ -1,0 +1,179 @@
+/* The elements: small controls without a shadow root. An app restyles them with normal CSS.
+   Heights come from the density tokens, animations from the motion tokens. */
+@layer acapkit {
+  .spin { animation: ak-turn 0.8s linear infinite; } /* a waiting sign keeps turning, also with motion off */
+  ak-icon { display: inline-flex; width: 20px; height: 20px; vertical-align: -4px; }
+  ak-icon svg { width: 100%; height: 100%; }
+
+  /* Switch and checkbox. */
+  ak-switch, ak-check { display: inline-flex; align-items: center; gap: 10px; min-height: var(--ctl-s); cursor: pointer; user-select: none; border-radius: 10px; -webkit-tap-highlight-color: transparent; }
+  ak-switch[disabled], ak-check[disabled] { opacity: 0.4; cursor: default; }
+  ak-switch .ak-mark { flex: none; position: relative; width: calc(var(--ctl-xs) * 1.75); height: var(--ctl-xs); border-radius: calc(var(--ctl-xs) / 2); background: color-mix(in srgb, var(--text) 24%, transparent); transition: background var(--t2) var(--ease); }
+  ak-switch .ak-mark::after { content: ''; position: absolute; top: 3px; left: 3px; width: calc(var(--ctl-xs) - 6px); height: calc(var(--ctl-xs) - 6px); border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35); transition: transform var(--t2) var(--ease-spring), background var(--t2) var(--ease); }
+  ak-switch[checked] .ak-mark { background: var(--fill); }
+  ak-switch[checked] .ak-mark::after { transform: translateX(calc(var(--ctl-xs) * 0.75)); background: var(--on-fill); }
+  ak-switch:active:not([disabled]) .ak-mark::after { width: calc(var(--ctl-xs) - 2px); }
+  ak-switch[checked]:active:not([disabled]) .ak-mark::after { transform: translateX(calc(var(--ctl-xs) * 0.75 - 4px)); }
+  ak-check .ak-mark { flex: none; width: 20px; height: 20px; box-sizing: border-box; border-radius: 6px; border: 2px solid color-mix(in srgb, var(--text) 40%, transparent); display: grid; place-items: center; color: var(--on-fill); transition: background var(--t1) var(--ease), border-color var(--t1) var(--ease); }
+  ak-check .ak-mark svg { width: 16px; height: 16px; transform: scale(0); transition: transform var(--t2) var(--ease-spring); }
+  ak-check[checked] .ak-mark { background: var(--fill); border-color: var(--fill); }
+  ak-check[checked] .ak-mark svg { transform: none; }
+
+  /* Segmented control: the chosen option lies on a thumb that slides. */
+  ak-seg { display: inline-flex; position: relative; height: var(--ctl-s); box-sizing: border-box; padding: 3px; border-radius: calc(var(--ctl-s) / 2); background: color-mix(in srgb, var(--text) 9%, transparent); max-width: 100%; }
+  ak-seg[disabled] { opacity: 0.4; }
+  ak-seg button { position: relative; z-index: 1; height: 100%; padding: 0 calc(var(--ctl-pad) - 6px); border-radius: calc(var(--ctl-s) / 2); display: inline-flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 600; white-space: nowrap; color: var(--sec); transition: color var(--t2) var(--ease); }
+  ak-seg button:disabled { opacity: 0.4; }
+  ak-seg[disabled] button:disabled { opacity: 1; }
+  ak-seg button:hover:not(:disabled) { color: var(--text); }
+  ak-seg button[aria-checked='true'], ak-seg button[aria-selected='true'], ak-seg button[aria-checked='true']:hover, ak-seg button[aria-selected='true']:hover { color: var(--on-fg); }
+  ak-seg button svg { width: 18px; height: 18px; }
+  ak-seg .ak-thumb { position: absolute; top: 3px; bottom: 3px; left: 0; border-radius: calc(var(--ctl-s) / 2); background: var(--on-bg); }
+  ak-seg.ak-ready .ak-thumb { transition: transform var(--t2) var(--ease-out), width var(--t2) var(--ease-out); }
+
+  /* Radio group: one option per line. */
+  ak-radio { display: inline-flex; flex-direction: column; }
+  ak-radio[disabled] { opacity: 0.4; }
+  ak-radio button { min-height: var(--ctl-s); display: flex; align-items: center; gap: 10px; text-align: left; border-radius: 10px; }
+  ak-radio[disabled] button:disabled { opacity: 1; }
+  ak-radio .ak-ring { flex: none; width: 20px; height: 20px; box-sizing: border-box; border-radius: 50%; border: 2px solid color-mix(in srgb, var(--text) 40%, transparent); display: grid; place-items: center; transition: border-color var(--t1) var(--ease); }
+  ak-radio .ak-ring::after { content: ''; width: 10px; height: 10px; border-radius: 50%; background: var(--accent); transform: scale(0); transition: transform var(--t2) var(--ease-spring); }
+  ak-radio button[aria-checked='true'] .ak-ring { border-color: var(--accent); }
+  ak-radio button[aria-checked='true'] .ak-ring::after { transform: none; }
+
+  ak-tabs { display: block; }
+  ak-tabs > ak-seg { margin-bottom: 14px; }
+
+  /* Text field, number, select: a caption, a box, a note. */
+  ak-field, ak-number, ak-select, ak-slider { display: inline-flex; flex-direction: column; gap: 6px; min-width: 0; max-width: 100%; vertical-align: middle; }
+  ak-field { width: 280px; }
+  ak-number { width: 170px; }
+  ak-select { width: 240px; }
+  ak-slider { width: 280px; }
+  .ak-fl { padding-left: 4px; font-size: 13px; font-weight: 500; color: var(--sec); }
+  .row .ak-fl { display: none; }
+  .ak-fb { height: var(--ctl); box-sizing: border-box; padding: 0 calc(var(--ctl-pad) - 6px); border-radius: var(--r); background: var(--field); box-shadow: inset 0 0 0 1px var(--sep); display: flex; align-items: center; gap: 8px; color: var(--text); transition: box-shadow var(--t1) var(--ease), background var(--t1) var(--ease); }
+  .row .ak-fb, .ak-dialog .ak-fb { height: var(--ctl-s); background: var(--surface); }
+  .ak-fb:focus-within { box-shadow: inset 0 0 0 2px var(--accent); }
+  .ak-fb:has(:disabled) { opacity: 0.4; }
+  .ak-fb:has([aria-invalid]) { box-shadow: inset 0 0 0 2px var(--red); }
+  .ak-fb > svg { width: 18px; height: 18px; color: var(--sec); }
+  .ak-fb input, .ak-fb textarea { flex: 1; min-width: 0; width: 100%; height: 100%; box-sizing: border-box; padding: 0; border: 0; outline: 0; background: none; }
+  .ak-fb input::placeholder, .ak-fb textarea::placeholder { color: var(--sec); opacity: 0.7; }
+  .ak-fb.ak-area { height: auto; padding-top: 10px; padding-bottom: 10px; align-items: flex-start; }
+  .ak-fb textarea { resize: vertical; min-height: 1.3em; line-height: 1.4; }
+  .ak-unit { flex: none; color: var(--sec); font-size: 13px; }
+  .ak-in { flex: none; width: var(--ctl-xs); height: var(--ctl-xs); margin: 0 -6px 0 0; border-radius: 50%; display: grid; place-items: center; color: var(--sec); transition: background var(--t1) var(--ease), color var(--t1) var(--ease), transform var(--t1) var(--ease-spring); }
+  .ak-in:hover:not(:disabled) { background: var(--surface-hover); color: var(--text); }
+  .ak-in:active:not(:disabled) { transform: scale(0.9); }
+  .ak-in svg { width: 18px; height: 18px; }
+  .ak-fh { padding-left: 4px; font-size: 12px; color: var(--sec); }
+  .ak-fh.bad { color: var(--red); }
+  .ak-num { padding: 0 calc((var(--ctl) - var(--ctl-xs)) / 2); gap: 4px; }
+  .row .ak-num, .ak-dialog .ak-num { padding: 0 calc((var(--ctl-s) - var(--ctl-xs)) / 2); }
+  .ak-num .ak-in { margin: 0; }
+  .ak-num input { text-align: center; font-variant-numeric: tabular-nums; }
+
+  /* Select: the box is a button; the list is a popup. */
+  .ak-sel { width: 100%; font-weight: 400; text-align: left; cursor: pointer; }
+  .ak-sel:hover:not(:disabled) { background: var(--surface-hover); }
+  .ak-sel:focus-visible { outline: 0; box-shadow: inset 0 0 0 2px var(--accent); }
+  .ak-sv { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ak-sv.ak-ph { color: var(--sec); }
+  .ak-sel .ak-chev { width: 20px; height: 20px; margin-right: -6px; color: var(--sec); transition: transform var(--t2) var(--ease-out); }
+  .ak-sel[aria-expanded='true'] .ak-chev { transform: rotate(180deg); }
+
+  /* A popup: placed by core/popup.js, shown above everything. */
+  .ak-pop { position: fixed; inset: auto; margin: 0; border: 0; box-sizing: border-box; color: var(--text); }
+  .ak-pop:popover-open { animation: ak-pop var(--t1) var(--ease-out); transform-origin: top center; }
+  .ak-pop[data-side='top']:popover-open { transform-origin: bottom center; }
+  .ak-list { padding: 4px; border-radius: var(--r); background: var(--surface); box-shadow: var(--shadow); overflow-y: auto; min-width: 140px; max-width: min(420px, calc(100vw - 16px)); }
+  .ak-opt { min-height: var(--ctl-s); box-sizing: border-box; padding: 4px 12px; border-radius: 10px; display: flex; align-items: center; gap: 10px; cursor: pointer; }
+  .ak-opt > i { display: none; }
+  .ak-icons .ak-opt > i { display: block; }
+  .ak-opt > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ak-opt svg { width: 18px; height: 18px; color: var(--sec); }
+  .ak-icons .ak-opt > i { flex: none; width: 18px; } /* an entry without an icon lines up with those that have one */
+  .ak-opt .ak-tick { color: var(--accent); }
+  .ak-opt.on { background: var(--surface-hover); }
+  .ak-opt.danger, .ak-opt.danger svg { color: var(--red); }
+  .ak-opt[aria-disabled='true'] { opacity: 0.4; cursor: default; }
+  .ak-none { padding: 8px 12px; font-size: 13px; color: var(--sec); }
+  ak-menu { display: inline-flex; }
+
+  /* Slider. */
+  .ak-sl { display: flex; align-items: center; gap: 12px; min-height: var(--ctl-s); }
+  .ak-sl output { flex: none; text-align: right; font-size: 13px; color: var(--sec); font-variant-numeric: tabular-nums; }
+  .ak-sl input { flex: 1; min-width: 0; height: 20px; margin: 0; padding: 0; background: none; cursor: pointer; appearance: none; -webkit-appearance: none; --track: color-mix(in srgb, var(--text) 20%, transparent); }
+  .ak-sl input:disabled { opacity: 0.4; cursor: default; }
+  .ak-sl input::-webkit-slider-runnable-track { height: 6px; border-radius: 3px; background: linear-gradient(to right, var(--fill) var(--p, 0%), var(--track) var(--p, 0%)); }
+  .ak-sl input::-webkit-slider-thumb { -webkit-appearance: none; width: 20px; height: 20px; margin-top: -7px; border-radius: 50%; background: #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4), 0 0 0 1px rgba(0, 0, 0, 0.08); transition: transform var(--t1) var(--ease-spring); }
+  .ak-sl input:active:not(:disabled)::-webkit-slider-thumb { transform: scale(1.15); }
+  .ak-sl input::-moz-range-track { height: 6px; border-radius: 3px; background: var(--track); }
+  .ak-sl input::-moz-range-progress { height: 6px; border-radius: 3px; background: var(--fill); }
+  .ak-sl input::-moz-range-thumb { width: 20px; height: 20px; border: 0; border-radius: 50%; background: #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4), 0 0 0 1px rgba(0, 0, 0, 0.08); }
+
+  /* Dialog. */
+  dialog.ak-dialog { width: min(480px, calc(100vw - 32px)); max-height: calc(100vh - 48px); margin: auto; padding: 0; border: 0; border-radius: var(--pr); background: var(--panel); color: var(--text); box-shadow: var(--shadow); overflow: hidden; flex-direction: column;
+    opacity: 0; transform: translateY(12px) scale(0.98);
+    transition: opacity var(--t2) var(--ease-out), transform var(--t2) var(--ease-out), overlay var(--t2) allow-discrete, display var(--t2) allow-discrete; }
+  dialog.ak-dialog:not([open]), dialog.ak-dialog:not([open])::backdrop { pointer-events: none; } /* while it fades away, presses go to the page */
+  dialog.ak-dialog[open] { display: flex; opacity: 1; transform: none; }
+  @starting-style { dialog.ak-dialog[open] { opacity: 0; transform: translateY(12px) scale(0.98); } }
+  dialog.ak-dialog::backdrop { background: rgba(0, 0, 0, 0); transition: background var(--t2) var(--ease), overlay var(--t2) allow-discrete, display var(--t2) allow-discrete; }
+  dialog.ak-dialog[open]::backdrop { background: rgba(0, 0, 0, 0.55); }
+  @starting-style { dialog.ak-dialog[open]::backdrop { background: rgba(0, 0, 0, 0); } }
+  .ak-dialog > header { flex: none; display: flex; align-items: center; gap: 12px; padding: 14px 14px 6px 20px; min-height: var(--ctl-s); }
+  .ak-dialog > header h2 { flex: 1; min-width: 0; margin: 0; font-size: 17px; font-weight: 650; }
+  .ak-dialog > .ak-body { flex: 1; min-height: 0; overflow-y: auto; padding: 8px 20px 20px; display: flex; flex-direction: column; gap: 14px; }
+  .ak-dialog > .ak-body > * { margin: 0; }
+  .ak-dialog > .ak-body > ak-field, .ak-dialog > .ak-body > ak-select, .ak-dialog > .ak-body > ak-number, .ak-dialog > .ak-body > ak-slider { width: auto; }
+  .ak-dialog > footer { flex: none; display: flex; justify-content: flex-end; gap: 8px; padding: 0 14px 14px; }
+  .ak-ask { color: var(--sec); }
+
+  /* A button that asks before it acts: after the first press it shows the question. */
+  .ak-armed, .ak-armed:hover:not(:disabled) { background: var(--danger); color: var(--on-danger); animation: ak-pop var(--t2) var(--ease-spring); }
+
+  /* Toasts: at the bottom, the newest lowest. */
+  .ak-toasts { position: fixed; inset: auto 0 0 0; margin: 0 auto; padding: 0 12px 76px; border: 0; background: none; width: fit-content; max-width: calc(100vw - 24px); box-sizing: border-box; display: none; flex-direction: column; align-items: center; gap: 8px; overflow: visible; pointer-events: none; }
+  .ak-toasts:popover-open { display: flex; }
+  .ak-toast { pointer-events: auto; min-height: var(--ctl); box-sizing: border-box; padding: 6px 14px 6px 16px; border-radius: calc(var(--ctl) / 2); background: var(--surface); color: var(--text); box-shadow: var(--shadow); display: flex; align-items: center; gap: 10px; font-size: 14px; animation: ak-in var(--t2) var(--ease-out); transition: opacity var(--t2) var(--ease), transform var(--t2) var(--ease); }
+  .ak-toast.out { opacity: 0; transform: translateY(8px) scale(0.96); }
+  .ak-toast > i { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--sec); }
+  .ak-toast.ok > i { background: var(--green); }
+  .ak-toast.warn > i { background: var(--orange); }
+  .ak-toast.bad > i { background: var(--red); }
+  .ak-toast .ak-in { margin-right: -8px; }
+
+  /* Tooltip. */
+  .ak-tip { padding: 6px 10px; border-radius: 9px; background: var(--on-bg); color: var(--on-fg); font-size: 12px; font-weight: 500; max-width: 260px; pointer-events: none; overflow: visible; }
+
+  /* Spinner, progress. */
+  ak-spinner { display: inline-flex; align-items: center; gap: 10px; color: var(--sec); font-size: 14px; }
+  ak-spinner svg { width: 20px; height: 20px; }
+  ak-spinner span:empty { display: none; }
+  ak-progress { display: block; height: 6px; border-radius: 3px; background: color-mix(in srgb, var(--text) 20%, transparent); overflow: hidden; }
+  ak-progress i { display: block; height: 100%; border-radius: 3px; background: var(--fill); transition: width var(--t2) var(--ease); }
+  ak-progress:not([value]) i { width: 40%; animation: ak-slide 1.2s ease-in-out infinite; } /* a waiting sign keeps moving, also with motion off */
+  @keyframes ak-slide { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+
+  /* Empty view. */
+  ak-empty { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 32px 20px; text-align: center; }
+  ak-empty .ak-ei { width: 44px; height: 44px; margin-bottom: 6px; border-radius: 50%; background: var(--surface); display: grid; place-items: center; color: var(--sec); }
+  ak-empty .ak-ei svg { width: 22px; height: 22px; }
+  ak-empty[kind='error'] .ak-ei { color: var(--orange); }
+  ak-empty strong { font-weight: 600; }
+  ak-empty p { margin: 0; max-width: 44ch; font-size: 13px; color: var(--sec); }
+  ak-empty .ak-ea { margin-top: 10px; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+
+  /* Banner. */
+  ak-banner { display: flex; align-items: center; gap: 10px; min-height: var(--ctl); box-sizing: border-box; padding: 6px 14px 6px 16px; border-radius: var(--r); background: var(--surface); }
+  ak-banner .ak-bi { flex: none; display: grid; color: var(--blue); }
+  ak-banner .ak-bi svg { width: 20px; height: 20px; }
+  ak-banner[kind='ok'] .ak-bi { color: var(--green); }
+  ak-banner[kind='warn'] .ak-bi { color: var(--orange); }
+  ak-banner[kind='bad'] .ak-bi { color: var(--red); }
+  ak-banner .ak-bt { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; font-size: 14px; }
+  ak-banner .ak-in { margin-right: -6px; }
+  ak-theme { display: inline-flex; }
+}

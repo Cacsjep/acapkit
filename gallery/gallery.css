@@ -4,7 +4,8 @@ main { max-width: 860px; margin: 0 auto; }
 .demo { margin: 0 0 14px; border-radius: var(--r); background: var(--group); overflow: hidden; }
 .demo > header { padding: 12px 16px 0; font-weight: 600; }
 .demo > header small { display: block; margin-top: 2px; font-weight: 400; font-size: 12px; color: var(--sec); }
-.demo > .stage { padding: 14px 16px 16px; display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.demo > .stage { padding: 14px 16px 16px; display: flex; flex-wrap: wrap; align-items: flex-start; gap: 12px; }
+.demo > .stage > output { align-self: center; }
 .demo > .stage > output { font: 12px/1.4 var(--mono); color: var(--sec); letter-spacing: 0; overflow-wrap: anywhere; }
 .demo > pre { border-radius: 0; background: var(--label); }
 table.api { width: 100%; border-collapse: collapse; font-size: 13px; }
@@ -22,3 +23,12 @@ table.api td:nth-child(2) { font-family: var(--mono); letter-spacing: 0; color: 
 .densities { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; align-items: start; }
 .densities .wrap { margin-top: 10px; }
 #motion { margin-top: 12px; }
+.demo > .stage > .grow, .stage .grow { flex: 1 1 100%; min-width: 0; }
+.stack { display: flex; flex-direction: column; gap: 10px; }
+.element { margin-top: 36px; scroll-margin-top: 64px; }
+.element > h2 { margin-top: 0; }
+.element > details { margin: 4px 0 0; }
+.element > details > summary { cursor: pointer; padding: 8px 4px; font-size: 13px; color: var(--sec); border-radius: 8px; }
+.element > details h2 { font-size: 14px; margin: 16px 0 6px; }
+.toc { margin: 14px 0 0; }
+.ico { width: 40px; height: 40px; border-radius: 10px; background: var(--surface); display: inline-grid; place-items: center; }

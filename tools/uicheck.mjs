@@ -18,7 +18,7 @@ export async function run() {
   const profile = await mkdtemp(join(tmpdir(), 'acapkit-'));
   const out = join(root, 'out/uicheck');
   await mkdir(out, { recursive: true });
-  const browser = spawn(exe, ['--headless=new', '--disable-gpu', ...(process.env.CI ? ['--no-sandbox'] : []), `--remote-debugging-port=${debug}`, `--user-data-dir=${profile}`, '--window-size=1100,900', 'about:blank'], { stdio: 'ignore' });
+  const browser = spawn(exe, ['--headless=new', '--disable-gpu', ...(process.env.CI ? ['--no-sandbox'] : []), `--remote-debugging-port=${debug}`, `--user-data-dir=${profile}`, '--window-size=1100,900', '--no-first-run', '--no-default-browser-check', '--disable-extensions', '--disable-component-extensions-with-background-pages', '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding', '--disable-background-timer-throttling', 'about:blank'], { stdio: 'ignore' });
 
   let ws;
   for (let i = 0; i < 60 && !ws; i++) {
@@ -65,15 +65,23 @@ export async function run() {
     await send('Input.dispatchMouseEvent', { type: 'mousePressed', ...p, button: 'left', clickCount: 1 });
     await send('Input.dispatchMouseEvent', { type: 'mouseReleased', ...p, button: 'left', clickCount: 1 });
   };
-  const CODES = { ArrowDown: 40, ArrowUp: 38, Enter: 13, Escape: 27, Tab: 9, ' ': 32 };
+  const CODES = { ArrowDown: 40, ArrowUp: 38, ArrowLeft: 37, ArrowRight: 39, Home: 36, End: 35, Enter: 13, Escape: 27, Tab: 9, ' ': 32 };
   const key = async (k) => {
     const base = { key: k, code: k === ' ' ? 'Space' : k, windowsVirtualKeyCode: CODES[k], ...(k === 'Enter' ? { text: '\r' } : k === ' ' ? { text: ' ' } : {}) };
     await send('Input.dispatchKeyEvent', { type: 'keyDown', ...base });
     await send('Input.dispatchKeyEvent', { type: 'keyUp', ...base });
   };
   const type = (text) => send('Input.insertText', { text });
-  // A picture is taken once the animations have ended.
-  const shot = async (name) => sleep(400).then(async () => writeFile(join(out, name + '.png'), Buffer.from((await send('Page.captureScreenshot', { format: 'png' })).data, 'base64')));
+  // A picture is taken once the animations have ended. Those without an end (a spinner) are
+  // held for the moment: with one running, the headless browser needs most of a minute per picture.
+  const shot = async (name) => {
+    await sleep(400);
+    await send('Page.bringToFront'); // another tab of the browser may have come to the front
+    await ev(`(() => { if (!window.akHold) { window.akHold = new CSSStyleSheet(); window.akHold.replaceSync('*, *::before, *::after { animation-play-state: paused !important; }'); } document.adoptedStyleSheets = [...document.adoptedStyleSheets, window.akHold]; })()`);
+    const data = (await send('Page.captureScreenshot', { format: 'png' })).data;
+    await ev(`document.adoptedStyleSheets = document.adoptedStyleSheets.filter((x) => x !== window.akHold)`);
+    await writeFile(join(out, name + '.png'), Buffer.from(data, 'base64'));
+  };
 
   let passed = 0;
   const failed = [];
@@ -82,6 +90,9 @@ export async function run() {
   let stopped = null;
   try {
     await send('Runtime.enable'); await send('Log.enable'); await send('Network.enable'); await send('Page.enable');
+    // The page must count as visible: a hidden page gets no animation frames, and some events wait for one.
+    await send('Page.bringToFront');
+    await send('Emulation.setFocusEmulationEnabled', { enabled: true });
     await send('Page.navigate', { url: `http://127.0.0.1:${port}/gallery/#ak-event-picker` });
     await until(`document.querySelectorAll('ak-event-picker').length >= 11`, 'the gallery page of the event picker');
 
@@ -245,6 +256,183 @@ export async function run() {
     await click(`({ scrollIntoView() {}, getBoundingClientRect: () => ({ x: 4, y: 4, width: 2, height: 2 }) })`);
     await until(`!${open(0)}`, 'a click beside the dialog');
     check(true, 'open() works from other code, and a click beside the dialog closes it');
+
+    console.log('Elements');
+    await ev(`location.hash = '#elements'`);
+    await until(`document.querySelectorAll('.element').length === 17 && document.querySelector('ak-seg.ak-ready')`, 'the elements page');
+    const Q = (sel) => `document.querySelector(${JSON.stringify(sel)})`;
+    const A = (sel) => `[...document.querySelectorAll(${JSON.stringify(sel)})]`;
+    const E = (tag) => `#el-${tag}`;
+    const said = (tag, n = 0) => `${A(`${E(tag)} .stage > output`)}[${n}].textContent`;
+
+    await click(Q(`${E('ak-switch')} ak-switch`));
+    check(await ev(`${Q(`${E('ak-switch')} ak-switch`)}.checked && ${Q(`${E('ak-switch')} ak-switch`)}.getAttribute('aria-checked') === 'true' && ${said('ak-switch')} === 'change: true'`), 'a press turns a switch on, and it says so');
+    await ev(`${Q(`${E('ak-switch')} ak-switch`)}.focus()`);
+    await key(' ');
+    check(await ev(`!${Q(`${E('ak-switch')} ak-switch`)}.checked && ${said('ak-switch')} === 'change: false'`), 'Space turns it off again');
+    await click(Q(`${E('ak-switch')} ak-switch[disabled]`));
+    check(await ev(`${Q(`${E('ak-switch')} ak-switch[disabled]`)}.checked && ${Q(`${E('ak-switch')} ak-switch[disabled]`)}.tabIndex === -1`), 'a disabled switch does not change and takes no focus');
+    await click(Q(`${E('ak-check')} ak-check`));
+    check(await ev(`${Q(`${E('ak-check')} ak-check`)}.getAttribute('aria-checked') === 'true' && ${Q(`${E('ak-check')} ak-check`)}.getAttribute('role') === 'checkbox'`), 'a checkbox is checked by a press');
+
+    const seg = `${E('ak-seg')} ak-seg`;
+    const thumb = `${Q(seg + ' .ak-thumb')}.style.transform`;
+    const before = await ev(thumb);
+    await click(`${A(seg + ' button')}[1]`);
+    check(await ev(`${Q(seg)}.value === 'h265' && ${said('ak-seg')} === 'change: "h265"' && ${thumb} !== ${JSON.stringify(before)}`), 'a segmented control takes a press, and its thumb moves');
+    await key('ArrowRight');
+    check(await ev(`${Q(seg)}.value === 'jpeg' && document.activeElement.textContent === 'MJPEG'`), 'the arrow key goes on, past the disabled option');
+    await key('Home');
+    check(await ev(`${Q(seg)}.value === 'h264' && [...${Q(seg)}.querySelectorAll('button')].filter((b) => b.tabIndex === 0).length === 1`), 'Home goes to the first; one option holds the focus of Tab');
+    check(await ev(`${A(`${E('ak-seg')} ak-seg`)}[0].offsetHeight === 36 && ${Q(`${E('ak-seg')} ak-seg[density=compact]`)}.offsetHeight === 28`), 'a segmented control follows the density');
+
+    const radio = `${E('ak-radio')} ak-radio`;
+    await click(`${A(radio + ' button')}[0]`);
+    await key('ArrowDown');
+    await key('ArrowDown');
+    check(await ev(`${Q(radio)}.value === 'never' && ${Q(radio)}.getAttribute('role') === 'radiogroup'`), 'a radio group moves with the arrow keys, past the disabled one');
+
+    const tabs = `${E('ak-tabs')} ak-tabs`;
+    await click(`${A(tabs + ' [role=tab]')}[1]`);
+    check(await ev(`${Q(tabs)}.value === 'rules' && ${A(tabs + ' > section')}.map((x) => x.hidden).join() === 'true,false,true' && ${Q(tabs + ' [role=tab][aria-selected=true]')}.getAttribute('aria-controls') === ${A(tabs + ' > section')}[1].id`), 'tabs show the chosen section and name it');
+
+    const field = (n) => `${A(`${E('ak-field')} ak-field`)}[${n}]`;
+    await click(`${field(0)}.querySelector('input')`);
+    await type('Back door');
+    await key('Tab');
+    check(await ev(`${field(0)}.value === 'Back door' && ${said('ak-field')} === 'change: "Back door"'`), 'a text field reports the text when it is left');
+    await click(`${field(2)}.querySelector('[data-do=show]')`);
+    check(await ev(`${field(2)}.querySelector('input').type === 'text' && ${field(2)}.querySelector('[data-do=show]').getAttribute('aria-pressed') === 'true'`), 'a password can be shown');
+    await click(`${field(3)}.querySelector('[data-do=clear]')`);
+    check(await ev(`${field(3)}.value === '' && ${field(3)}.querySelector('[data-do=clear]').hidden && document.activeElement === ${field(3)}.querySelector('input')`), 'a search is cleared by its button, and the cursor stays in it');
+    check(await ev(`${field(4)}.querySelector('input').getAttribute('aria-invalid') === 'true' && ${field(4)}.querySelector('.ak-fh').getAttribute('role') === 'alert' && ${field(5)}.querySelector('input').readOnly && ${field(6)}.querySelector('input').disabled && !!${field(7)}.querySelector('textarea')`), 'a field shows an error, read only, disabled and several lines');
+
+    const num = (n) => `${A(`${E('ak-number')} ak-number`)}[${n}]`;
+    await click(`${num(0)}.querySelector('[data-step="1"]')`);
+    check(await ev(`${num(0)}.value === 26 && ${said('ak-number')} === 'change: 26'`), 'the plus button steps a number once');
+    await click(`${num(0)}.querySelector('input')`);
+    await key('ArrowUp');
+    await key('End');
+    check(await ev(`${num(0)}.value === 60 && ${num(0)}.querySelector('[data-step="1"]').disabled && ${num(0)}.querySelector('input').getAttribute('aria-valuetext') === '60 fps'`), 'arrow keys step, End goes to the largest, and the plus button is then off');
+    await ev(`${num(0)}.querySelector('input').select()`);
+    await type('abc');
+    await key('Tab');
+    check(await ev(`${num(0)}.value === 60 && ${num(0)}.querySelector('input').value === '60'`), 'something typed that is no number is put back');
+    await click(`${num(1)}.querySelector('[data-step="-1"]')`);
+    check(await ev(`${num(1)}.value === 1.25 && ${num(1)}.querySelector('input').value === '1.25'`), 'a step with digits after the point keeps them');
+    await click(`${num(2)}.querySelector('[data-step="1"]')`);
+    check(await ev(`${num(2)}.value === 0`), 'the first step from nothing gives the smallest number');
+
+    const slider = `${E('ak-slider')} ak-slider`;
+    await ev(`${Q(slider + ' input')}.focus()`);
+    await key('ArrowRight');
+    check(await ev(`${Q(slider)}.value === 61 && ${Q(slider + ' output')}.textContent === '61 %' && ${Q(slider + ' input')}.style.getPropertyValue('--p') === '61%' && ${said('ak-slider')} === 'change: 61'`), 'a slider steps with the arrow key and shows the number');
+
+    const select = `${E('ak-select')} ak-select`;
+    const list = `${Q(select + ' .ak-list')}`;
+    await click(Q(select + ' button'));
+    await until(`${list}.matches(':popover-open')`, 'the list of a select');
+    check(await ev(`${list}.querySelectorAll('[role=option]').length === 4 && ${list}.querySelector('[aria-selected=true]').textContent === '1920 x 1080' && ${Q(select + ' button')}.getAttribute('aria-activedescendant') === ${list}.querySelector('.on').id && Math.abs(${list}.getBoundingClientRect().top - ${Q(select + ' button')}.getBoundingClientRect().bottom - 6) < 2`), 'a select opens its list below, with the chosen option active');
+    await key('ArrowDown');
+    await key('Enter');
+    check(await ev(`!${list}.matches(':popover-open') && ${Q(select)}.value === '720' && ${Q(select + ' .ak-sv')}.textContent === '1280 x 720' && ${said('ak-select')} === 'change: "720"'`), 'arrow and Enter choose the next option and close the list');
+    await key('ArrowDown');
+    await until(`${list}.matches(':popover-open')`, 'the list again');
+    await key('Escape');
+    check(await ev(`!${list}.matches(':popover-open') && ${Q(select)}.value === '720' && document.activeElement === ${Q(select + ' button')}`), 'Escape closes the list without choosing; the focus stays');
+    await click(Q(select + ' button'));
+    await until(`${list}.matches(':popover-open')`, 'the list a third time');
+    await click(`${list}.querySelector('[data-at="0"]')`);
+    check(await ev(`${Q(select)}.value === '2160' && !${list}.matches(':popover-open')`), 'a press on an option chooses it');
+    await click(Q(select + ' button'));
+    await until(`${list}.matches(':popover-open')`, 'the list a fourth time');
+    await click(`${list}.querySelector('[aria-disabled=true]')`);
+    check(await ev(`${Q(select)}.value === '2160' && ${list}.matches(':popover-open')`), 'a disabled option cannot be chosen');
+    await click(Q(`${E('ak-select')} h2`));
+    check(await ev(`!${list}.matches(':popover-open')`), 'a press elsewhere closes the list');
+    const second = `${A(select)}[1]`;
+    await ev(`${second}.focus()`);
+    await send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'm', code: 'KeyM', windowsVirtualKeyCode: 77 });
+    await send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'm', code: 'KeyM', windowsVirtualKeyCode: 77 });
+    check(await ev(`${second}.value === 'Mobile'`), 'typing a letter on a closed select chooses the option that starts with it');
+    check(await ev(`${Q(`${E('ak-select')} [density=compact] ak-select .ak-fb`)}.offsetHeight === 28 && ${A(select)}[0].querySelector('.ak-fb').offsetHeight === 44 && getComputedStyle(${Q(`${E('ak-select')} .row .ak-fl`)}).display === 'none'`), 'a select follows the density; in a row its caption is not shown');
+
+    const menu = `${E('ak-menu')} ak-menu`;
+    await click(Q(menu + ' button'));
+    await until(`${Q(menu + ' .ak-list')}.matches(':popover-open')`, 'the menu');
+    await shot('elements-menu');
+    await click(`${Q(menu + ' .ak-list')}.querySelector('[data-at="1"]')`);
+    check(await ev(`${said('ak-menu')} === 'select: rename' && !${Q(menu + ' .ak-list')}.matches(':popover-open')`), 'a menu reports the chosen entry and closes');
+    await ev(`${Q(menu + ' button')}.focus()`);
+    await key('ArrowDown');
+    await key('End');
+    await key('Enter');
+    check(await ev(`${said('ak-menu')} === 'select: delete'`), 'a menu works with the keyboard');
+
+    const dlg = `${Q('#rename')}`;
+    await click(Q('[data-open=rename]'));
+    await until(`${dlg}.isOpen`, 'the dialog');
+    check(await ev(`${dlg}.querySelector('dialog').matches(':modal') && ${dlg}.querySelector('dialog').contains(document.activeElement) && ${dlg}.querySelector('h2').textContent === 'Rename the camera'`), 'a dialog opens over the page with the focus inside');
+    await shot('elements-dialog');
+    await key('Escape');
+    await until(`!${dlg}.isOpen`, 'Escape closing the dialog');
+    await until(`${said('ak-dialog')} === 'close: ""'`, 'the close event');
+    check(await ev(`document.activeElement === ${Q('[data-open=rename]')} && ${said('ak-dialog')} === 'close: ""'`), 'Escape closes it, and the focus returns to the button');
+    await click(Q('[data-open=rename]'));
+    await until(`${dlg}.isOpen`, 'the dialog again');
+    await click(`${dlg}.querySelector('[data-close=save]')`);
+    await until(`!${dlg}.isOpen && ${said('ak-dialog')} === 'close: "save"'`, 'the save button closing the dialog');
+    check(true, 'a button of the dialog closes it with its result');
+    await click(Q('[data-ask]'));
+    await until(`document.querySelector('body > ak-dialog')?.isOpen`, 'the question');
+    await click(`document.querySelector('body > ak-dialog [data-close=ok]')`);
+    await until(`${said('ak-dialog', 1)} === 'answer: true'`, 'the answer to the question');
+    check(true, 'confirmDialog() asks and gives the answer');
+    const twice = Q('[data-confirm]');
+    await click(twice);
+    check(await ev(`${twice}.textContent === 'Really delete?' && ${twice}.classList.contains('ak-armed') && ${said('ak-dialog', 1)} === 'answer: true'`), 'a button with data-confirm asks on the first press and does nothing yet');
+    await click(twice);
+    check(await ev(`${twice}.textContent === 'Delete the recording' && ${said('ak-dialog', 1)} === 'Deleted'`), 'the second press counts');
+    await until(`document.querySelector('.ak-toasts:popover-open .ak-toast.ok')`, 'the toast');
+    check(await ev(`document.querySelector('.ak-toast.ok').getAttribute('role') === 'status' && document.querySelector('.ak-toast.ok span').textContent === 'Deleted'`), 'a toast appears and is announced');
+    await click(Q('[data-toast=undo]'));
+    await until(`document.querySelector('.ak-toast [data-do=act]')`, 'the toast with undo');
+    await shot('elements-toast');
+    await click(`document.querySelector('.ak-toast [data-do=act]')`);
+    await until(`[...document.querySelectorAll('.ak-toast span')].some((x) => x.textContent === 'Rule is back')`, 'the action of a toast');
+    check(true, 'the button of a toast runs its action');
+    const tipped = Q('[data-tip="Read the list again"]');
+    const at = await point(tipped);
+    await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: at.x, y: at.y });
+    await until(`document.querySelector('.ak-tip:popover-open')?.textContent === 'Read the list again'`, 'the tooltip');
+    check(await ev(`${tipped}.getAttribute('aria-describedby') === document.querySelector('.ak-tip').id && document.querySelector('.ak-tip').getBoundingClientRect().bottom <= ${tipped}.getBoundingClientRect().top`), 'a tooltip appears above its element and describes it');
+    await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 5, y: 300 });
+    await until(`!document.querySelector('.ak-tip:popover-open')`, 'the tooltip leaving');
+    await ev(`${tipped}.focus()`);
+    await key('Tab');
+    await until(`document.querySelector('.ak-tip:popover-open')?.textContent === 'Settings of this view'`, 'the tooltip with the keyboard');
+    check(true, 'a tooltip also appears with the keyboard focus');
+    await key('Escape');
+
+    check(await ev(`${A(`${E('ak-icon')} ak-icon svg path`)}.every((x) => x.getAttribute('d').length > 10) && ${A(`${E('ak-icon')} ak-icon`)}.length > 20`), 'every icon has a picture');
+    check(await ev(`${Q(`${E('ak-progress')} ak-progress`)}.getAttribute('aria-valuenow') === '40' && ${Q(`${E('ak-progress')} ak-progress i`)}.style.width === '40%' && !${A(`${E('ak-progress')} ak-progress`)}[2].hasAttribute('aria-valuenow') && ${Q(`${E('ak-spinner')} ak-spinner`)}.getAttribute('role') === 'status'`), 'progress and spinner say their state to screen readers');
+    check(await ev(`${Q(`${E('ak-empty')} ak-empty[kind=error]`)}.getAttribute('role') === 'alert' && !!${Q(`${E('ak-empty')} ak-empty[kind=error] .ak-ea button`)} && !!${Q(`${E('ak-empty')} ak-empty[kind=loading] .spin`)}`), 'an empty view shows nothing there, failed and being read');
+    await click(Q(`${E('ak-banner')} ak-banner[closable] button[aria-label=Close]`));
+    check(await ev(`${Q(`${E('ak-banner')} ak-banner[closable]`)}.hidden && ${Q(`${E('ak-banner')} ak-banner[kind=bad]`)}.getAttribute('role') === 'alert'`), 'a banner can be closed; a bad one is an alert');
+    await click(Q(`${E('ak-theme')} ak-theme button`));
+    check(await ev(`document.documentElement.dataset.theme === 'light' && ${Q(`${E('ak-theme')} ak-theme`)}.value === 'light' && localStorage.getItem('acapkit.theme') === 'light'`), 'the theme button changes the theme and remembers it');
+    await ev(`document.querySelector('.scroll').scrollTop = 0`);
+    await ev(`${Q(E('ak-seg'))}.scrollIntoView()`);
+    await shot('elements-light');
+    await click(Q(`${E('ak-theme')} ak-theme button`));
+    await ev(`${Q(E('ak-seg'))}.scrollIntoView()`);
+    await shot('elements-choice');
+    await ev(`${Q(E('ak-field'))}.scrollIntoView()`);
+    await shot('elements-field');
+    await ev(`${Q(E('ak-select'))}.scrollIntoView()`);
+    await shot('elements-select');
+    await ev(`${Q(E('ak-spinner'))}.scrollIntoView()`);
+    await shot('elements-status');
 
     check(trouble.length === 0, 'no errors in the console' + (trouble.length ? ': ' + trouble.join(' | ') : ''));
     check(outside.length === 0, 'nothing was loaded from another host' + (outside.length ? ': ' + outside.join(', ') : ''));
