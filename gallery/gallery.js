@@ -242,7 +242,7 @@ function designPage() {
       <button class="pill tiny">Tiny</button><button class="pill tiny icon" aria-label="Close">${icon('close')}</button>
     </div>
     <h2>Status badges</h2>
-    <p class="lead-text">A state is a tone, not a mark: <code>class="badge"</code> with <code>on</code>, <code>warn</code> or <code>bad</code> fills faintly in that tone and colours its words. As the last thing in a strip it is cut into the strip's end like the pocket of a control. Without a tone it only says something.</p>
+    <p class="lead-text">A state is a tone, not a mark: <code>class="badge"</code> with <code>on</code>, <code>warn</code> or <code>bad</code> is a neutral pill with an arc in that tone around its start; the words keep the colour of the text. As the last thing in a strip it is cut into the strip's end like the pocket of a control. Without a tone it only says something.</p>
     <div class="wrap" id="badges"><span class="badge">12 devices</span><span class="badge on">Running</span><span class="badge warn">Waiting</span><span class="badge bad">Failed</span></div>
     <div class="group" id="badgerows">
       <div class="row"><span class="grow"><span class="title">Recorder</span><span class="sub">Writes to the SD card</span></span><span class="badge on">Running</span></div>

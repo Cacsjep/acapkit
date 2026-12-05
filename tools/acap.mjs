@@ -80,7 +80,7 @@ async function docs() {
     '- `data-confirm="Really delete?"` on a button: it must be pressed twice; the first press shows the question on it.',
     '- `openPopup(panel, anchor, options)`: places a panel beside an element, above everything.',
     '- `icon(name)`: an icon as an SVG string.',
-    '- Classes of the design stylesheet: `screen`, `pane`, `surface`, `notch` (tl, tr, bl, br, tc, bc), `pill` (primary, danger, icon, small, tiny), `group`, `row`, `cap`, `hint`, `badge` (on, warn, bad: a state as a tone, and a pocket of its own as the last thing in a row), `in`, `pop`, `stagger`.',
+    '- Classes of the design stylesheet: `screen`, `pane`, `surface`, `notch` (tl, tr, bl, br, tc, bc), `pill` (primary, danger, icon, small, tiny), `group`, `row`, `cap`, `hint`, `badge` (on, warn, bad: a state as an arc in that tone around the start of a neutral pill; it lies in a pocket as the last thing in a row), `in`, `pop`, `stagger`.',
     '- `density="default|comfortable|compact"`, `contrast="default|strong|high"` (how far a strip stands off from its pocket in the dark theme) and `motion="off"` on any element apply to everything inside.', '');
   // The crates, from their own descriptions.
   lines.push('## Rust crates', '', 'Each is added to Cargo.toml as `acapkit-<name> = { path = "acapkit/crates/acapkit-<name>" }`. What a crate needs from the manifest is one call on the `App`; the build writes the entry.', '');

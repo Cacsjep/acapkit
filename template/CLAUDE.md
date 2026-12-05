@@ -143,8 +143,8 @@ needs a port of its own: change it there when another app has the same.
   `<span class="cut start"><span class="go">icon</span></span>` and the same with `cut end`.
   A caption is `.cap`; with a round add button beside it, `.caprow` holding `.cap` and
   `button.round`. Never put a bare field, a card with a border, or a line between rows on a
-  pane. A state is `<span class="badge on">Running</span>` (`on`, `warn`, `bad`): as the last
-  child of a row it becomes a pocket in that tone. If the pockets are too faint for the place
+  pane. A state is `<span class="badge on">Running</span>` (`on`, `warn`, `bad`): a neutral
+  pill with an arc in that tone around its start. As the last child of a row it lies in a pocket. If the pockets are too faint for the place
   the app is used in, put `contrast="strong"` or `"high"` on `<html>`. The gallery's Design
   page shows all of it.
 - A button is `<button class="pill">`. Every control gets a `label` for screen readers.

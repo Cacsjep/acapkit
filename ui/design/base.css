@@ -118,13 +118,16 @@
   /* A small status. How things stand is its tone: the tone fills it faintly and colours its
      words. At the end of a strip it is a pocket of its own in that tone, cut into the strip like
      the pocket of a control, so a state is read from the strip's end without a mark beside it. */
-  .badge { height: var(--ctl-xs); padding: 0 12px; border-radius: calc(var(--ctl-xs) / 2); display: inline-flex; align-items: center; background: var(--surface); font-size: 12px; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  /* A state is a neutral pill with an arc in its tone around the start: the left border, which the
+     round end thins out at the top and the bottom. The other three sides of the border show what
+     lies under the badge (--under), so the pill keeps its size. */
+  .badge { --tone: var(--sec); --under: transparent; height: var(--ctl-xs); padding: 0 10px 0 11px; box-sizing: border-box; border: 2px solid transparent; border-left-color: var(--tone); border-radius: calc(var(--ctl-xs) / 2); display: inline-flex; align-items: center; background: linear-gradient(var(--surface), var(--surface)) padding-box, linear-gradient(var(--under), var(--under)) border-box; color: var(--text); font-size: 12px; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
   .badge.on { --tone: var(--green); }
   .badge.warn { --tone: var(--orange); }
   .badge.bad { --tone: var(--red); }
-  .badge:is(.on, .warn, .bad) { background: color-mix(in srgb, var(--tone) 16%, var(--panel)); color: color-mix(in srgb, var(--tone) 86%, var(--text)); }
-  .row > .badge:last-child { align-self: stretch; height: auto; padding: 0 16px 0 18px; border-radius: calc(var(--row) / 2) 0 0 calc(var(--row) / 2); background: var(--panel); font-size: 13px; }
-  .row > .badge:is(.on, .warn, .bad):last-child { background: color-mix(in srgb, var(--tone) 16%, var(--panel)); }
+  /* At the end of a strip the badge lies in a pocket: the shadow is the pocket, cut into the strip. */
+  .row > .badge:last-child { --under: var(--panel); --pocket: calc((var(--row) - var(--ctl-xs)) / 2); flex: none; margin-right: var(--pocket); box-shadow: 0 0 0 var(--pocket) var(--panel), 32px 0 0 var(--pocket) var(--panel); }
+  .pocket > .badge { --under: var(--panel); }
   .row:has(> .badge:last-child) { padding-right: 0; }
 
   h1 { margin: 0 0 6px; font-size: 26px; font-weight: 700; letter-spacing: -0.02em; }
@@ -147,5 +150,6 @@
   .stagger > :nth-child(4) { animation-delay: 90ms; }
   .stagger > :nth-child(5) { animation-delay: 120ms; }
   .stagger > :nth-child(n + 6) { animation-delay: 150ms; }
-  .row, .badge { transition: background var(--t2) var(--ease), color var(--t2) var(--ease); }
+  .row { transition: background var(--t2) var(--ease), color var(--t2) var(--ease); }
+  .badge { transition: border-color var(--t2) var(--ease); }
 }
