@@ -65,8 +65,10 @@ This opens the gallery on `http://localhost:5180`: every element and component i
 ## Step 2: make the project (agent)
 
 ```
-node tools/acap.mjs new ../myapp --name myapp --friendly "My App" --about "What it does, in a sentence."
+node tools/acap.mjs new ../myapp --name myapp --friendly "My App" --vendor "Example Ltd" --vendor-id example --about "What it does, in a sentence."
 ```
+
+`--vendor` and `--vendor-id` say who makes the app: your name or company as the camera shows it, and a short id (the one Axis gave you as a partner, otherwise a word of your own that you keep for all your apps). The kit has no default for them, so no app goes out under someone else's name. Every app on a camera listens on a local port of its own: the tool works one out from the name and prints it, `--port <number>` sets it.
 
 `--name` is the app's name on the camera: small letters, digits and `_`. The new folder is a Git repository with the kit inside it as the submodule `acapkit/`, and it is a complete app:
 
@@ -156,11 +158,15 @@ The first run builds the container image, which takes a while. After that it run
 
 ```
 node acapkit/tools/acap.mjs deploy . --env camera.env      install and start
-node acapkit/tools/acap.mjs camcheck . --env camera.env    open the page on the camera in a headless browser
+node acapkit/tools/acap.mjs check .                        the pages: nothing inline, nothing from another host
+node acapkit/tools/acap.mjs camcheck . --env camera.env    open the page on the camera in a headless browser (it only reads)
 node acapkit/tools/acap.mjs logs . --env camera.env        the app's lines in the camera's log
-node acapkit/tools/acap.mjs levels . --env camera.env      which level reaches which path
+node acapkit/tools/acap.mjs testusers . --env camera.env   once: an operator and a viewer test account on the camera
+node acapkit/tools/acap.mjs levels . --env camera.env      then: which level reaches which path
 node acapkit/tools/acap.mjs fetch . api/view/info --env camera.env   one path of the app, as the administrator
 ```
+
+`camcheck` changes nothing on the camera; with `--write` it also sends a small file to a file list and removes it again. `testusers` makes two accounts on the camera, so the agent asks you first.
 
 An agent does not stop at "it builds". It installs, asks the app's routes, opens the page with `camcheck` and reads the log, and it says plainly what it could not try.
 

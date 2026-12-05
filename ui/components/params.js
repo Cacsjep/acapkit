@@ -1,7 +1,7 @@
 // <ak-params>: the app's settings as a form. The app says which fields there are (their kind,
 // limits and value); the form is built from that and every change is saved at once.
 import { Light, define, esc, fire } from '../core/dom.js';
-import { get, send } from '../core/http.js';
+import { get, send, getAllowed } from '../core/http.js';
 import { icon } from '../core/icons.js';
 
 /** What an empty secret field says when a secret is kept. */
@@ -10,6 +10,7 @@ const SET = 'Kept. Type a new one to replace it';
 export class Params extends Light {
   static observedAttributes = ['src', 'readonly'];
   #token = 0;
+  #lowered = false;
   #fields = [];
   #values = {};
   #saves = new Map(); // per key: the number of the newest save
@@ -40,6 +41,8 @@ export class Params extends Light {
   get values() { return { ...this.#values }; }
 
   #src() { return this.getAttribute('src') || 'api/admin/settings'; }
+  /** Nothing can be changed: the page says so, or this user may only read (the form was read from a lower level's address). */
+  #off() { return this.hasAttribute('readonly') || this.#lowered; }
 
   /** Reads fields and values again. */
   async reload() {
@@ -47,8 +50,9 @@ export class Params extends Light {
     this.setAttribute('aria-busy', 'true');
     if (!this.children.length) this.innerHTML = '<div class="group"><div class="row"><span class="grow sec">Reading</span><ak-spinner></ak-spinner></div></div>';
     try {
-      const doc = await get(this.#src());
+      const { doc, lowered } = await getAllowed(this.#src());
       if (mine !== this.#token) return;
+      this.#lowered = lowered;
       this.#fields = Array.isArray(doc?.fields) ? doc.fields : [];
       this.#values = doc?.values || {};
       this.#paint();
@@ -75,7 +79,7 @@ export class Params extends Light {
       if (!g) groups.push((g = { name, fields: [] }));
       g.fields.push(f);
     }
-    const off = this.hasAttribute('readonly') ? ' disabled' : '';
+    const off = this.#off() ? ' disabled' : '';
     const control = (f) => {
       const label = ` label="${esc(f.label)}"`;
       // A value that is only read is plain text on the strip, not a control that is switched off.
@@ -142,7 +146,7 @@ export class Params extends Light {
     ],
     attributes: [
       { name: 'src', type: 'string', default: 'api/admin/settings', description: 'Where the settings are read and changed. From a page in ui/ it is "../api/admin/settings".' },
-      { name: 'readonly', type: 'boolean', description: 'Shows the values and lets nothing be changed. For a page of a lower level, with src at the address that level may read.' },
+      { name: 'readonly', type: 'boolean', description: 'Shows the values and lets nothing be changed. Not needed for a user of a lower level: when the user may not read src ("../api/admin/settings"), the form reads the same address of a lower level ("../api/op/settings", then "../api/view/settings") and shows the values without letting them be changed.' },
     ],
     properties: [{ name: 'values', type: 'object', readonly: true, description: 'The values as they are kept, by key.' }],
     methods: [{ name: 'reload()', returns: 'Promise<void>', description: 'Reads fields and values again.' }],

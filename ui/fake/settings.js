@@ -30,11 +30,14 @@ const kept = new Map(); // the values per fake address, so that each example has
  *   fake/settings-error    the app does not answer
  *   fake/settings-slow     reading takes three seconds
  *   fake/settings-none     an app without settings
+ *   fake/admin/settings-low, fake/view/settings-low   a user who may only read: the first is refused, the second answers
  *   fake/settings-camera   camera parameters: the app's own, a secret, and three of the device that are only shown
  */
 export async function fakeSettings(method, path, data) {
-  const name = path.split('?')[0];
+  const [, level, rest] = /^fake\/(admin|op|view)\/(.*)$/.exec(path.split('?')[0]) || [];
+  const name = level ? `fake/${rest}` : path.split('?')[0];
   if (!name.startsWith('fake/settings')) return undefined;
+  if (level && level !== 'view') return Object.assign(new Error('Your user is not allowed to do this'), { status: 403 });
   if (name === 'fake/settings-error') { await wait(300); return new Error('The camera did not answer'); }
   if (name === 'fake/settings-none') return { fields: [], values: {} };
   if (name === 'fake/settings-camera') {

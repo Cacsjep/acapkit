@@ -12,6 +12,33 @@ export function setFake(fn) {
 }
 
 /**
+ * The same address for the user levels below: "../api/admin/files" gives "../api/op/files" and
+ * "../api/view/files". An app's routes are levelled by this part of the address.
+ */
+export function lower(path) {
+  const m = /^(.*\/)(admin|op)(\/.*)$/.exec(path);
+  if (!m) return [];
+  return (m[2] === 'admin' ? ['op', 'view'] : ['view']).map((level) => m[1] + level + m[3]);
+}
+
+/**
+ * Reads `path`; when this user is not allowed there (401 or 403), reads the same address of a
+ * lower level. Answers { doc, path, lowered }: `path` is the address that answered. For a component
+ * that changes things at one level and can show them at a lower one.
+ */
+export async function getAllowed(path, options) {
+  try {
+    return { doc: await get(path, options), path, lowered: false };
+  } catch (err) {
+    if (err.status !== 401 && err.status !== 403) throw err;
+    for (const low of lower(path)) {
+      try { return { doc: await get(low, options), path: low, lowered: true }; } catch (e) { if (e.status !== 401 && e.status !== 403 && e.status !== 404) throw e; }
+    }
+    throw err;
+  }
+}
+
+/**
  * GET a JSON document.
  * - Adds a changing query: AXIS OS blocks a client that asks for the same address about five times in 30 seconds.
  * - Never uses the browser's cache.

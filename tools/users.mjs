@@ -90,8 +90,9 @@ export async function levels(dirArg, args) {
     const groups = ask(w.cam, `https://${cam.ip}/axis-cgi/usergroup.cgi?n=${Date.now().toString(36)}`).split(/\r?\n/);
     console.log(`usergroup.cgi as ${w.level}: ${groups.slice(1).join(' ').trim() || groups.join(' ')}`);
   }
+  // Only the kit's example has this route: it names the headers the proxy hands over, never their values.
   const seen = ask(who[2].cam, `https://${cam.ip}/local/${app.name}/api/view/request?n=${Date.now().toString(36)}`);
-  console.log(`headers the app gets from the proxy (as viewer): ${seen.replaceAll(cam.ip, '<camera>')}`);
+  if (/^\s*\{/.test(seen) && !/"error"/.test(seen)) console.log(`headers the app gets from the proxy (as viewer): ${seen.replaceAll(cam.ip, '<camera>')}`);
   if (wrong) throw new Error(`${wrong} answer(s) are not what the levels promise.`);
   console.log('Every account reaches its own levels and no higher one.');
 }
@@ -99,7 +100,8 @@ export async function levels(dirArg, args) {
 /**
  * Asks a path of the camera itself (not of the app) as one account and prints the status and the
  * start of the answer. For finding out what each level may read.
- *   node tools/acap.mjs camask <app folder> "/axis-cgi/..." [--as admin|operator|viewer] [--lines 30] [--post | --delete]
+ *   node tools/acap.mjs camask <app folder> "/axis-cgi/..." [--as admin|operator|viewer] [--lines 30] [--post | --delete | --data '<json>']
+ * --data sends the JSON text as the body of a POST.
  */
 export async function camask(dirArg, args) {
   const path = args.find((a) => a.startsWith('/'));
@@ -113,7 +115,7 @@ export async function camask(dirArg, args) {
     if (!have[level]?.password) throw new Error(`There is no test account "${level}". Run "testusers" first.`);
     who = { ip: cam.ip, username: have[level].user, password: have[level].password };
   }
-  const answer = ask(who, `https://${cam.ip}${path}`, [...(args.includes('--post') ? ['-X', 'POST'] : args.includes('--delete') ? ['-X', 'DELETE'] : []), '-w', '\n%{http_code}']);
+  const answer = ask(who, `https://${cam.ip}${path}`, [...(args.includes('--data') ? ['-X', 'POST', '-H', 'Content-Type: application/json', '-d', flag('data', '{}')] : args.includes('--post') ? ['-X', 'POST'] : args.includes('--delete') ? ['-X', 'DELETE'] : []), '-w', '\n%{http_code}']);
   const lines = answer.split(/\r?\n/);
   const status = lines.pop();
   const most = Number(flag('lines', '30'));

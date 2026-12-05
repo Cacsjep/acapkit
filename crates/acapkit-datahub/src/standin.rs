@@ -4,11 +4,11 @@
 //! subscription needs a topic name in every filter and gets kept samples first when it asks for
 //! them. Expressions over the data are not worked out: they let everything through.
 
-use crate::{Instance, Keys, OnData, OnInstance, OnTopic, Sample, Subscription, INSTANCE_EXISTS, INSTANCES_NOT_SUPPORTED, INVALID_DATA, INVALID_INSTANCE, INVALID_PARAMS, INVALID_TOPIC, TOPIC_EXISTS};
+use crate::{Instance, Keys, OnData, OnInstance, OnTopic, OnWanted, Sample, Subscription, AUTHORIZATION_FAILED, INSTANCE_EXISTS, INSTANCES_NOT_SUPPORTED, INVALID_DATA, INVALID_INSTANCE, INVALID_PARAMS, INVALID_TOPIC, TOPIC_EXISTS};
 use acapkit_json as json;
 use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex, Weak};
 
 type No = (u32, &'static str);
 
@@ -30,10 +30,19 @@ struct Reader {
     instance: Option<OnInstance>,
 }
 
+/// What a writer said it can produce, and whether it was told that someone wants it.
+struct Production {
+    id: u64,
+    topic: String,
+    listener: Weak<Mutex<Option<OnWanted>>>,
+    wanted: bool,
+}
+
 #[derive(Default)]
 pub struct Fake {
     topics: Mutex<BTreeMap<String, Topic>>,
     readers: Mutex<Vec<Reader>>,
+    productions: Mutex<Vec<Production>>,
     next: AtomicU64,
 }
 
@@ -63,10 +72,44 @@ impl Fake {
         self.topics().get(name).map(|t| t.definition.clone())
     }
 
-    pub fn create(&self, definition: &str) -> Result<String, No> {
+    /// A writer says it can produce data of a topic. It is told at once when someone reads already.
+    pub fn produce(&self, topic: &str, listener: &Arc<Mutex<Option<OnWanted>>>) -> u64 {
+        let id = self.next_id();
+        self.productions.lock().unwrap_or_else(|e| e.into_inner()).push(Production { id, topic: topic.to_string(), listener: Arc::downgrade(listener), wanted: false });
+        self.tell_producers();
+        id
+    }
+
+    pub fn stop_producing(&self, id: u64) {
+        self.productions.lock().unwrap_or_else(|e| e.into_inner()).retain(|p| p.id != id);
+    }
+
+    /// Tells every writer whose production began or stopped being wanted. Writers that are gone are forgotten.
+    fn tell_producers(&self) {
+        let changed: Vec<(Arc<Mutex<Option<OnWanted>>>, u64, bool)> = {
+            let mut productions = self.productions.lock().unwrap_or_else(|e| e.into_inner());
+            productions.retain(|p| p.listener.strong_count() > 0);
+            productions.iter_mut().filter_map(|p| {
+                let now = self.wanted(&p.topic);
+                (now != p.wanted).then(|| { p.wanted = now; p.listener.upgrade().map(|l| (l, p.id, now)) }).flatten()
+            }).collect()
+        };
+        for (slot, id, wanted) in changed {
+            let listener = slot.lock().unwrap_or_else(|e| e.into_inner()).clone();
+            if let Some(listener) = listener {
+                listener(id, wanted);
+            }
+        }
+    }
+
+    /// `allowed`: the topics the app's manifest would name, when the stand-in was told them.
+    pub fn create(&self, definition: &str, allowed: Option<&[String]>) -> Result<String, No> {
         const FORM: No = (INVALID_PARAMS, "Request is invalid: a definition needs topic_name, description, version and data_schema");
         let parsed = json::parse(definition).map_err(|_| FORM)?;
         let name = parsed.get("topic_name").and_then(|n| n.as_str()).filter(|n| !n.is_empty()).ok_or(FORM)?.to_string();
+        if name.starts_with("com.axis.") || allowed.is_some_and(|a| !a.contains(&name)) {
+            return Err((AUTHORIZATION_FAILED, "The user is not allowed to perform this action"));
+        }
         // The other form the device takes names maturity, reach and exposure in place of the version.
         let versioned = parsed.get("version").is_some() && parsed.get("data_schema").is_some();
         let rated = parsed.get("maturity").is_some() && parsed.get("reach").is_some() && parsed.get("exposure").is_some() && parsed.get("qos").is_some();
@@ -209,10 +252,12 @@ impl Fake {
             }
         }
         self.readers.lock().unwrap_or_else(|e| e.into_inner()).push(Reader { id, wanted, data, topic, instance });
+        self.tell_producers();
         Ok(())
     }
 
     pub fn unsubscribe(&self, id: u64) {
         self.readers.lock().unwrap_or_else(|e| e.into_inner()).retain(|r| r.id != id);
+        self.tell_producers();
     }
 }

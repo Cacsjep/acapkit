@@ -1,5 +1,5 @@
 // What goes to GitHub Pages, and starting a new project.
-//   node tools/acap.mjs new <folder> --name <appname> --friendly "<Name>" [--port 2740] [--about "<sentence>"] [--kit <git address>]
+//   node tools/acap.mjs new <folder> --name <appname> --friendly "<Name>" --vendor "<who makes it>" --vendor-id <id> [--port <number>] [--about "<sentence>"] [--kit <git address>]
 //   node tools/acap.mjs site <app folder>     the app's website into <app>/build/site
 import { execFileSync, spawnSync } from 'node:child_process';
 import { cp, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
@@ -98,21 +98,27 @@ async function copyTemplate(from, to, words) {
 }
 
 export async function create(folderArg, args) {
-  if (!folderArg) throw new Error('Use: node tools/acap.mjs new <folder> --name <appname> --friendly "<Name>"');
+  if (!folderArg) throw new Error('Use: node tools/acap.mjs new <folder> --name <appname> --friendly "<Name>" --vendor "<who makes it>" --vendor-id <id> [--port <number>] [--about "<sentence>"]');
   const folder = resolve(folderArg);
   if (existsSync(folder) && (await readdir(folder)).length) throw new Error(`${folder} is not empty.`);
   const name = flag(args, 'name', '');
   if (!/^[a-z][a-z0-9_]{1,25}$/.test(name)) throw new Error('--name is the app\'s name on the camera: lower-case letters, digits and "_", starting with a letter, at most 26 signs.');
-  const model = JSON.parse(await readFile(join(root, 'examples/events/acap.json'), 'utf8'));
-  const port = flag(args, 'port', '2740');
-  if (!/^\d{4,5}$/.test(port)) throw new Error('--port is the local port of the app, a number above 1024.');
+  // Who makes the app is the author's to say: an app must not go out under someone else's name.
+  const vendor = flag(args, 'vendor', '');
+  const vendorId = flag(args, 'vendor-id', '');
+  if (!vendor) throw new Error('--vendor is missing: who makes the app, as the camera shows it beside the app. A name or an address, such as --vendor "Example Ltd".');
+  if (!/^[A-Za-z0-9_-]{2,40}$/.test(vendorId)) throw new Error('--vendor-id is missing: the id of the maker in the package (manifest field vendorId), letters, digits, "-" and "_". Use the one Axis gave you as a partner; without one, a short word of your own, the same for all your apps.');
+  // Every app on a camera listens on a local port of its own. Without --port it is worked out
+  // from the name, so two apps rarely meet; say --port when they do.
+  const port = flag(args, 'port', String(2800 + [...name].reduce((sum, ch) => (sum * 31 + ch.charCodeAt(0)) % 1000, 7)));
+  if (!/^\d{4,5}$/.test(port) || Number(port) <= 1024 || Number(port) > 65535) throw new Error('--port is the local port of the app, a number above 1024.');
   const words = {
     __NAME__: name,
     __FRIENDLY__: flag(args, 'friendly', name),
     __ABOUT__: flag(args, 'about', 'An app for Axis cameras.').replaceAll('"', "'"),
     __PORT__: port,
-    __VENDOR_ID__: flag(args, 'vendor-id', model.vendorId),
-    __VENDOR__: flag(args, 'vendor', model.vendor),
+    __VENDOR_ID__: vendorId,
+    __VENDOR__: vendor.replaceAll('"', "'"),
     __YEAR__: String(new Date().getFullYear()),
   };
   await copyTemplate(join(root, 'template'), folder, words);
@@ -126,7 +132,7 @@ export async function create(folderArg, args) {
   }
   if (kit) git(['submodule', 'add', '-q', kit, 'acapkit']);
   else git(['-c', 'protocol.file.allow=always', 'submodule', 'add', '-q', root.replaceAll('\\', '/'), 'acapkit']);
-  console.log(`A new app "${name}" is in ${folder}.`);
+  console.log(`A new app "${name}" is in ${folder}. It listens on the local port ${port}; every app on a camera needs a port of its own.`);
   if (!kit) console.log('The kit was added from this folder. Before the first push, point it at the kit\'s repository:\n  git submodule set-url acapkit <address of acapkit>');
   console.log(`Next:\n  cd ${folderArg}\n  node acapkit/tools/acap.mjs build .\n  node acapkit/tools/acap.mjs deploy . --env <camera.env>`);
 }

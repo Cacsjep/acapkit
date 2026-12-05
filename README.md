@@ -3,7 +3,7 @@
 The website, with a guide, every element and component, the crates and the reference:
 <https://cacsjep.github.io/acapkit/>
 
-A new project: `node tools/acap.mjs new <folder> --name <app> --friendly "<Name>"`. It comes with
+A new project: `node tools/acap.mjs new <folder> --name <app> --friendly "<Name>" --vendor "<who makes it>" --vendor-id <id>`. It comes with
 the app, tests, instructions for agents, and GitHub workflows for the package, releases and a website.
 
 Everything a camera app (ACAP) is built from, in one place: the design, a library of web

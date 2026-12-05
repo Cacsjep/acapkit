@@ -20,9 +20,14 @@ How to read it:
 | Architecture | `aarch64` only. The build makes one package, `*_aarch64.eap`. No armv7hf |
 | Manifest schema | `2.2.0`, written by the build. Axis ties schema 2.0.0 to AXIS OS 12.10 and 2.2.0 to 12.11 |
 | `compatibleOsVersions` | `[{ "min": <minOs from acap.json>, "max": "99" }]`. The device refuses to install the app on an OS below `min` |
-| Lowest `minOs` the kit's own apps use | `12.0` (`examples/events`, the template). Installing a schema 2.2.0 manifest on an OS before 12.11 is **not tried**; cameravms ships that way |
+| Lowest `minOs` the kit's own apps use | `12.0` (`examples/events`, the template). **Everything in the kit was tried on AXIS OS 12.11 only.** Whether a device with an OS before 12.11 installs a schema 2.2.0 manifest is **not tried**: the owner has one camera. cameravms ships that way. Until someone tries it, say `minOs` 12.11 for an app that must not fail at install, or try the package on the older device and write the result here |
 | `examples/hub` | `minOs` 12.11, because of the Device Data Hub |
 | AXIS OS 13 | **not tried**. Axis: AXIS OS 13 requires a schema 2 manifest (the kit has it) and no longer has the Message Broker |
+| Linked libraries | only `libc`, `libm`, `libdl`, `libpthread`, `librt`, `libgcc_s` (and the loader). `build` reads the binary and stops when it needs any other |
+| Pages in the binary | `build` compiles with the feature `embed`: the pages are part of the binary. Every app has that feature in its `Cargo.toml` (`embed = []`, from the template); `cargo run` on a PC serves no pages |
+| Where cargo runs | `build`: in the kit's container (Docker). `cargo test`, `site`: on this machine |
+| Local port | one per app, the third value of `App::new`. Two apps with the same port on one camera: the second does not start |
+| Vendor | `vendor` and `vendorId` in `acap.json` are the author's. `new` asks for them and has no default |
 | Libraries of the device | opened at run time (`acapkit-dl`), never linked. A missing one does not stop the app: the part says why in `api/view/info`, and `ak-status` shows it |
 | Signed package | not made. `deploy` switches "allow unsigned apps" on. On AXIS OS 12 that setting exists; a device that refuses unsigned apps needs a package signed by Axis |
 | Web page | served by the app behind the camera's reverse proxy at `/local/<appName>/`; no inline scripts, nothing from another host (`platform.md`) |
@@ -62,9 +67,9 @@ Notes:
 | `ak-ptz` | `/axis-cgi/com/ptz.cgi` | a device with PTZ and an operator. On the dev camera (no PTZ) it shows "none"; movement on a real PTZ device is **not tried** |
 | `ak-log` | `/axis-cgi/admin/systemlog.cgi` | an administrator |
 | `ak-event-picker`, `ak-event-log` | the app (`acapkit-event` routes) | an operator |
-| `ak-params` | the app (`acapkit-data` or `acapkit-param` routes) | a viewer to read, an administrator to change |
-| `ak-files` | the app (`acapkit-data` file routes) | a viewer to read, an administrator to change |
-| `ak-status` | the app (`api/view/info`) and the camera's own device information | an operator for all of it |
+| `ak-params` | the app (`acapkit-data` or `acapkit-param` routes) | the level of the address in `src` to change (`admin` in docs/llms.txt). A user below it is given the same address of a lower level and can only read, when the app added the routes with a lower read level |
+| `ak-files` | the app (`acapkit-data` file routes) | the same: `admin` to change, a lower level lists and downloads |
+| `ak-status` | the app (`api/view/info`) and the camera's own device information (`basicdeviceinfo.cgi`, `getAllUnrestrictedProperties`) | a viewer. Measured on 12.11: a viewer account gets both |
 | everything else | nothing | a browser with custom elements; tried in Chromium (Edge) only |
 
 ## 4. User levels

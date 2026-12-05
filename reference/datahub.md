@@ -28,7 +28,7 @@ documentation and was not tried. Where the two differ, the measured one is what 
 With the kit none of this is written by hand:
 
 ```rust
-let app = App::new("myapp", env!("CARGO_PKG_VERSION"), 2731)
+let app = App::new("myapp", env!("CARGO_PKG_VERSION"), 2750) // a local port of the app's own
     .data_hub()                                          // only reads topics of the device
     .data_hub_topic("com.example.myapp.state.v1", &[])   // a topic of its own, read by no other app
     .data_hub_topic("com.example.myapp.seen.v1", &["otherapp"]); // other apps that may read it, by app name
@@ -59,6 +59,9 @@ the build writes for the last line:
 - Axis: a domain turned round with at least two parts, then at least one part for the topic, and a
   major version at the end: `com.example.myapp.state.v1`. Names that start with `com.axis` and the
   wildcards `+` and `#` are not allowed in a manifest.
+- The kit (`App::data_hub_topic`) checks less than Axis asks: at least three parts, not
+  `com.axis.`, no `+` or `#`. It does not ask for a version at the end, because the device
+  does not either (next line). Keep to the form Axis gives anyway.
 - Measured: `com.example.akhub.said.v1` works. microapp uses `acap.microservices.topic1` on the
   same OS, so the device does not insist on a real domain.
 - Measured: an app gets exactly the topics its manifest names. Making `com.example.akhub.other.v1`,
@@ -251,6 +254,32 @@ definition needs, instances before data, a topic in every filter, kept samples).
 back to it when the library is missing and says so in `api/view/info`. `hub.stand_in_beside("other")`
 is a second client of the same stand-in, as a second app would be. Expressions are not worked out
 there: they let everything through.
+
+What the stand-in does like the device, since these were found missing: a topic that starts with
+`com.axis.` cannot be made (code 23); `Hub::stand_in_allowing("myapp", &["com.example.myapp.state.v1"])`
+also refuses every topic the list does not name, as the device does with what the manifest does
+not name, so use it with the names given to `App::data_hub_topic`; a writer with a production
+hears through `on_wanted` when a subscriber comes and when the last one goes.
+
+What differs: a listener runs on the thread that wrote or subscribed, before that call returns.
+On the device it runs on a thread of the library. A listener may call the hub, a writer or
+another subscriber in both.
+
+### Listeners and what they hold
+
+- A listener that keeps a copy of its own `Subscriber`, `Writer` (for `on_wanted`) or `Hub`
+  (for `on_connection`, and the hub of its subscriber) holds itself: nothing is ever freed and the
+  subscription never ends. Keep a channel, a flag or another object instead.
+- `on_connection`: only note the state. `connect` and `reconnect` hold the client while the
+  library calls the listener, so asking the hub from inside it waits for itself.
+- `on_instance` gets the keys of an instance for the topics its subscription names: their key
+  names are read when `subscribe` is called. A topic made after that, or one that only an
+  expression lets through, comes with empty keys until `Hub::instances(topic)` was asked once.
+- When a writer or subscriber is dropped while one of its listeners still runs on the
+  library's thread, the listener ends safely: what it points to is kept until the hub's last
+  copy is dropped. The headers do not say that destroying a writer or subscriber waits for its
+  listeners (they say so for the client only), so the kit does not rely on it. **Not tried** on
+  the device: dropping in the middle of a stream of data.
 
 ## 9. The library
 

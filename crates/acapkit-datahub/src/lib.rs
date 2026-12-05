@@ -436,6 +436,20 @@ struct HubInner {
     on_connection: Mutex<Option<OnConnection>>,
     /// The names and kinds (true: a whole number) of the keys of each topic, from its definition.
     key_names: Mutex<BTreeMap<String, Vec<(String, bool)>>>,
+    /// What the library's listeners of writers and subscribers that are gone pointed to. The
+    /// headers promise only for the client that destroying it waits for running listeners, so
+    /// these few bytes stay until the client is destroyed. Their closures are dropped at once.
+    kept: Mutex<Vec<Box<dyn std::any::Any + Send>>>,
+    /// A stand-in: the topics of its own the app may make, as its manifest would name them.
+    allowed: Option<Vec<String>>,
+}
+
+impl HubInner {
+    /// One call at a time on the device's client. Not in a stand-in: its listeners run on the
+    /// caller's thread and may call back.
+    fn one(&self) -> Option<MutexGuard<'_, ()>> {
+        matches!(self.client, Client::Device { .. }).then(|| lock(&self.calls))
+    }
 }
 
 unsafe impl Send for HubInner {}
@@ -489,7 +503,7 @@ impl Hub {
         if ptr.is_null() {
             return Err(unsafe { refused(lib, error, sentence) });
         }
-        let hub = Hub::with(name, Client::Device { lib, ptr: ptr as usize });
+        let hub = Hub::with(name, Client::Device { lib, ptr: ptr as usize }, None);
         // The listener gets the hub's inner part, which stays where it is for as long as the client lives.
         let mut error: Ptr = std::ptr::null_mut();
         if !unsafe { (lib.dh_client_set_connection_update_callback)(ptr, connection_changed, Arc::as_ptr(&hub.inner) as Ptr, &mut error) } {
@@ -500,21 +514,30 @@ impl Hub {
 
     /// A data hub in memory, for a PC and for tests: topics, instances, kept samples, writers and
     /// subscribers in one process. Expressions over the data are not worked out: they let
-    /// everything through. Every stand-in is a hub of its own.
+    /// everything through. Every stand-in is a hub of its own. Its listeners run on the thread
+    /// that wrote or subscribed, not on a thread of their own as on the device. A topic that
+    /// starts with `com.axis.` cannot be made, as on the device.
     pub fn stand_in(name: &str) -> Hub {
-        Hub::with(name, Client::StandIn(Arc::new(Fake::default())))
+        Hub::with(name, Client::StandIn(Arc::new(Fake::default())), None)
+    }
+
+    /// A stand-in that, like the device, lets the app make only the topics its manifest names:
+    /// give the names the app declares with `App::data_hub_topic`. Any other is refused with
+    /// code 23, so a missing declaration shows on a PC already.
+    pub fn stand_in_allowing(name: &str, topics: &[&str]) -> Hub {
+        Hub::with(name, Client::StandIn(Arc::new(Fake::default())), Some(topics.iter().map(|t| t.to_string()).collect()))
     }
 
     /// Another client of the same stand-in, as a second app would be.
     pub fn stand_in_beside(&self, name: &str) -> Hub {
         match &self.inner.client {
-            Client::StandIn(fake) => Hub::with(name, Client::StandIn(fake.clone())),
+            Client::StandIn(fake) => Hub::with(name, Client::StandIn(fake.clone()), None),
             Client::Device { .. } => panic!("only a stand-in has clients beside it"),
         }
     }
 
-    fn with(name: &str, client: Client) -> Hub {
-        Hub { inner: Arc::new(HubInner { name: name.into(), client, calls: Mutex::new(()), on_connection: Mutex::new(None), key_names: Mutex::new(BTreeMap::new()) }) }
+    fn with(name: &str, client: Client, allowed: Option<Vec<String>>) -> Hub {
+        Hub { inner: Arc::new(HubInner { name: name.into(), client, calls: Mutex::new(()), on_connection: Mutex::new(None), key_names: Mutex::new(BTreeMap::new()), kept: Mutex::new(Vec::new()), allowed }) }
     }
 
     /// The name the client was made with.
@@ -524,7 +547,7 @@ impl Hub {
 
     /// Connects, also again after `disconnect` or a lost connection.
     pub fn reconnect(&self) -> Result<(), Refused> {
-        let _one = lock(&self.inner.calls);
+        let _one = self.inner.one();
         if let Client::Device { lib, ptr } = &self.inner.client {
             let mut error: Ptr = std::ptr::null_mut();
             if !unsafe { (lib.dh_client_connect)(*ptr as Ptr, &mut error) } {
@@ -536,7 +559,7 @@ impl Hub {
 
     /// Disconnects. Writers and subscriptions made with this client are of no use afterwards.
     pub fn disconnect(&self) -> Result<(), Refused> {
-        let _one = lock(&self.inner.calls);
+        let _one = self.inner.one();
         if let Client::Device { lib, ptr } = &self.inner.client {
             let mut error: Ptr = std::ptr::null_mut();
             if !unsafe { (lib.dh_client_disconnect)(*ptr as Ptr, &mut error) } {
@@ -554,14 +577,16 @@ impl Hub {
         }
     }
 
-    /// Calls `listener(connected)` when the connection is made or lost.
+    /// Calls `listener(connected)` when the connection is made or lost. Only note the state in
+    /// it: `connect` and `reconnect` hold the client while the library calls, so a listener that
+    /// asks the hub would wait for itself.
     pub fn on_connection(&self, listener: impl Fn(bool) + Send + Sync + 'static) {
         *lock(&self.inner.on_connection) = Some(Arc::new(listener));
     }
 
     /// How much the library writes about itself, and where.
     pub fn log(&self, level: LogLevel, target: LogTarget) -> Result<(), Refused> {
-        let _one = lock(&self.inner.calls);
+        let _one = self.inner.one();
         if let Client::Device { lib, ptr } = &self.inner.client {
             let mut error: Ptr = std::ptr::null_mut();
             if !unsafe { (lib.dh_client_set_logging)(*ptr as Ptr, level as u32, target as u32, &mut error) } {
@@ -573,7 +598,7 @@ impl Hub {
 
     /// The names of all topics the hub has.
     pub fn topics(&self) -> Result<Vec<String>, Refused> {
-        let _one = lock(&self.inner.calls);
+        let _one = self.inner.one();
         match &self.inner.client {
             Client::Device { lib, ptr } => unsafe {
                 let mut error: Ptr = std::ptr::null_mut();
@@ -593,7 +618,7 @@ impl Hub {
     /// The definition of a topic, as JSON.
     pub fn topic(&self, name: &str) -> Result<String, Refused> {
         let sentence = format!("The topic {name} could not be read");
-        let _one = lock(&self.inner.calls);
+        let _one = self.inner.one();
         match &self.inner.client {
             Client::Device { lib, ptr } => unsafe {
                 let c_name = c(name, &sentence)?;
@@ -616,7 +641,7 @@ impl Hub {
     /// refused (`Refused::exists`). The manifest must allow the app the topic.
     pub fn create_topic(&self, definition: &str) -> Result<String, Refused> {
         let sentence = "The topic could not be made";
-        let _one = lock(&self.inner.calls);
+        let _one = self.inner.one();
         match &self.inner.client {
             Client::Device { lib, ptr } => unsafe {
                 let c_definition = c(definition, sentence)?;
@@ -629,7 +654,7 @@ impl Hub {
                 (lib.dh_topic_destroy)(topic);
                 Ok(name)
             },
-            Client::StandIn(fake) => fake.create(definition).map_err(|(code, why)| Refused::new(code, sentence, why)),
+            Client::StandIn(fake) => fake.create(definition, self.inner.allowed.as_deref()).map_err(|(code, why)| Refused::new(code, sentence, why)),
         }
     }
 
@@ -638,7 +663,7 @@ impl Hub {
         let sentence = "The topic could not be made";
         match &self.inner.client {
             Client::Device { lib, ptr } => unsafe {
-                let _one = lock(&self.inner.calls);
+                let _one = self.inner.one();
                 let c_path = c(&path.to_string_lossy(), sentence)?;
                 let mut error: Ptr = std::ptr::null_mut();
                 let topic = (lib.dh_client_create_topic_from_file)(*ptr as Ptr, c_path.as_ptr(), &mut error);
@@ -678,7 +703,7 @@ impl Hub {
     pub fn delete_topic(&self, name: &str) -> Result<(), Refused> {
         let sentence = format!("The topic {name} could not be deleted");
         lock(&self.inner.key_names).remove(name);
-        let _one = lock(&self.inner.calls);
+        let _one = self.inner.one();
         match &self.inner.client {
             Client::Device { lib, ptr } => unsafe {
                 let c_name = c(name, &sentence)?;
@@ -699,7 +724,7 @@ impl Hub {
             return fake.instances(topic).ok_or_else(|| Refused::new(INVALID_TOPIC, &sentence, "Topic does not exist"));
         }
         let names = self.key_names(topic);
-        let _one = lock(&self.inner.calls);
+        let _one = self.inner.one();
         let Client::Device { lib, ptr } = &self.inner.client else { unreachable!() };
         unsafe {
             let c_topic = c(topic, &sentence)?;
@@ -738,8 +763,8 @@ impl Hub {
     /// Something that writes data to one topic.
     pub fn writer(&self, name: &str, topic: &str) -> Result<Writer, Refused> {
         let sentence = format!("A writer for {topic} could not be made");
-        let on_wanted: Box<Mutex<Option<OnWanted>>> = Box::new(Mutex::new(None));
-        let _one = lock(&self.inner.calls);
+        let on_wanted: Arc<Mutex<Option<OnWanted>>> = Arc::new(Mutex::new(None));
+        let _one = self.inner.one();
         let ptr = match &self.inner.client {
             Client::Device { lib, ptr } => unsafe {
                 let (c_name, c_topic) = (c(name, &sentence)?, c(topic, &sentence)?);
@@ -748,7 +773,7 @@ impl Hub {
                 if writer.is_null() {
                     return Err(refused(lib, error, &sentence));
                 }
-                (lib.dh_writer_set_consumer_match_update_callback)(writer, wanted_changed, &*on_wanted as *const Mutex<Option<OnWanted>> as Ptr);
+                (lib.dh_writer_set_consumer_match_update_callback)(writer, wanted_changed, Arc::as_ptr(&on_wanted) as Ptr);
                 writer as usize
             },
             Client::StandIn(fake) => {
@@ -764,8 +789,8 @@ impl Hub {
     /// Something that reads data. Set its listeners, then `subscribe`.
     pub fn subscriber(&self, name: &str) -> Result<Subscriber, Refused> {
         let sentence = "A subscriber could not be made";
-        let listeners = Box::new(Listeners { hub: Arc::downgrade(&self.inner), data: Mutex::new(None), topic: Mutex::new(None), instance: Mutex::new(None) });
-        let _one = lock(&self.inner.calls);
+        let listeners = Arc::new(Listeners { hub: Arc::downgrade(&self.inner), data: Mutex::new(None), topic: Mutex::new(None), instance: Mutex::new(None) });
+        let _one = self.inner.one();
         let (ptr, fake_id) = match &self.inner.client {
             Client::Device { lib, ptr } => unsafe {
                 let c_name = c(name, sentence)?;
@@ -774,7 +799,7 @@ impl Hub {
                 if subscriber.is_null() {
                     return Err(refused(lib, error, sentence));
                 }
-                let user = &*listeners as *const Listeners as Ptr;
+                let user = Arc::as_ptr(&listeners) as Ptr;
                 let mut error: Ptr = std::ptr::null_mut();
                 let set = (lib.dh_subscriber_set_data_callback)(subscriber, data_arrived, user, &mut error)
                     && (lib.dh_subscriber_set_topic_update_callback)(subscriber, topic_changed, user, &mut error)
@@ -827,7 +852,13 @@ struct WriterInner {
     /// The library's writer, 0 in a stand-in.
     ptr: usize,
     calls: Mutex<()>,
-    on_wanted: Box<Mutex<Option<OnWanted>>>,
+    on_wanted: Arc<Mutex<Option<OnWanted>>>,
+}
+
+impl WriterInner {
+    fn one(&self) -> Option<MutexGuard<'_, ()>> {
+        matches!(self.hub.client, Client::Device { .. }).then(|| lock(&self.calls))
+    }
 }
 
 unsafe impl Send for WriterInner {}
@@ -837,6 +868,9 @@ impl Drop for WriterInner {
     fn drop(&mut self) {
         if let Client::Device { lib, .. } = &self.hub.client {
             unsafe { (lib.dh_writer_destroy)(self.ptr as Ptr) };
+            // A listener that is still running must find what it points to.
+            *lock(&self.on_wanted) = None;
+            lock(&self.hub.kept).push(Box::new(self.on_wanted.clone()));
         }
     }
 }
@@ -877,7 +911,7 @@ impl Writer {
         if !data.trim_start().starts_with('{') {
             return Err(Refused::new(INVALID_DATA, &sentence, "The data must be a JSON object"));
         }
-        let _one = lock(&self.inner.calls);
+        let _one = self.inner.one();
         match &self.inner.hub.client {
             Client::Device { lib, .. } => unsafe {
                 let native = NativeKeys::make(lib, keys, &sentence)?;
@@ -916,7 +950,7 @@ impl Writer {
     /// With `delete_on_disconnect` it goes when this client does.
     pub fn create_instance(&self, keys: &Keys, info: &str, delete_on_disconnect: bool) -> Result<(), Refused> {
         let sentence = self.sentence("An instance could not be made in");
-        let _one = lock(&self.inner.calls);
+        let _one = self.inner.one();
         match &self.inner.hub.client {
             Client::Device { lib, .. } => unsafe {
                 let native = NativeKeys::make(lib, Some(keys), &sentence)?;
@@ -943,7 +977,7 @@ impl Writer {
     /// Deletes one instance.
     pub fn delete_instance(&self, keys: &Keys) -> Result<(), Refused> {
         let sentence = self.sentence("An instance could not be deleted from");
-        let _one = lock(&self.inner.calls);
+        let _one = self.inner.one();
         match &self.inner.hub.client {
             Client::Device { lib, .. } => unsafe {
                 let native = NativeKeys::make(lib, Some(keys), &sentence)?;
@@ -961,7 +995,7 @@ impl Writer {
     /// Deletes every instance of the topic.
     pub fn delete_all_instances(&self) -> Result<(), Refused> {
         let sentence = self.sentence("The instances could not be deleted from");
-        let _one = lock(&self.inner.calls);
+        let _one = self.inner.one();
         match &self.inner.hub.client {
             Client::Device { lib, .. } => unsafe {
                 let mut error: Ptr = std::ptr::null_mut();
@@ -980,7 +1014,7 @@ impl Writer {
     /// that data, so that work nobody reads need not be done.
     pub fn register_production(&self, keys: Option<&Keys>) -> Result<u64, Refused> {
         let sentence = self.sentence("A production could not be registered for");
-        let _one = lock(&self.inner.calls);
+        let _one = self.inner.one();
         match &self.inner.hub.client {
             Client::Device { lib, .. } => unsafe {
                 let native = NativeKeys::make(lib, keys, &sentence)?;
@@ -991,19 +1025,22 @@ impl Writer {
                     Err(refused(lib, error, &sentence))
                 }
             },
-            Client::StandIn(fake) => Ok(fake.next_id()),
+            Client::StandIn(fake) => Ok(fake.produce(&self.inner.topic, &self.inner.on_wanted)),
         }
     }
 
     /// Takes a production back.
     pub fn unregister_production(&self, production: u64) -> Result<(), Refused> {
         let sentence = self.sentence("A production could not be taken back from");
-        let _one = lock(&self.inner.calls);
-        if let Client::Device { lib, .. } = &self.inner.hub.client {
-            let mut error: Ptr = std::ptr::null_mut();
-            if !unsafe { (lib.dh_writer_unregister_production)(self.inner.ptr as Ptr, production, &mut error) } {
-                return Err(unsafe { refused(lib, error, &sentence) });
+        let _one = self.inner.one();
+        match &self.inner.hub.client {
+            Client::Device { lib, .. } => {
+                let mut error: Ptr = std::ptr::null_mut();
+                if !unsafe { (lib.dh_writer_unregister_production)(self.inner.ptr as Ptr, production, &mut error) } {
+                    return Err(unsafe { refused(lib, error, &sentence) });
+                }
             }
+            Client::StandIn(fake) => fake.stop_producing(production),
         }
         Ok(())
     }
@@ -1011,7 +1048,7 @@ impl Writer {
     /// Whether anyone wants the data of a production right now.
     pub fn wanted(&self, production: u64) -> Result<bool, Refused> {
         let sentence = self.sentence("It could not be asked who reads");
-        let _one = lock(&self.inner.calls);
+        let _one = self.inner.one();
         match &self.inner.hub.client {
             Client::Device { lib, .. } => unsafe {
                 let (mut status, mut error) = (0u32, std::ptr::null_mut());
@@ -1026,7 +1063,8 @@ impl Writer {
     }
 
     /// Calls `listener(production, wanted)` when someone begins or everyone stops reading the
-    /// data of a production.
+    /// data of a production. Do not keep a copy of this writer inside the listener: the two would
+    /// hold each other and never be freed. Keep a `Weak`, or a flag the listener sets.
     pub fn on_wanted(&self, listener: impl Fn(u64, bool) + Send + Sync + 'static) {
         *lock(&self.inner.on_wanted) = Some(Arc::new(listener));
     }
@@ -1045,7 +1083,13 @@ struct SubscriberInner {
     ptr: usize,
     fake_id: u64,
     calls: Mutex<()>,
-    listeners: Box<Listeners>,
+    listeners: Arc<Listeners>,
+}
+
+impl SubscriberInner {
+    fn one(&self) -> Option<MutexGuard<'_, ()>> {
+        matches!(self.hub.client, Client::Device { .. }).then(|| lock(&self.calls))
+    }
 }
 
 unsafe impl Send for SubscriberInner {}
@@ -1054,7 +1098,14 @@ unsafe impl Sync for SubscriberInner {}
 impl Drop for SubscriberInner {
     fn drop(&mut self) {
         match &self.hub.client {
-            Client::Device { lib, .. } => unsafe { (lib.dh_subscriber_destroy)(self.ptr as Ptr) },
+            Client::Device { lib, .. } => {
+                unsafe { (lib.dh_subscriber_destroy)(self.ptr as Ptr) };
+                // A listener that is still running must find what it points to.
+                *lock(&self.listeners.data) = None;
+                *lock(&self.listeners.topic) = None;
+                *lock(&self.listeners.instance) = None;
+                lock(&self.hub.kept).push(Box::new(self.listeners.clone()));
+            }
             Client::StandIn(fake) => fake.unsubscribe(self.fake_id),
         }
     }
@@ -1105,7 +1156,9 @@ impl Subscriber {
         &self.inner.name
     }
 
-    /// Calls `listener(sample)` for every piece of data the subscription lets through.
+    /// Calls `listener(sample)` for every piece of data the subscription lets through. Do not
+    /// keep a copy of this subscriber or of its hub inside the listener: they would hold each
+    /// other and never be freed. Writers and other subscribers are fine.
     pub fn on_data(&self, listener: impl Fn(&Sample) + Send + Sync + 'static) {
         *lock(&self.inner.listeners.data) = Some(Arc::new(listener));
     }
@@ -1117,8 +1170,8 @@ impl Subscriber {
     }
 
     /// Calls `listener(instance, made)` when an instance is made or deleted. The subscription
-    /// must ask for `instance_updates()`. The keys are filled in for topics whose instances were
-    /// listed before with `Hub::instances`.
+    /// must ask for `instance_updates()`. The keys are filled in for the topics the subscription
+    /// names, as far as they exist when `subscribe` is called.
     pub fn on_instance(&self, listener: impl Fn(&Instance, bool) + Send + Sync + 'static) {
         *lock(&self.inner.listeners.instance) = Some(Arc::new(listener));
     }
@@ -1126,7 +1179,15 @@ impl Subscriber {
     /// Begins to read. Set the listeners first. Every filter needs a topic name.
     pub fn subscribe(&self, wanted: &Subscription) -> Result<(), Refused> {
         let sentence = "The subscription could not be made";
-        let _one = lock(&self.inner.calls);
+        // An instance is handed over with its keys by name only: learn the names of the topics
+        // asked for now, because a listener must not ask the hub.
+        if wanted.instance_updates && matches!(self.inner.hub.client, Client::Device { .. }) {
+            let hub = Hub { inner: self.inner.hub.clone() };
+            for topic in wanted.filters.iter().flat_map(|f| &f.topics) {
+                hub.key_names(topic);
+            }
+        }
+        let _one = self.inner.one();
         match &self.inner.hub.client {
             Client::Device { lib, .. } => unsafe {
                 let options = (lib.dh_subscribe_options_create)();
@@ -1184,7 +1245,7 @@ impl Subscriber {
 
     /// Stops reading.
     pub fn unsubscribe(&self) -> Result<(), Refused> {
-        let _one = lock(&self.inner.calls);
+        let _one = self.inner.one();
         match &self.inner.hub.client {
             Client::Device { lib, .. } => unsafe {
                 let mut error: Ptr = std::ptr::null_mut();
@@ -1291,6 +1352,41 @@ mod tests {
         hub.delete_topic(TOPIC).unwrap();
         let heard: Vec<String> = rx.try_iter().collect();
         assert_eq!(heard, vec![format!("topic {TOPIC} true"), "instance {\"channel\":7} true".to_string(), format!("topic {TOPIC} false")]);
+    }
+
+    #[test]
+    fn a_listener_may_call_back_and_a_writer_hears_whether_it_is_wanted() {
+        let hub = Hub::stand_in_allowing("demo", &["com.example.demo.echo.v1"]);
+        // What the manifest does not name, and what belongs to Axis, cannot be made.
+        assert!(hub.ensure(&Topic::new("com.example.demo.other.v1", "Not declared")).unwrap_err().not_allowed());
+        assert!(Hub::stand_in("x").ensure(&Topic::new("com.axis.demo.v1", "Not ours")).unwrap_err().not_allowed());
+        hub.ensure(&Topic::new("com.example.demo.echo.v1", "Echo").keep(2)).unwrap();
+        let writer = hub.writer("w", "com.example.demo.echo.v1").unwrap();
+        let (tx, rx) = mpsc::channel();
+        writer.on_wanted(move |id, wanted| tx.send((id, wanted)).unwrap());
+        let production = writer.register_production(None).unwrap();
+        assert!(rx.try_recv().is_err(), "nobody reads yet");
+        // The listener writes with the same writer and asks the hub: neither may hang.
+        let reader = hub.subscriber("r").unwrap();
+        let (again, asked) = (writer.clone(), hub.stand_in_beside("other"));
+        let heard = Arc::new(Mutex::new(Vec::new()));
+        let list = heard.clone();
+        reader.on_data(move |sample| {
+            list.lock().unwrap().push(sample.json.clone());
+            assert_eq!(asked.topics().unwrap().len(), 1);
+            if sample.json == r#"{"n":1}"# {
+                again.write(None, r#"{"n":2}"#, None).unwrap();
+            }
+        });
+        reader.subscribe(&Subscription::to("com.example.demo.echo.v1")).unwrap();
+        assert_eq!(rx.try_recv().unwrap(), (production, true));
+        writer.write(None, r#"{"n":1}"#, None).unwrap();
+        assert_eq!(*heard.lock().unwrap(), vec![r#"{"n":1}"#.to_string(), r#"{"n":2}"#.to_string()]);
+        reader.unsubscribe().unwrap();
+        assert_eq!(rx.try_recv().unwrap(), (production, false));
+        writer.unregister_production(production).unwrap();
+        reader.subscribe(&Subscription::to("com.example.demo.echo.v1")).unwrap();
+        assert!(rx.try_recv().is_err(), "a production taken back is told nothing");
     }
 
     #[test]

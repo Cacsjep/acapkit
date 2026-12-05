@@ -3,17 +3,20 @@
 //   node tools/acap.mjs gallery [port]   serve the gallery (default port 5180)
 //   node tools/acap.mjs docs             write docs/components.json and docs/llms.txt from the source
 //   node tools/acap.mjs check            scan for outside addresses, inline scripts and em dashes
+//   node tools/acap.mjs check <app>      the same for an app made with the kit: its page/ and sources
 //   node tools/acap.mjs uicheck          drive the gallery in a headless browser
 import { readFile, writeFile, readdir, mkdir } from 'node:fs/promises';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
+import { existsSync } from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { root, serve } from './lib.mjs';
 
-async function files(dir, out = []) {
-  for (const e of await readdir(join(root, dir), { withFileTypes: true })) {
-    if (['node_modules', '.git', 'target', 'dist', 'build', 'out'].includes(e.name)) continue;
+async function files(dir, out = [], base = root) {
+  for (const e of await readdir(join(base, dir), { withFileTypes: true })) {
+    // In a project the kit is a folder of its own and is checked where it lives.
+    if (['node_modules', '.git', 'target', 'dist', 'build', 'out'].includes(e.name) || (base !== root && !dir && e.name === 'acapkit')) continue;
     const path = dir ? `${dir}/${e.name}` : e.name;
-    if (e.isDirectory()) await files(path, out);
+    if (e.isDirectory()) await files(path, out, base);
     else out.push(path);
   }
   return out;
@@ -55,7 +58,7 @@ async function docs() {
   const list = await describeAll();
   await mkdir(join(root, 'docs'), { recursive: true });
   await writeFile(join(root, 'docs/components.json'), JSON.stringify({ kit: 'acapkit', components: list }, null, 2) + '\n');
-  const lines = ['# acapkit', '', 'Web components and Rust crates for apps on Axis cameras (ACAPs).', 'Exact attributes, methods, events and routes of every tag: docs/components.json.', '', '## Start a new project', '', 'Run `node tools/acap.mjs new <folder> --name <appname> --friendly "<Name>" --about "<one sentence>"` in the kit.', 'It writes a project from template/: the app with routes for three user levels, its page, tests, CLAUDE.md for agents, and two GitHub workflows:', '`build.yml` packages the app on every push and makes a release on a tag v<version>; `pages.yml` publishes the app\'s website (download, install steps, what each user level can do) to GitHub Pages.', 'The kit comes in as the submodule acapkit/. Then: `node acapkit/tools/acap.mjs build .` and `deploy . --env camera.env`.', 'Do not set up a build, a manifest, a workflow or a website by hand: the kit has them.', '', '## Use in a page', '', '```html', '<link rel="stylesheet" href="kit/design/kit.css">', '<script type="module" src="app.js"></script>', '```', '', '## Rules an app must keep', '', '- Nothing is loaded from another host. No inline scripts: the camera forbids them.', '- Read from the backend with get() from "./kit/kit.js" (the build puts the ui/ of the kit beside the pages as kit/), never with a bare fetch.', '- Attributes configure a tag, properties and methods drive it, DOM events report.', '- Paths are relative to the page, which lies in ui/: "../api/op/..." for an operator, "../api/admin/..." for an administrator, "../api/view/..." for a viewer.', '', '## Components', ''];
+  const lines = ['# acapkit', '', 'Web components and Rust crates for apps on Axis cameras (ACAPs).', 'Exact attributes, methods, events and routes of every tag: docs/components.json.', '', '## Start a new project', '', 'Run `node tools/acap.mjs new <folder> --name <appname> --friendly "<Name>" --vendor "<who makes it>" --vendor-id <id> --about "<one sentence>"` in the kit.', '`--vendor` and `--vendor-id` are the author of the app, never the kit: ask the owner for them. `--port <number>` sets the local port (every app on a camera needs its own; without it one is worked out from the name), `--kit <git address>` another source of the kit.', 'It writes a project from template/: the app with routes for three user levels, its page, tests, CLAUDE.md for agents, and two GitHub workflows:', '`build.yml` packages the app on every push and makes a release on a tag v<version>; `pages.yml` publishes the app\'s website (download, install steps, what each user level can do) to GitHub Pages.', 'The kit comes in as the submodule acapkit/. Then: `node acapkit/tools/acap.mjs build .` and `deploy . --env camera.env`.', 'Do not set up a build, a manifest, a workflow or a website by hand: the kit has them.', '', '## Inside a route handler', '', 'A handler is `|request, parts| -> Answer`. `parts` are the pieces of the address that matched `*` in the route (`"clips/*"`).', '', '- A query value: `request.param("name")` gives `Option<String>`, already decoded.', '- The body: `request.body` (bytes). JSON: `acapkit_json::parse(&String::from_utf8_lossy(&request.body))` gives a `Value` with `.get("key")`, `.as_str()`, `.as_f64()`, `.as_bool()`, `.as_list()`.', '- The user the camera has verified: `request.user()` (the header `X-Remote-User`). The level is not checked here: the camera checks it by the address. Never log or pass on the headers as a whole.', '- Answers: `document(json_text)` (200), `ok()` (`{"ok":true}`), `error(422, "A sentence for the user")`. Build JSON with `acapkit_json::string(text)` for every text in it.', '- A stream of server-sent events: `Answer::Stream(Box::new(move |stream| { .. }))` with `acapkit_http::send_event(stream, Some("ready"), "{}")` and then `send_event(stream, None, &json)` per piece; stop when it returns an error (the page is gone). The page reads it with `watch()`.', '- A file of the disk as a download: `Answer::File(path)`.', '- A handler must be `Send + Sync`: share state as `Arc<..>` (with a `Mutex` inside when it changes) and move a clone into the closure.', '- Test a handler without a camera: `app.handle(Request::new("GET", "/local/<appName>/api/view/state?x=1", &[], b""))`.', '', '## Events of the camera', '', 'Crate `acapkit-event`. The routes for `<ak-event-picker>` and `<ak-event-log>`:', '`acapkit_event::routes(app, Level::Operator, Source { vapix, events, stand_in: Some(json) })`, where', '`vapix` is `Vapix::open("<appName>").ok().map(Arc::new)` (crate `acapkit-vapix`, lists the events of the device),', '`events` is `Events::open("<AppName>", "<Friendly name>").ok()` (the event system, for watching and sending) and', '`stand_in` is a `{"events":[..]}` text served on a PC. A part that could not be opened goes into `info` with its reason.', 'Watching in the app itself: `let sub = events.subscribe(&filter)?;` then `sub.next(Duration::from_secs(1))` in a thread of its own; the filter is `Event::filter()` or the value of the picker.', 'An event of the app: `let e = events.stateful("Running", "Running").data("active", "Active", false).declare()?;` then `e.set(true)`; a pulse is `events.stateless(..)` with `e.fire()`.', 'A whole app: `examples/events`.', '', '## acap.json', '', 'The only file the manifest is written from, together with the route table. Keys:', '', '- `name`: the app on the camera (small letters, digits, `_`). Its address is `/local/<name>/`, its user `acap-<name>`.', '- `friendlyName`: the name the camera shows.', '- `package`: the Cargo package to build. Leave it out when it is the same as `name`.', '- `vendor`, `vendorId`: who makes the app. The author gives them to `new` (`--vendor`, `--vendor-id`); the kit has no default.', '- `minOs`: the lowest AXIS OS the camera lets the app be installed on. Raise it when a part needs more (reference/compatibility.md).', '- `runMode`: `respawn` (the default: started again when it stops), `once` or `never`.', '- `image`: another build container image. Leave it out.', '- `resources`: manifest resources the kit has no `App` call for, merged as they are. Prefer an `App` call; add one to the kit when it is missing.', '', 'The local port is the third value of `App::new(name, version, port)`. Every app on one camera needs a port of its own: `new` works one out from the name, `--port <number>` sets it.', '', '## Checking an app', '', '- `cargo test`: the route tests on this machine.', '- `node acapkit/tools/acap.mjs check .`: the pages hold nothing inline, load nothing from another host, use no bare fetch; no em dashes.', '- `build .` also stops when the binary needs a library that not every camera has: only libc, libm, libdl, libpthread, librt and libgcc_s may be linked. It runs cargo in a container; `site .` and `cargo test` run on this machine.', '- `camcheck . --env camera.env`: opens the page on the camera in a headless browser and reports what it shows. It only reads. With `--write` it also sends a small file to an `<ak-files>` and removes it again.', '- `testusers . --env camera.env` once (it makes an operator and a viewer account on the camera: ask the owner first), then `levels . --env camera.env`: every level of the app asked as every account.', '- `fetch . api/view/info --env camera.env` and `logs . --env camera.env`.', '', '## Users of a lower level', '', 'A page is one page for all users. Give `<ak-params>` and `<ak-files>` the address of the level that may change things (`../api/admin/settings`): a user who is refused there gets the same address of a lower level (`../api/op/..`, then `../api/view/..`) and sees the values without being able to change them. So add the routes with a lower read level: `acapkit_data::routes(app, Level::Viewer, Level::Admin, settings)`. For a view of your own: `getAllowed(path)` from `./kit/kit.js` does the same and says whether it had to go lower; show an `<ak-empty>` that says "not allowed" when even that is refused (the error has `status` 401 or 403).', '', '## Use in a page', '', '```html', '<link rel="stylesheet" href="kit/design/kit.css">', '<script type="module" src="app.js"></script>', '```', '', '## Rules an app must keep', '', '- Nothing is loaded from another host. No inline scripts: the camera forbids them.', '- Read from the backend with get() from "./kit/kit.js" (the build puts the ui/ of the kit beside the pages as kit/), never with a bare fetch.', '- Attributes configure a tag, properties and methods drive it, DOM events report.', '- Paths are relative to the page, which lies in ui/: "../api/op/..." for an operator, "../api/admin/..." for an administrator, "../api/view/..." for a viewer.', '', '## Components', ''];
   for (const d of list) {
     lines.push(`### <${d.tag}>`, '', d.purpose, '', `Level: ${d.level}. Crate: ${d.crate || 'none'}.`, '', '```html', d.example, '```', '');
     lines.push('Attributes: ' + d.attributes.map((a) => `${a.name} (${a.type})`).join(', ') + '.');
@@ -69,6 +72,7 @@ async function docs() {
     '- `get(path)`, `send(method, path, data)`: requests to the app. They throw an Error whose message is a sentence for the user.',
     '- `getText(path)`: a text instead of JSON, such as an answer of the camera itself. No changing query is added.',
     '- `watch(path, onEvent, onState)`: a stream of server-sent events that reconnects by itself. Returns a function that stops it.',
+    '- `getAllowed(path)`: like `get`, and when this user is refused (401, 403) it reads the same address of a lower level. Answers `{ doc, path, lowered }`. `lower(path)` gives those addresses.',
     '- `setFake(fn)`: answers requests from fake data, for building a page without a camera.',
     '- `toast(text, { kind, action, stay })`: a short message at the bottom. `kind` is "ok", "warn" or "bad".',
     '- `confirmDialog(question, { title, ok, cancel, danger })`: asks with a dialog; resolves to true or false.',
@@ -105,18 +109,23 @@ async function docs() {
 
 // ---------- check
 
-async function check() {
+/** Scans the kit, or with a folder an app made with it: its pages must load nothing from another host and hold nothing inline. */
+async function check(folder) {
+  const base = folder ? resolve(folder) : root;
+  if (folder && !existsSync(join(base, 'acap.json'))) throw new Error(`${base} is not an app: it has no acap.json.`);
   const problems = [];
   const dash = String.fromCharCode(0x2014);
-  for (const f of await files('')) {
+  for (const f of await files('', [], base)) {
     if (!/\.(js|mjs|css|html|md|json|rs|toml|txt)$/.test(f) || f.startsWith('docs/')) continue;
-    const text = await readFile(join(root, f), 'utf8');
+    const text = await readFile(join(base, f), 'utf8');
     text.split('\n').forEach((line, i) => {
       const at = `${f}:${i + 1}`;
       if (line.includes(dash)) problems.push(`${at}: an em dash`);
-      if (f.startsWith('ui/') || f.startsWith('gallery/')) {
+      if (f.startsWith('ui/') || f.startsWith('gallery/') || (folder && f.startsWith('page/'))) {
         for (const m of line.matchAll(/https?:\/\/[^\s'"`)<>]+/g)) if (!/^https?:\/\/(localhost|127\.0\.0\.1|x)([:/]|$)/.test(m[0]) && !/example\.com/.test(m[0]) && !m[0].startsWith('http://www.w3.org/')) problems.push(`${at}: an outside address, ${m[0]}`);
       }
+      // A page of an app reads through the kit, which adds what the camera needs to every request.
+      if (folder && f.startsWith('page/') && f.endsWith('.js') && /(^|[^.\w])fetch\s*\(/.test(line)) problems.push(`${at}: a bare fetch; use get() or send() from ./kit/kit.js`);
       if (f.endsWith('.html')) {
         if (/<script(?![^>]*\ssrc=)[^>]*>/i.test(line)) problems.push(`${at}: an inline script`);
         if (/\son[a-z]+\s*=/i.test(line)) problems.push(`${at}: an inline event attribute`);
@@ -125,7 +134,7 @@ async function check() {
     });
   }
   if (problems.length) { console.error(problems.join('\n')); console.error(`check: ${problems.length} problem(s)`); process.exit(1); }
-  console.log('check: no outside addresses, no inline scripts, no em dashes');
+  console.log(folder ? `check: ${base} has no outside addresses, no inline scripts, no bare fetch, no em dashes` : 'check: no outside addresses, no inline scripts, no em dashes');
 }
 
 // ---------- main
@@ -138,7 +147,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
       await serve(port);
       console.log(`The gallery is on http://localhost:${port}/gallery/  (Ctrl+C stops it)`);
     } else if (cmd === 'docs') await docs();
-    else if (cmd === 'check') await check();
+    else if (cmd === 'check') await check(arg);
     else if (cmd === 'uicheck') await (await import('./uicheck.mjs')).run(arg);
     else if (cmd === 'camcheck') await (await import('./camcheck.mjs')).run(arg, process.argv.slice(4));
     else if (cmd === 'new') await (await import('./site.mjs')).create(arg, process.argv.slice(4));
@@ -151,7 +160,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
     else if (cmd === 'deploy') await (await import('./app.mjs')).deploy(arg, process.argv.slice(4));
     else if (cmd === 'logs') await (await import('./app.mjs')).logs(arg, process.argv.slice(4));
     else if (cmd === 'fetch') await (await import('./app.mjs')).fetchPath(arg, process.argv[4], process.argv.slice(5));
-    else { console.log('Use: node tools/acap.mjs gallery | docs | check | uicheck | pages | new <folder> --name <app> | build <app> | deploy <app> | camcheck <app> | logs <app> | fetch <app> <path> | camask <app> </camera path> | site <app>'); process.exit(cmd ? 1 : 0); }
+    else { console.log('Use: node tools/acap.mjs gallery | docs | check | uicheck | pages | check <app> | new <folder> --name <app> --vendor <who> --vendor-id <id> | build <app> | deploy <app> | camcheck <app> | logs <app> | fetch <app> <path> | camask <app> </camera path> | site <app>'); process.exit(cmd ? 1 : 0); }
   } catch (e) {
     console.error(e.message || e);
     process.exit(1);

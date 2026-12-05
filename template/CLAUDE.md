@@ -21,7 +21,8 @@ what the kit lacks goes to the kit as a pull request (see the end of this file).
 ## Layout
 
 ```
-acap.json        name, friendly name, vendor, lowest AXIS OS. The manifest is written from it.
+acap.json        name, friendly name, vendor, lowest AXIS OS. The manifest is written from it
+                 and from the routes. All its keys: `acapkit/docs/llms.txt`, "acap.json".
 Cargo.toml       the version of the app lives here, and only here
 src/main.rs      the routes, each with the lowest user level that may call it
 page/            the pages: index.html, app.js, app.css. The kit's UI is beside them as kit/.
@@ -36,17 +37,39 @@ cargo test                                                 tests on this machine
 cargo run -- --addr 127.0.0.1:__PORT__                         the app on this machine, without pages
 node acapkit/tools/acap.mjs build .                        pages, tests, cross-build, package (build/*.eap)
 node acapkit/tools/acap.mjs deploy . --env camera.env      install and start on the camera
-node acapkit/tools/acap.mjs camcheck . --env camera.env    the page on the camera in a headless browser
+node acapkit/tools/acap.mjs check .                        the pages: nothing inline, nothing from another host, no bare fetch
+node acapkit/tools/acap.mjs camcheck . --env camera.env    the page on the camera in a headless browser; it only reads
+                                                           (--write also sends a file to <ak-files> and removes it)
+node acapkit/tools/acap.mjs testusers . --env camera.env   once: an operator and a viewer test account on the camera (ask the owner first)
+node acapkit/tools/acap.mjs levels . --env camera.env      then: every level's address asked as every account
 node acapkit/tools/acap.mjs fetch . api/view/info --env camera.env
 node acapkit/tools/acap.mjs logs . --env camera.env
-node acapkit/tools/acap.mjs site .                         the website into build/site
+node acapkit/tools/acap.mjs site .                         the website into build/site (runs cargo on this machine)
 ```
+
+The app listens on the local port __PORT__ (`App::new` in `src/main.rs`). Every app on one camera
+needs a port of its own: change it there when another app has the same.
 
 ## How things are done here
 
 - A route: `.get(Level::Operator, "events", "One sentence that says what it does.", handler)` in
   `src/main.rs`. It is reachable at `api/op/events` only. Never write proxy entries by hand: the
   build writes the manifest from the route table.
+- Inside a handler, `|request, parts|`: a query value is `request.param("name")`, the body
+  `request.body` (JSON with `acapkit_json::parse(..)`, then `.get("key")`, `.as_str()`,
+  `.as_f64()`, `.as_bool()`), the verified user `request.user()`. Answer with `document(json)`,
+  `ok()` or `error(422, "A sentence")`; a stream is `Answer::Stream` with `send_event`. State is
+  shared as `Arc<..>`, a clone moved into the closure. `parts` are what matched `*` in the path.
+  More: `acapkit/docs/llms.txt`, "Inside a route handler".
+- One page for all users: give `<ak-params>` and `<ak-files>` the administrator's address. A
+  user who is refused there gets the same address of a lower level and can change nothing, so
+  add those routes with a lower read level (`Level::Viewer, Level::Admin`). In a view of your
+  own use `getAllowed()` from `./kit/kit.js`, and an `<ak-empty>` when even that is refused.
+- Events of the camera: `acapkit-event`. `acapkit_event::routes(app, Level::Operator, Source {
+  vapix, events, stand_in })` gives the routes for `<ak-event-picker>` and `<ak-event-log>`;
+  `Vapix::open("__NAME__")` lists, `Events::open(..)` watches (`subscribe`, then `next(wait)`)
+  and sends (`stateful(..).declare()`, `set(true)`). More: llms.txt, "Events of the camera";
+  a whole app: `acapkit/examples/events`.
 - A setting: add a `Field` to `fields()` in `src/main.rs` (`Field::text`, `number`, `flag`,
   `choice`, with `.hint()`, `.group()`, `.default()`). The form `<ak-params>` on the page shows it
   without a change to the page, the app checks every change, and the value is kept in
@@ -67,8 +90,9 @@ node acapkit/tools/acap.mjs site .                         the website into buil
 - A secret (a password, a token): `Field::secret(key, label)`. It is never sent to a page.
 - Another file the app keeps: `Folder::app()?.write("name.json", &text)` from `acapkit-data`. It
   writes beside and renames, so a power cut never leaves half a file.
-- Files the user brings (clips, pictures): `Files::open(&folder, "files")` with `Limits`, the routes
-  with `acapkit_data::file_routes(app, Level::Viewer, Level::Admin, files)`, and `<ak-files
+- Files the user brings (clips, pictures): `Arc::new(Files::open(&folder, "files")?.limits(Limits {
+  file, total, count, endings, .. }))` (bytes, bytes, a number, `vec!["mp4".into()]` or empty for
+  any), the routes with `acapkit_data::file_routes(app, Level::Viewer, Level::Admin, files)`, and `<ak-files
   src="../api/admin/files">` on the page. `files.path(name)` is where a file lies;
   `files.on_change(..)` tells when the user changed something.
 - Files on the SD card: `acapkit-storage`. `let card = Storage::watch(SD_CARD);` once, then
@@ -76,7 +100,8 @@ node acapkit/tools/acap.mjs site .                         the website into buil
   that says why there is none ("No SD card"). Never keep the path. For the user's files there:
   `Files::following(move || card.folder().map(|f| f.join("clips")))` with `Limits { reserve: 32 * 1024 * 1024, .. }`,
   `file_routes_at(app, read, write, "card", files)` and `<ak-files src="../api/admin/card">`.
-  Add `.group("storage")` to the `App`.
+  Add `.group("storage")` to the `App`. `acapkit_storage::route(app, Level::Viewer, "card",
+  card.clone())` adds a route that says how the card stands.
 - Drawing into the video: `acapkit-axo`. `Layers::open(1)` once, then
   `layers.add(Layer::at(0.02, 0.04).size(0.3, 0.08), |c, w, h| { ... })` with a closure that draws
   in pixels of its own size (`c.round_rect`, `c.fill`, `c.text_in`, colours with `c.hex("#rrggbbaa")`).
@@ -158,5 +183,9 @@ in the docs or the reference that is wrong on your device:
 
 - Never commit or print `camera.env`. Never put an address, a serial number or a user name of a
   camera into a file of this repository.
-- One camera may be shared: take the camera lock the owner uses before `deploy`, and give it back.
+- A camera may be shared with other people and agents. Ask the owner once whether there is a
+  lock to take before `deploy`, `camcheck`, `fetch`, `logs` and `levels`, and how; when there is
+  one, take it before and give it back after, also after a failure.
+- Change nothing on the camera beyond installing this app without asking: no device settings,
+  no accounts (`testusers` makes two), no `camcheck --write`.
 - No em dashes in texts. No dependency without a reason the owner agreed to.

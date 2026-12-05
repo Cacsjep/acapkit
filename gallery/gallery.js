@@ -142,6 +142,7 @@ const demos = {
     { title: 'Reading failed', html: '<ak-params class="grow" src="fake/settings-error"></ak-params>' },
     { title: 'Reading takes long', html: '<ak-params class="grow" src="fake/settings-slow"></ak-params>' },
     { title: 'No settings', html: '<ak-params class="grow" src="fake/settings-none"></ak-params>' },
+    { title: 'A user of a lower level', note: 'src is the administrator\'s address. This user is refused there, so the form is read from the viewer\'s address and nothing can be changed.', html: '<ak-params class="grow" src="fake/admin/settings-low"></ak-params>' },
   ],
   'ak-log': [
     { title: 'Lines of two days', note: 'A warning, an error of two lines. Each reading adds a line here.', html: '<ak-log class="grow" src="fake/log" every="6"></ak-log>' },
@@ -159,6 +160,7 @@ const demos = {
     { title: 'Listing takes long', html: '<ak-files class="grow" src="fake/files-slow"></ak-files>' },
     { title: 'On the SD card', note: 'The app says how much room is left; a file that does not fit is refused before anything is sent.', html: '<ak-files class="grow" src="fake/files-card"></ak-files>' },
     { title: 'No SD card', note: 'The sentence is the app\'s. The list is looked for again every few seconds, so it appears when a card is put in.', html: '<ak-files class="grow" src="fake/files-nocard"></ak-files>' },
+    { title: 'A user of a lower level', note: 'src is the administrator\'s address. This user is refused there, so the list is read from the viewer\'s address: download only.', html: '<ak-files class="grow" src="fake/admin/files-low"></ak-files>' },
   ],
   'ak-event-picker': [
     { title: 'Nothing chosen', note: 'Open it: search, arrow keys, Enter, Escape.', html: '<ak-event-picker src="fake/events"></ak-event-picker>' },

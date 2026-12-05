@@ -2,7 +2,10 @@
 // and reports what the browser says: console errors (also what the camera's content security
 // policy blocks), failed requests, and a picture. The password is given to the browser only when
 // the camera asks for it; it is never printed.
-//   node tools/acap.mjs camcheck <app folder> [--env <camera.env>]
+// It only reads: nothing on the camera is changed. With --write it also tries what changes
+// something and puts it back: a file is sent to every <ak-files> and removed again, and the
+// demo routes and settings of the kit's example app are used.
+//   node tools/acap.mjs camcheck <app folder> [--env <camera.env>] [--write]
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
@@ -24,6 +27,8 @@ export async function run(dirArg, args) {
     const m = /^\s*([A-Za-z_]+)\s*[:=]\s*(.*)$/.exec(line);
     if (m) cam[m[1].toLowerCase()] = m[2].trim();
   }
+  const write = args.includes('--write');
+  console.log(write ? 'camcheck --write: files are sent and removed again, and the example\'s demo routes and settings are used' : 'camcheck: reading only, nothing on the camera is changed (--write also tries uploads and changes)');
   const exe = BROWSERS.find((p) => p && existsSync(p));
   if (!exe) throw new Error('No browser found. Set ACAPKIT_BROWSER.');
   // Nothing that names the camera is printed: not its address, not its serial number (which is
@@ -94,7 +99,7 @@ export async function run(dirArg, args) {
       console.log('live figures: ' + JSON.stringify(await ev(`${live}.stats`)));
       // Overlays the app draws: the colour in the middle of the picture before and after the demo
       // mark is switched on, and at the badge top left. The picture is the stream as the browser got it.
-      if (await ev(`fetch('../api/view/overlays', { cache: 'no-store' }).then((r) => r.ok, () => false)`)) {
+      if (write && await ev(`fetch('../api/view/overlays', { cache: 'no-store' }).then((r) => r.ok, () => false)`)) {
         const colour = (x, y) => ev(`${live}.snapshot().then((b) => createImageBitmap(b)).then((bmp) => { const c = document.createElement('canvas'); c.width = bmp.width; c.height = bmp.height; const g = c.getContext('2d'); g.drawImage(bmp, 0, 0); const d = g.getImageData(Math.round(bmp.width * ${x}), Math.round(bmp.height * ${y}), 1, 1).data; return 'rgb ' + d[0] + ' ' + d[1] + ' ' + d[2]; }, (e) => 'failed: ' + e.message)`);
         const said = () => ev(`fetch('../api/view/overlays', { cache: 'no-store' }).then((r) => r.text())`);
         console.log('overlays: ' + (await said()));
@@ -130,7 +135,7 @@ export async function run(dirArg, args) {
       await ev(`${live}.stop()`);
     }
     // The example's own events: a real click on the switch, then the event watched live in the insight.
-    if (await ev(`!!document.getElementById('switch')`)) {
+    if (write && await ev(`!!document.getElementById('switch')`)) {
       const at = await ev(`(() => { const b = document.getElementById('switch'); b.scrollIntoView({ block: 'center' }); const r = b.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; })()`);
       for (const type of ['mousePressed', 'mouseReleased']) await send('Input.dispatchMouseEvent', { type, x: at.x, y: at.y, button: 'left', clickCount: 1 });
       await sleep(1500);
@@ -160,7 +165,7 @@ export async function run(dirArg, args) {
       console.log('settings kept before: ' + (await kept()));
       console.log('settings rows: ' + (await ev(`[...document.querySelectorAll('ak-params .row')].map((r) => r.dataset.key || r.innerText).join(', ')`)));
       const sw = await ev(`(() => { const b = document.querySelector('ak-params [data-key=loud] ak-switch'); if (!b) return null; b.scrollIntoView({ block: 'center' }); const r = b.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; })()`);
-      if (sw) {
+      if (sw && write) {
         for (const type of ['mousePressed', 'mouseReleased']) await send('Input.dispatchMouseEvent', { type, x: sw.x, y: sw.y, button: 'left', clickCount: 1 });
         await sleep(1500);
         console.log('the row after a click: ' + (await ev(`(() => { const r = document.querySelector('ak-params [data-key=loud]'); return (r.dataset.state || 'no state') + ' / ' + r.querySelector('.sub').textContent; })()`)));
@@ -174,14 +179,22 @@ export async function run(dirArg, args) {
       const F = `document.querySelector('ak-files')`;
       await ev(`${F}.scrollIntoView({ block: 'center' })`);
       console.log('files before: ' + (await ev(`${F}.files.map((f) => f.name + ' ' + f.size).join(', ') || 'none'`)) + ' / limits ' + (await ev(`JSON.stringify(${F}.limits)`)));
-      const t0 = Date.now();
-      await ev(`(() => { const b = new Uint8Array(5 * 1024 * 1024 + 123); for (let i = 0; i < b.length; i++) b[i] = (i * 31 + (i >> 8)) & 255; window.__sent = b; window.__ferr = []; ${F}.addEventListener('error', (e) => window.__ferr.push(e.detail)); ${F}.upload([new File([b], 'check clip.bin')]); })()`);
-      for (let i = 0; i < 120 && !(await ev(`${F}.files.some((f) => f.name === 'check clip.bin') || window.__ferr.length > 0`)); i++) await sleep(500);
-      console.log('upload: ' + (await ev(`window.__ferr.join(' | ') || (${F}.files.find((f) => f.name === 'check clip.bin')?.size + ' bytes listed')`)) + ' after ' + ((Date.now() - t0) / 1000).toFixed(1) + ' s');
-      await shot(app.name + '-files');
-      console.log('download: ' + (await ev(`fetch('../api/admin/files/check%20clip.bin', { cache: 'no-store' }).then(async (r) => { const b = new Uint8Array(await r.arrayBuffer()); let same = b.length === window.__sent.length; for (let i = 0; same && i < b.length; i++) same = b[i] === window.__sent[i]; return r.status + ' ' + r.headers.get('content-type') + ' / ' + r.headers.get('content-disposition') + ' / ' + b.length + ' bytes, ' + (same ? 'the same as sent' : 'DIFFERENT'); }, (e) => 'failed: ' + e.message)`)));
-      console.log('too large: ' + (await ev(`(() => { ${F}.upload([new File([new Uint8Array(9 * 1024 * 1024)], 'huge.bin')]); return ${F}.querySelector('.row[data-id] .ak-bad')?.textContent || 'not refused'; })()`)));
-      console.log('rename: ' + (await ev(`fetch('../api/admin/files/check%20clip.bin?to=renamed.bin', { method: 'POST' }).then((r) => r.status)`)) + ', remove: ' + (await ev(`fetch('../api/admin/files/renamed.bin', { method: 'DELETE' }).then((r) => r.status)`)));
+      if (write) {
+        // The addresses are the component's own, so that what is sent is also what is removed.
+        const base = (await ev(`${F}.getAttribute('src') || '../api/admin/files'`)).split('?')[0];
+        const t0 = Date.now();
+        await ev(`(() => { const b = new Uint8Array(5 * 1024 * 1024 + 123); for (let i = 0; i < b.length; i++) b[i] = (i * 31 + (i >> 8)) & 255; window.__sent = b; window.__ferr = []; ${F}.addEventListener('error', (e) => window.__ferr.push(e.detail)); ${F}.upload([new File([b], 'check clip.bin')]); })()`);
+        for (let i = 0; i < 120 && !(await ev(`${F}.files.some((f) => f.name === 'check clip.bin') || window.__ferr.length > 0`)); i++) await sleep(500);
+        console.log('upload: ' + (await ev(`window.__ferr.join(' | ') || (${F}.files.find((f) => f.name === 'check clip.bin')?.size + ' bytes listed')`)) + ' after ' + ((Date.now() - t0) / 1000).toFixed(1) + ' s');
+        await shot(app.name + '-files');
+        console.log('download: ' + (await ev(`fetch(${JSON.stringify(base)} + '/check%20clip.bin', { cache: 'no-store' }).then(async (r) => { const b = new Uint8Array(await r.arrayBuffer()); let same = b.length === window.__sent.length; for (let i = 0; same && i < b.length; i++) same = b[i] === window.__sent[i]; return r.status + ' ' + r.headers.get('content-type') + ' / ' + r.headers.get('content-disposition') + ' / ' + b.length + ' bytes, ' + (same ? 'the same as sent' : 'DIFFERENT'); }, (e) => 'failed: ' + e.message)`)));
+        console.log('too large: ' + (await ev(`(() => { ${F}.upload([new File([new Uint8Array(9 * 1024 * 1024)], 'huge.bin')]); return ${F}.querySelector('.row[data-id] .ak-bad')?.textContent || 'not refused'; })()`)));
+        console.log('rename: ' + (await ev(`fetch(${JSON.stringify(base)} + '/check%20clip.bin?to=renamed.bin', { method: 'POST' }).then((r) => r.status)`)) + ', remove: ' + (await ev(`fetch(${JSON.stringify(base)} + '/renamed.bin', { method: 'DELETE' }).then((r) => r.status)`)));
+        // A file that was not refused as too large must not stay behind.
+        await ev(`${F}.reload()`);
+        await sleep(800);
+        if (await ev(`${F}.files.some((f) => f.name === 'huge.bin')`)) console.log('huge.bin was taken (the app allows 9 MB); removed: ' + (await ev(`fetch(${JSON.stringify(base)} + '/huge.bin', { method: 'DELETE' }).then((r) => r.status)`)));
+      }
       await ev(`${F}.reload()`);
       await sleep(1000);
       console.log('files after: ' + (await ev(`${F}.files.map((f) => f.name + ' ' + f.size).join(', ') || 'none'`)));
@@ -194,7 +207,7 @@ export async function run(dirArg, args) {
       console.log('kept by the camera: ' + (await ev(`fetch('../api/view/params', { cache: 'no-store' }).then((r) => r.text())`)));
       const own = (await ev(`fetch('/axis-cgi/param.cgi?action=list&group=root.Akevents', { cache: 'no-store' }).then((r) => r.text())`)).trim().split('\n').join(' | ');
       console.log('param.cgi says: ' + own);
-      if (await ev(`!!${P}.querySelector('.row[data-key=Greeting] ak-field')`)) {
+      if (write && await ev(`!!${P}.querySelector('.row[data-key=Greeting] ak-field')`)) {
         const word = 'hello ' + (Date.now() % 1000);
         await ev(`(() => { const f = ${P}.querySelector('.row[data-key=Greeting] ak-field'); f.value = ${JSON.stringify(word)}; f.dispatchEvent(new CustomEvent('change', { detail: ${JSON.stringify(word)}, bubbles: true })); })()`);
         await sleep(1500);
@@ -220,7 +233,7 @@ export async function run(dirArg, args) {
       await ev(`${C}.reload()`);
       await sleep(1500);
       console.log('card on the page: ' + (await ev(`(${C}.querySelector('[role=alert]') || ${C}.querySelector('.ak-fhead'))?.textContent`)));
-      if (/"ready"/.test(card)) {
+      if (write && /"ready"/.test(card)) {
         const t0 = Date.now();
         await ev(`(() => { const b = new Uint8Array(6 * 1024 * 1024 + 7); for (let i = 0; i < b.length; i++) b[i] = (i * 17 + (i >> 9)) & 255; window.__csent = b; window.__cerr = []; ${C}.addEventListener('error', (e) => window.__cerr.push(e.detail)); ${C}.upload([new File([b], 'card check.bin')]); })()`);
         for (let i = 0; i < 120 && !(await ev(`${C}.files.some((f) => f.name === 'card check.bin') || window.__cerr.length > 0`)); i++) await sleep(500);

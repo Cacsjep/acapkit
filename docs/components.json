@@ -2252,7 +2252,7 @@
         {
           "name": "readonly",
           "type": "boolean",
-          "description": "Shows the values and lets nothing be changed. For a page of a lower level, with src at the address that level may read."
+          "description": "Shows the values and lets nothing be changed. Not needed for a user of a lower level: when the user may not read src (\"../api/admin/settings\"), the form reads the same address of a lower level (\"../api/op/settings\", then \"../api/view/settings\") and shows the values without letting them be changed."
         }
       ],
       "properties": [
@@ -2432,7 +2432,7 @@
         {
           "name": "readonly",
           "type": "boolean",
-          "description": "Lists and lets download only. For a page of a lower level, with src at the address that level may read."
+          "description": "Lists and lets download only. Not needed for a user of a lower level: when the user may not read src (\"../api/admin/files\"), the list is read from the same address of a lower level (\"../api/op/files\", then \"../api/view/files\") and nothing can be changed."
         },
         {
           "name": "label",

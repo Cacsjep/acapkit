@@ -2,7 +2,7 @@
 // size and time, added with a button or by dropping them on the list, sent in pieces with a
 // progress bar, and can be renamed, removed and fetched again.
 import { Light, define, esc, fire } from '../core/dom.js';
-import { get, send } from '../core/http.js';
+import { get, send, getAllowed } from '../core/http.js';
 import { icon } from '../core/icons.js';
 
 /** A number of bytes as a person reads it. */
@@ -20,6 +20,7 @@ const when = (seconds) => (seconds ? new Date(seconds * 1000).toLocaleString([],
 export class Files extends Light {
   static observedAttributes = ['src', 'readonly', 'label'];
   #token = 0;
+  #low = '';
   #files = [];
   #used = 0;
   #limits = null;
@@ -64,9 +65,10 @@ export class Files extends Light {
   /** The bytes that can still be written, when the app says so (a folder on the SD card), otherwise null. */
   get free() { return this.#free; }
 
-  #src() { return (this.getAttribute('src') || 'api/admin/files').split('?')[0]; }
+  /** The address in use: src, or the same of a lower level when this user may only read. */
+  #src() { return this.#low || (this.getAttribute('src') || 'api/admin/files').split('?')[0]; }
   #of(name) { return `${this.#src()}/${encodeURIComponent(name)}`; }
-  #off() { return this.hasAttribute('readonly'); }
+  #off() { return this.hasAttribute('readonly') || !!this.#low; }
 
   /** Reads the list again. */
   async reload() {
@@ -74,8 +76,9 @@ export class Files extends Light {
     this.setAttribute('aria-busy', 'true');
     if (!this.#read) this.#paint();
     try {
-      const doc = await get(this.#src());
+      const { doc, path, lowered } = await getAllowed((this.getAttribute('src') || 'api/admin/files').split('?')[0]);
       if (mine !== this.#token) return;
+      this.#low = lowered ? path : '';
       this.#take(doc);
       this.#failed = '';
       this.#read = true;
@@ -262,7 +265,7 @@ export class Files extends Light {
     ],
     attributes: [
       { name: 'src', type: 'string', default: 'api/admin/files', description: 'Where the files are listed and changed. From a page in ui/ it is "../api/admin/files". A folder on the SD card has its own address; while there is no card it shows the app\'s sentence and looks again every few seconds.' },
-      { name: 'readonly', type: 'boolean', description: 'Lists and lets download only. For a page of a lower level, with src at the address that level may read.' },
+      { name: 'readonly', type: 'boolean', description: 'Lists and lets download only. Not needed for a user of a lower level: when the user may not read src ("../api/admin/files"), the list is read from the same address of a lower level ("../api/op/files", then "../api/view/files") and nothing can be changed.' },
       { name: 'label', type: 'string', description: 'Not shown; kept for the page\'s own use.' },
     ],
     properties: [

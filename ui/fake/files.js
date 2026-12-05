@@ -23,10 +23,14 @@ const fail = (status, sentence) => Object.assign(new Error(sentence), { status }
  *   fake/files-card     a folder on the SD card: 3 files, 3.4 GB free
  *   fake/files-nocard   a folder on the SD card, and no card in the slot
  *   fake/files-error    the app does not answer
+ *   fake/admin/files-low, fake/view/files-low   a user who may only read: the first is refused, the second answers
  *   fake/files-slow     listing takes three seconds
  */
 export async function fakeFiles(method, path, data) {
-  const [address, query = ''] = path.split('?');
+  const [full, query = ''] = path.split('?');
+  const [, level, rest] = /^fake\/(admin|op|view)\/(.*)$/.exec(full) || [];
+  const address = level ? `fake/${rest}` : full;
+  if (level && level !== 'view' && address.startsWith('fake/files')) return fail(403, 'Your user is not allowed to do this');
   const m = /^(fake\/files(?:-[a-z]+)?)(?:\/(.+))?$/.exec(address);
   if (!m) return undefined;
   const [, base, coded] = m;

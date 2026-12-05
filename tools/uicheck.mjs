@@ -614,7 +614,9 @@ ${complaints}`); }
     console.log('Params');
     await ev(`location.hash = '#ak-params'`);
     const PA = (n) => `document.querySelectorAll('ak-params')[${n}]`;
-    await until(`document.querySelectorAll('ak-params').length === 7 && ${PA(0)}.querySelectorAll('.row').length === 6 && !!${PA(4)}.querySelector('[role=alert] button')`, 'the settings page');
+    await until(`document.querySelectorAll('ak-params').length === 8 && ${PA(0)}.querySelectorAll('.row').length === 6 && !!${PA(4)}.querySelector('[role=alert] button')`, 'the settings page');
+    await until(`${PA(7)}.querySelectorAll('.row[data-key]').length > 3`, 'the form of a user of a lower level');
+    check(await ev(`(() => { const p = ${PA(7)}; return !p.querySelector('[role=alert]') && !p.hasAttribute('readonly') && [...p.querySelectorAll('ak-field, ak-number, ak-switch, ak-select')].every((c) => c.disabled) && Object.keys(p.values).length > 3; })()`), 'a user who is refused at the address of the form gets the form of a lower level, and can change nothing');
     check(await ev(`(() => { const p = ${PA(0)}; const caps = [...p.querySelectorAll('.cap')].map((c) => c.textContent); return caps.join() === 'Video,More' && p.querySelectorAll('.group').length === 3 && p.querySelector('[data-key=name] ak-field').value === 'Front door' && p.querySelector('[data-key=fps] ak-number').value === 25 && p.querySelector('[data-key=mode] ak-select').value === 'always' && !p.querySelector('[data-key=sound] ak-switch').checked && !!p.querySelector('[data-key=note] textarea'); })()`), 'the form is built from the fields: groups, kinds and values');
     check(await ev(`(() => { const p = ${PA(0)}; return p.querySelector('[data-key=name] input').maxLength === 40 && p.querySelector('[data-key=fps] ak-number').getAttribute('max') === '30' && p.querySelector('[data-key=name] .sub').textContent === 'Shown in the picture'; })()`), 'limits and hints come from the fields');
     await ev(`window.__pc = []; ${PA(0)}.addEventListener('change', (e) => window.__pc.push(e.detail))`);
@@ -676,7 +678,7 @@ ${complaints}`); }
     console.log('Files');
     await ev(`location.hash = '#ak-files'`);
     const F = (n) => `document.querySelectorAll('ak-files')[${n}]`;
-    await until(`document.querySelectorAll('ak-files').length === 9 && ${F(0)}.files.length === 3 && !!${F(5)}.querySelector('[role=alert]')`, 'the files page');
+    await until(`document.querySelectorAll('ak-files').length === 10 && ${F(0)}.files.length === 3 && !!${F(5)}.querySelector('[role=alert]')`, 'the files page');
     check(await ev(`(() => { const f = ${F(0)}; const rows = [...f.querySelectorAll('.row[data-name]')]; return rows.length === 3 && rows[0].dataset.name === 'Entrance (night).mp4' && rows[0].innerText.includes('48.2 MB') && rows[1].innerText.includes('18.0 kB') && f.querySelector('.ak-fhead').innerText.includes('3 files') && f.querySelector('.ak-fhead').innerText.includes('of 256 MB') && rows[0].querySelector('a[download]').getAttribute('href') === 'fake/files/Entrance%20(night).mp4'; })()`), 'files are listed by name with size and time, what they take, and a download link');
     await ev(`window.__fc = []; ${F(0)}.addEventListener('change', (e) => window.__fc.push(e.detail.map((f) => f.name).join('|')))`);
     await ev(`${F(0)}.upload([new File([new Uint8Array(5 * 1024 * 1024)], 'new clip.mp4')])`);
@@ -850,7 +852,9 @@ ${complaints}`); }
 
     console.log('Files on a storage');
     await ev(`location.hash = '#ak-files'`);
-    await until(`document.querySelectorAll('ak-files').length === 9 && document.querySelectorAll('ak-files')[7].files.length === 3 && !!document.querySelectorAll('ak-files')[8].querySelector('[role=alert]')`, 'the files on a card');
+    await until(`document.querySelectorAll('ak-files')[9]?.files.length === 3`, 'the files of a user of a lower level');
+    check(await ev(`(() => { const f = document.querySelectorAll('ak-files')[9]; return !f.querySelector('[role=alert]') && !f.querySelector('[data-do=add]') && !!f.querySelector('a[download], a[href*="fake/view/files-low"]'); })()`), 'a user who is refused at the address of the list gets the list of a lower level: download only');
+    await until(`document.querySelectorAll('ak-files').length === 10 && document.querySelectorAll('ak-files')[7].files.length === 3 && !!document.querySelectorAll('ak-files')[8].querySelector('[role=alert]')`, 'the files on a card');
     check(await ev(`(() => { const f = document.querySelectorAll('ak-files')[7]; return f.free === 3481 * 1024 * 1024 && /3\.4 GB free/.test(f.querySelector('.ak-fhead .sub').textContent); })()`), 'a folder on the card says how much is free: ' + (await ev(`document.querySelectorAll('ak-files')[7].querySelector('.ak-fhead .sub').textContent`)));
     check(await ev(`(() => { const f = document.querySelectorAll('ak-files')[7]; f.upload([new File([new Uint8Array(8)], 'big.bin')]); Object.defineProperty(File.prototype, '__x', { value: 1, configurable: true }); const big = { name: 'huge.mp4', size: 3600 * 1024 * 1024 }; f.upload([big]); return [...f.querySelectorAll('.row[data-id] .ak-bad')].some((x) => /are free/.test(x.textContent)); })()`), 'a file larger than the free room is refused before it is sent');
     check(await ev(`(() => { const a = document.querySelectorAll('ak-files')[8].querySelector('[role=alert]'); return /No SD card/.test(a.textContent) && /again every few seconds/.test(a.textContent); })()`), 'without a card the app\'s sentence is shown, and that it is looked for again');

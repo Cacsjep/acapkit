@@ -15,7 +15,7 @@ import { Files } from './components/files.js';
 import { Status, EventLog } from './components/status.js';
 import { Ptz } from './components/ptz.js';
 
-export { get, getText, send, watch, setFake } from './core/http.js';
+export { get, getAllowed, lower, getText, send, watch, setFake } from './core/http.js';
 export { icon, iconNames } from './core/icons.js';
 export { openPopup } from './core/popup.js';
 export { toast, confirmDialog } from './elements/overlay.js';

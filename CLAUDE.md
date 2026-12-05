@@ -62,8 +62,9 @@ a project's `CLAUDE.md` and `reference/` must be able to build an app without gu
   `reference/compatibility.md` (one row per crate), `NEEDS_OF` in `tools/acap.mjs` (one line in
   `docs/llms.txt`), `template/CLAUDE.md` (how to use it) and `site/guide.md` (the table).
 - A manifest entry is never left to the app's author: add a call to `App` in `acapkit-http`
-  and let `tools/app.mjs` write the entry. The build stops with a sentence when `minOs` in
-  `acap.json` is too low for what the app uses.
+  and let `tools/app.mjs` write the entry. Where a part needs a newer AXIS OS, the build must
+  stop with a sentence when `minOs` in `acap.json` is too low. Today only the Device Data Hub
+  (12.11) is checked this way; add the check with every part that needs one.
 - Say what is measured and what is only read. "Measured" names the device and the AXIS OS.
   What was not tried is listed as not tried, never left out.
 
@@ -106,16 +107,19 @@ Model: `ui/components/event-picker.js`.
 node tools/acap.mjs gallery     serve the gallery on http://localhost:5180
 node tools/acap.mjs docs        write docs/components.json and docs/llms.txt
 node tools/acap.mjs check       scan for outside addresses, inline scripts, em dashes
+node tools/acap.mjs check <app> the same for an app made with the kit (its page/ and sources), and no bare fetch
 node tools/acap.mjs uicheck     drive the gallery in a headless browser
 cargo test --workspace          the crates' tests, on this machine
 node tools/acap.mjs build examples/events                      pages, tests, cross-build, package (.eap); also examples/hub
 node tools/acap.mjs deploy examples/events --env <camera.env>  install and start on the camera
 node tools/acap.mjs fetch examples/events api/view/info --env <camera.env>   read one path as the camera's admin
-node tools/acap.mjs camcheck examples/events --env <camera.env>  open the page on the camera in a headless browser
+node tools/acap.mjs camcheck examples/events --env <camera.env>  open the page on the camera in a headless browser; it only reads
+node tools/acap.mjs camcheck examples/events --env <camera.env> --write   also what changes something: uploads, the demo routes, settings
 node tools/acap.mjs logs examples/events --env <camera.env>    the app's lines in the system log
 node tools/acap.mjs levels examples/events --env <camera.env>  every level's path as admin, operator and viewer
-node tools/acap.mjs new <folder> --name <app> --friendly "<Name>" --about "<sentence>"   a new project from template/
-node tools/acap.mjs site <app>      an app's website into <app>/build/site
+node tools/acap.mjs new <folder> --name <app> --friendly "<Name>" --vendor "<who>" --vendor-id <id> --about "<sentence>"   a new project from template/
+                                (--port <number>: its local port, otherwise worked out from the name; --kit <git address>)
+node tools/acap.mjs site <app>      an app's website into <app>/build/site (runs cargo on this machine, not in the container)
 node tools/acap.mjs pages           the kit's website into out/pages: front page, guide, gallery, crates, reference, rustdoc
 node tools/acap.mjs pages --serve   the same without rustdoc, served on http://localhost:5190
                                     (its texts: site/home.html, site/guide.md, site/rust.md; reference/*.md are drawn as pages)
@@ -158,7 +162,11 @@ add it to `template/`, not to one project. Words in the template written as `__N
 - One camera, several people and agents. Before `deploy`, `fetch`, `camcheck` or `logs`:
   `bash /g/microapp/scripts/camera-lock.sh acquire <who>`, and `release <who>` afterwards, also
   after a failure.
-- Overlays are checked by their colour in the picture: `camcheck` reads a pixel of the live view's
+- `camcheck` only reads. `--write` is for the kit's own examples on the dev camera: it sends
+  files and removes them, uses the demo routes and changes settings and puts them back.
+- Every app on a camera has a local port of its own (`App::new`): 2731 `examples/events`, 2732
+  `examples/hub`. `new` works one out from the name. A vendor is never taken from the kit.
+- Overlays are checked by their colour in the picture: `camcheck --write` reads a pixel of the live view's
   snapshot before and after the example's demo mark is shown. Do the same for a new kind of layer.
 - `node tools/acap.mjs camask <app> "/axis-cgi/..." --as viewer --lines 12 --env <camera.env>` asks a
   path of the camera itself as one account: the way to find out what each level may read. Keep
