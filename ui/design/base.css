@@ -115,12 +115,17 @@
   .pocket > .pill:hover:not(:disabled), .row > .pill:last-child:hover:not(:disabled) { background: var(--group-hover); }
   .hint { margin: 8px 14px 0; font-size: 12px; color: var(--sec); }
 
-  /* A small status with a dot. */
-  .badge { height: var(--ctl-xs); padding: 0 12px; border-radius: calc(var(--ctl-xs) / 2); display: inline-flex; align-items: center; gap: 7px; background: var(--surface); font-size: 12px; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
-  .badge::before { content: ''; width: 8px; height: 8px; border-radius: 4px; background: var(--sec); }
-  .badge.on::before { background: var(--green); }
-  .badge.warn::before { background: var(--orange); }
-  .badge.bad::before { background: var(--red); }
+  /* A small status. How things stand is its tone: the tone fills it faintly and colours its
+     words. At the end of a strip it is a pocket of its own in that tone, cut into the strip like
+     the pocket of a control, so a state is read from the strip's end without a mark beside it. */
+  .badge { height: var(--ctl-xs); padding: 0 12px; border-radius: calc(var(--ctl-xs) / 2); display: inline-flex; align-items: center; background: var(--surface); font-size: 12px; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .badge.on { --tone: var(--green); }
+  .badge.warn { --tone: var(--orange); }
+  .badge.bad { --tone: var(--red); }
+  .badge:is(.on, .warn, .bad) { background: color-mix(in srgb, var(--tone) 16%, var(--panel)); color: color-mix(in srgb, var(--tone) 86%, var(--text)); }
+  .row > .badge:last-child { align-self: stretch; height: auto; padding: 0 16px 0 18px; border-radius: calc(var(--row) / 2) 0 0 calc(var(--row) / 2); background: var(--panel); font-size: 13px; }
+  .row > .badge:is(.on, .warn, .bad):last-child { background: color-mix(in srgb, var(--tone) 16%, var(--panel)); }
+  .row:has(> .badge:last-child) { padding-right: 0; }
 
   h1 { margin: 0 0 6px; font-size: 26px; font-weight: 700; letter-spacing: -0.02em; }
   h2 { margin: 28px 0 10px; font-size: 17px; font-weight: 650; }
@@ -142,5 +147,5 @@
   .stagger > :nth-child(4) { animation-delay: 90ms; }
   .stagger > :nth-child(5) { animation-delay: 120ms; }
   .stagger > :nth-child(n + 6) { animation-delay: 150ms; }
-  .row, .badge, .badge::before { transition: background var(--t2) var(--ease), color var(--t2) var(--ease); }
+  .row, .badge { transition: background var(--t2) var(--ease), color var(--t2) var(--ease); }
 }

@@ -21,6 +21,15 @@ async function files(dir, out = []) {
 
 // ---------- docs
 
+/** What a crate needs from the device and the manifest, in a few words. The long form: reference/compatibility.md. */
+const NEEDS_OF = {
+  'acapkit-vapix': '`.dbus(acapkit_vapix::DBUS_METHOD)` on the App.',
+  'acapkit-storage': '`.group("storage")` on the App.',
+  'acapkit-axo': '`.overlay()` on the App.',
+  'acapkit-param': '`.param(name, default, type)` on the App for parameters made at install; nothing to read and set.',
+  'acapkit-datahub': 'AXIS OS 12.11 (`"minOs": "12.11"`), and `.data_hub()` or `.data_hub_topic(name, readers)` on the App.',
+};
+
 const NEEDS = ['tag', 'purpose', 'level', 'crate', 'routes', 'attributes', 'properties', 'methods', 'events', 'slots', 'parts', 'states', 'keyboard', 'example'];
 
 /** Every component's description, checked for completeness. Throws with a list of what is missing. */
@@ -66,8 +75,29 @@ async function docs() {
     '- `data-confirm="Really delete?"` on a button: it must be pressed twice; the first press shows the question on it.',
     '- `openPopup(panel, anchor, options)`: places a panel beside an element, above everything.',
     '- `icon(name)`: an icon as an SVG string.',
-    '- Classes of the design stylesheet: `screen`, `pane`, `surface`, `notch` (tl, tr, bl, br, tc, bc), `pill` (primary, danger, icon, small, tiny), `group`, `row`, `cap`, `hint`, `badge` (on, warn, bad), `in`, `pop`, `stagger`.',
-    '- `density="default|comfortable|compact"` and `motion="off"` on any element apply to everything inside.', '');
+    '- Classes of the design stylesheet: `screen`, `pane`, `surface`, `notch` (tl, tr, bl, br, tc, bc), `pill` (primary, danger, icon, small, tiny), `group`, `row`, `cap`, `hint`, `badge` (on, warn, bad: a state as a tone, and a pocket of its own as the last thing in a row), `in`, `pop`, `stagger`.',
+    '- `density="default|comfortable|compact"`, `contrast="default|strong|high"` (how far a strip stands off from its pocket in the dark theme) and `motion="off"` on any element apply to everything inside.', '');
+  // The crates, from their own descriptions.
+  lines.push('## Rust crates', '', 'Each is added to Cargo.toml as `acapkit-<name> = { path = "acapkit/crates/acapkit-<name>" }`. What a crate needs from the manifest is one call on the `App`; the build writes the entry.', '');
+  for (const e of (await readdir(join(root, 'crates'), { withFileTypes: true })).filter((x) => x.isDirectory()).sort((a, b) => a.name.localeCompare(b.name))) {
+    const about = /^description\s*=\s*"(.*)"\s*$/m.exec(await readFile(join(root, 'crates', e.name, 'Cargo.toml'), 'utf8'))?.[1] || '';
+    lines.push(`- \`${e.name}\`: ${about}${NEEDS_OF[e.name] ? ' Needs: ' + NEEDS_OF[e.name] : ''}`);
+  }
+  lines.push('', '## What the device and the manifest must have', '',
+    'Read reference/compatibility.md before adding a crate: per crate the library on the device, the manifest entry, the lowest AXIS OS and what was tried on a camera.',
+    '- Packages are aarch64 only. The manifest has schema 2.2.0 and is written by the build from acap.json and the `App`. Never write it by hand.',
+    '- `minOs` in acap.json is the lowest AXIS OS the app installs on. Everything was tried on AXIS OS 12.11 only.',
+    '- A library of the device is opened at run time. When it is missing the app still starts; put the reason into `App::info(missing)` and `<ak-status>` shows it.',
+    '- The Device Data Hub (`acapkit-datahub`) needs AXIS OS 12.11: reference/datahub.md has the manifest, the topic definition, the topics of the device and every error.',
+    '- Example apps: examples/events (video, events, settings, parameters, files, overlay) and examples/hub (Device Data Hub).', '');
+  lines.push('## When something does not work or is missing', '',
+    'This holds for a component, a crate, a tool, the template, and a sentence in these docs or in reference/ that turned out wrong.',
+    '- Do not work around it inside the app, and do not copy kit code into the app. Fix or add it in the kit, so that the next project has it.',
+    '- Say to the user what failed: the exact message, the device model and its AXIS OS.',
+    '- In a project the kit is the submodule acapkit/. Make a branch there, change it, and run `node tools/acap.mjs check`, `node tools/acap.mjs docs`, `node tools/acap.mjs uicheck` and `cargo test --workspace`.',
+    '- Then create a pull request at https://github.com/Cacsjep/acapkit (`gh pr create`; without write access `gh repo fork` first). Say in it what failed, what was changed and how it was tried. A pull request is public: ask the user before opening it, and put no address, serial number, user name or password into it.',
+    '- If you cannot fix it, open an issue there with the same facts.',
+    '- Until it is merged, the project may point its submodule to the branch.', '');
   await writeFile(join(root, 'docs/llms.txt'), lines.join('\n'));
   console.log(`docs: ${list.length} component(s) written to docs/components.json and docs/llms.txt`);
 }

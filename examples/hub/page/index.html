@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>acapkit Data Hub</title>
+  <link rel="stylesheet" href="kit/design/kit.css">
+  <link rel="stylesheet" href="app.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <div class="screen">
+    <div class="pane">
+      <div class="surface"><div class="scroll pad"><main>
+        <h1>Device Data Hub</h1>
+        <p class="sec">Topics that the device and its apps write to and read from. This app lists them, listens to one of them, and writes to a topic of its own.</p>
+        <div class="cap">The app's own topic</div>
+        <div class="group">
+          <div class="row"><span class="grow"><span class="title">Say something</span><span class="sub mono" id="own"></span></span><ak-field id="text" label="Text" value="hello"></ak-field></div>
+          <button class="row" id="say"><span class="grow"><span class="title">Write it to the topic</span><span class="sub">It comes back below, heard by the app's own subscriber</span></span><span class="cut end"><span class="go"></span></span></button>
+        </div>
+        <p class="hint" id="said"></p>
+        <div class="cap">Heard</div>
+        <div class="group" id="heard"></div>
+        <div class="cap">Topics of this device</div>
+        <p class="hint" id="state"></p>
+        <div class="group" id="topics"></div>
+        <pre id="definition" hidden></pre>
+        <div class="cap">Log</div>
+        <ak-log id="applog" app="akhub"></ak-log>
+        <div class="cap">App</div>
+        <ak-status src="../api/view/info"></ak-status>
+      </main></div></div>
+      <div class="notch tl"><span class="pill lead">acapkit Data Hub</span></div>
+    </div>
+  </div>
+</body>
+</html>

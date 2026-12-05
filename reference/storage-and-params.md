@@ -467,6 +467,10 @@ extern "C" { fn statvfs(file: *const c_char, buf: *mut StatVfs) -> c_int; }   //
 
 ## 9. Device Data Hub (short)
 
+The kit's own crate, with everything measured on a camera, is described in `datahub.md`. What
+follows is what microapp recorded before that. One sentence below is corrected by the
+measurement: a topic does not go when its writer closes; it stays until it is deleted.
+
 A message channel, not storage: "It is not stored: a subscription that starts later does not get it"
 (microapp/wit/deps/datahub/datahub.wit, `publish`). Only microapp uses it
 (microapp/crates/host/src/packages/datahub.rs:1-24):

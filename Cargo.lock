@@ -35,6 +35,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "acapkit-datahub"
+version = "0.1.0"
+dependencies = [
+ "acapkit-dl",
+ "acapkit-json",
+]
+
+[[package]]
 name = "acapkit-dl"
 version = "0.1.0"
 dependencies = [
@@ -132,6 +140,17 @@ dependencies = [
  "acapkit-storage",
  "acapkit-sys",
  "acapkit-vapix",
+]
+
+[[package]]
+name = "akhub"
+version = "0.1.0"
+dependencies = [
+ "acapkit-assets",
+ "acapkit-datahub",
+ "acapkit-http",
+ "acapkit-json",
+ "acapkit-sys",
 ]
 
 [[package]]

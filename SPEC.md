@@ -345,6 +345,7 @@ Based on the best existing copy of each. "Lift" means the code moves almost unch
 | `acapkit-cairo` | Surfaces and drawing for overlays | interstream, microapp | join the symbol lists |
 | `acapkit-storage` | SD card and network share | microapp `storage.rs`, video_acap `card.rs` | redesign |
 | `acapkit-param` | Camera parameters: get, set, add, remove, list, hear changes; as a form for `ak-params` | microapp `param.rs` (get and set only) | new, the whole library |
+| `acapkit-datahub` | Device Data Hub: topics, definitions, instances, writers, subscribers, productions; a stand-in for a PC. *Built*, used on the dev camera with `examples/hub` | microapp `datahub.rs` (publish and subscribe only) | new, the whole library |
 
 Decisions taken here (say so if one is wrong):
 

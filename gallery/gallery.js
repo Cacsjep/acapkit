@@ -239,6 +239,15 @@ function designPage() {
       <button class="pill small">Small</button><button class="pill small icon" aria-label="Refresh">${icon('refresh')}</button>
       <button class="pill tiny">Tiny</button><button class="pill tiny icon" aria-label="Close">${icon('close')}</button>
     </div>
+    <h2>Status badges</h2>
+    <p class="lead-text">A state is a tone, not a mark: <code>class="badge"</code> with <code>on</code>, <code>warn</code> or <code>bad</code> fills faintly in that tone and colours its words. As the last thing in a strip it is cut into the strip's end like the pocket of a control. Without a tone it only says something.</p>
+    <div class="wrap" id="badges"><span class="badge">12 devices</span><span class="badge on">Running</span><span class="badge warn">Waiting</span><span class="badge bad">Failed</span></div>
+    <div class="group" id="badgerows">
+      <div class="row"><span class="grow"><span class="title">Recorder</span><span class="sub">Writes to the SD card</span></span><span class="badge on">Running</span></div>
+      <div class="row"><span class="grow"><span class="title">Network share</span><span class="sub">Not reachable for two minutes</span></span><span class="badge warn">Waiting</span></div>
+      <div class="row"><span class="grow"><span class="title">Upload</span><span class="sub">The server refused the login</span></span><span class="badge bad">Failed</span></div>
+      <div class="row"><span class="grow"><span class="title">Schedule</span><span class="sub">Nothing planned</span></span><span class="badge">Off</span></div>
+    </div>
     <h2>Density</h2>
     <p class="lead-text">Three densities, as an attribute on any element: <code>density="default"</code>, <code>"comfortable"</code>, <code>"compact"</code>. Everything inside follows, also inside components. Use compact where much must fit, default where fingers press.</p>
     <div class="densities">${['default', 'comfortable', 'compact'].map((d) => `
@@ -250,6 +259,19 @@ function designPage() {
           <div class="row"><span class="grow">Action</span><button class="pill small">Restart</button></div>
         </div>
         <div class="wrap"><button class="pill primary">Save</button><button class="pill icon" aria-label="Refresh">${icon('refresh')}</button></div>
+      </div>`).join('')}
+    </div>
+    <h2>Contrast</h2>
+    <p class="lead-text">How far a strip stands off from the pocket cut into it, as an attribute on any element: <code>contrast="default"</code>, <code>"strong"</code>, <code>"high"</code>. In the dark theme the default step is faint; strong and high lift the strips and the faces of the controls, the pocket keeps the colour of the surface. The light theme has a clear step as it is and does not change. Put it on <code>&lt;html&gt;</code> for a whole app.</p>
+    <div class="densities">${['default', 'strong', 'high'].map((c) => `
+      <div contrast="${c}" data-contrast="${c}">
+        <div class="cap">${c}</div>
+        <div class="group">
+          <div class="row"><span class="grow">Codec</span><ak-select label="Codec" value="h264"><option value="h264">H.264</option><option value="h265">H.265</option></ak-select></div>
+          <div class="row"><span class="grow">Sound</span><ak-switch label="Sound" checked></ak-switch></div>
+          <div class="row"><span class="grow">State</span><span class="badge on">Running</span></div>
+          <button class="row"><span class="cut start"><span class="go">${icon('refresh')}</span></span><span class="grow">Restart</span><span class="cut end"><span class="go">${icon('next')}</span></span></button>
+        </div>
       </div>`).join('')}
     </div>
     <h2>Motion</h2>

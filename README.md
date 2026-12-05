@@ -22,10 +22,12 @@ on a real one:
 | The user's files, in the app's folder or on the SD card | `ak-files` | `acapkit-data` (`Files`), `acapkit-storage` |
 | Drawing into the video | | `acapkit-axo` (layers), `acapkit-cairo`, `acapkit-vdo` |
 | Pan, tilt, zoom | `ak-ptz` | |
+| Scene metadata, device state, a channel between apps (Device Data Hub, AXIS OS 12.11) | | `acapkit-datahub` |
 | About and log | `ak-status`, `ak-log` | |
 
 `SPEC.md` says what is planned; `reference/` holds what is known about the
-platform, with sources and measurements.
+platform, with sources and measurements. `reference/compatibility.md` says what each part needs
+from the device: the library, the manifest entry, the lowest AXIS OS.
 
 ```
 node tools/acap.mjs gallery
@@ -43,4 +45,6 @@ Use in a page:
 <ak-event-picker src="api/op/events"></ak-event-picker>
 ```
 
-For AI agents: see `AGENTS.md`.
+For AI agents: see `AGENTS.md`. The kit is written for agents first: `docs/llms.txt` is the
+whole kit on one page. When something does not work or is missing, the fix goes to the kit as a
+pull request; `CLAUDE.md` says how.

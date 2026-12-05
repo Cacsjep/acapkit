@@ -99,7 +99,7 @@ export async function levels(dirArg, args) {
 /**
  * Asks a path of the camera itself (not of the app) as one account and prints the status and the
  * start of the answer. For finding out what each level may read.
- *   node tools/acap.mjs camask <app folder> "/axis-cgi/..." [--as admin|operator|viewer] [--lines 30] [--post]
+ *   node tools/acap.mjs camask <app folder> "/axis-cgi/..." [--as admin|operator|viewer] [--lines 30] [--post | --delete]
  */
 export async function camask(dirArg, args) {
   const path = args.find((a) => a.startsWith('/'));
@@ -113,7 +113,7 @@ export async function camask(dirArg, args) {
     if (!have[level]?.password) throw new Error(`There is no test account "${level}". Run "testusers" first.`);
     who = { ip: cam.ip, username: have[level].user, password: have[level].password };
   }
-  const answer = ask(who, `https://${cam.ip}${path}`, [...(args.includes('--post') ? ['-X', 'POST'] : []), '-w', '\n%{http_code}']);
+  const answer = ask(who, `https://${cam.ip}${path}`, [...(args.includes('--post') ? ['-X', 'POST'] : args.includes('--delete') ? ['-X', 'DELETE'] : []), '-w', '\n%{http_code}']);
   const lines = answer.split(/\r?\n/);
   const status = lines.pop();
   const most = Number(flag('lines', '30'));

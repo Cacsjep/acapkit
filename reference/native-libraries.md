@@ -1203,6 +1203,8 @@ at 454-495. Rules stated in the file's head (datahub.rs:7-20):
 - Booleans are declared as Rust `bool`. Enum values used: `DH_CONN_DISCONNECTED = 0`,
   `DH_LOG_ERROR = 2`, `DH_LOG_TARGET_CONSOLE = 0`, `DH_START_FROM_NOW = 0` (datahub.rs:384-388).
 - The manifest needs `resources.deviceDataHub` with an ACL (see `manifest.md`).
+- The kit binds all functions of the four headers in `acapkit-datahub` (`src/sys.rs`); what the
+  device did with them is in `datahub.md`.
 
 ### libcurl.so.4
 

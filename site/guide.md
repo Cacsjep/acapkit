@@ -1,16 +1,58 @@
 # Guide
 
-From nothing to an app that runs on your camera. Each step says what to type and what it does.
+From nothing to an app that runs on your camera. The kit is written for AI agents first: you say what the app should do, the agent builds it with the kit, and you check the result on the camera. Every step below says who does it.
 
-## What you need
+## The short way: hand it to your agent
 
-- **Node 20 or newer.** The kit's one tool, `tools/acap.mjs`, runs on it. It needs no packages.
-- **Git.** A project holds the kit as a submodule.
-- **Docker**, for building the package. The build runs in a container with the camera's SDK, so nothing else has to be installed for it. Looking at the gallery and writing pages needs no Docker.
-- **Rust**, if you want to run the app's tests on your own machine. The build in the container does not need it.
-- **A camera** with AXIS OS 12 or newer and a 64-bit ARM processor (aarch64), and an administrator account on it. In the camera's web interface, under Apps, "Allow unsigned apps" must be on.
+Open a terminal agent (Claude Code or another one that can run commands) in an empty folder and give it this:
 
-## Look around first
+```
+Build an app for my Axis camera with acapkit.
+
+1. Clone https://github.com/Cacsjep/acapkit and read its docs/llms.txt first. It says how a
+   project is started and lists every component, crate and rule.
+2. Make the project with "node tools/acap.mjs new", as llms.txt says. Do not set up a build,
+   a manifest or a workflow by hand.
+3. In the new project read CLAUDE.md, then acapkit/reference/pitfalls.md and
+   acapkit/reference/compatibility.md.
+4. The app should: <say here what it should do, and who may do what: viewer, operator, administrator>
+5. Build every state of the page with fake data first, then build the package, install it on
+   the camera with camera.env and check it there with "camcheck".
+6. When something of the kit does not work or is missing, tell me and prepare a pull request
+   to the kit, as its CLAUDE.md says.
+```
+
+That is the whole start. The rest of this page is what the agent reads and does, written out so that you can follow it, and the few things only you can do.
+
+## What only you do
+
+- **Install the tools once.** Node 20 or newer, Git, and Docker for building the package. Rust only if the tests should also run on your own machine.
+- **Prepare the camera.** AXIS OS 12 or newer on a 64-bit ARM device (aarch64), an administrator account, and under Apps "Allow unsigned apps" switched on. Some parts need more, such as AXIS OS 12.11 for the Device Data Hub: [compatibility](../reference/compatibility.html) lists it part by part.
+- **Write `camera.env`** in the project, and never commit it. The agent passes the file to the tools and does not open it:
+
+```
+ip=<the camera's address>
+username=<an administrator>
+password=<its password>
+```
+
+- **Say what you want and look at what you get.** The page is in the camera's web interface under Apps, and at `https://<camera>/local/<appname>/ui/`.
+- **Decide what goes out.** A release, a push, a pull request to the kit: the agent prepares them and asks you.
+
+## What an agent reads, in this order
+
+| File | What it holds |
+| --- | --- |
+| [`docs/llms.txt`](../docs/llms.txt) | The whole kit on one page: how to start a project, every tag with an example, the helpers, the crates, the rules. Generated from the source, so it is never out of date. |
+| [`docs/components.json`](../docs/components.json) | The exact attributes, properties, methods, events and routes of every tag. |
+| `CLAUDE.md` and `AGENTS.md` of the project | How this project is laid out, how to add a route, a setting, a page, and what must never be done. Written by `new`. |
+| [`reference/pitfalls`](../reference/pitfalls.html) | Everything that already cost time: symptom, cause, fix. |
+| [`reference/compatibility`](../reference/compatibility.html) | What each crate and component needs: the library on the device, the manifest entry, the lowest AXIS OS, and what was tried on a camera. |
+| The rest of the [reference](../reference/) | The platform in depth, each fact with its source or its measurement. |
+
+An agent that knows only these files can build a whole app. If it has to guess, something is missing in them: that is a defect of the kit, see the last part of this page.
+
+## Step 1: look around (agent or you)
 
 ```
 git clone https://github.com/Cacsjep/acapkit
@@ -20,13 +62,13 @@ node tools/acap.mjs gallery
 
 This opens the gallery on `http://localhost:5180`: every element and component in every state, with made-up data, so no camera is needed. It is the same gallery as on this site under [UI](../gallery/).
 
-## Make your app
+## Step 2: make the project (agent)
 
 ```
 node tools/acap.mjs new ../myapp --name myapp --friendly "My App" --about "What it does, in a sentence."
 ```
 
-`--name` is the app's name on the camera: small letters, digits and `_`. The new folder is a Git repository with the kit inside it as a submodule, and it is a complete app:
+`--name` is the app's name on the camera: small letters, digits and `_`. The new folder is a Git repository with the kit inside it as the submodule `acapkit/`, and it is a complete app:
 
 | In the folder | What it is |
 | --- | --- |
@@ -36,9 +78,9 @@ node tools/acap.mjs new ../myapp --name myapp --friendly "My App" --about "What 
 | `Cargo.toml`, `build.rs` | The Rust package. `build.rs` puts the pages into the binary. |
 | `acapkit/` | The kit, as a submodule: crates, components and tools from one checkout. |
 | `.github/workflows/` | Builds the package on every push, makes a release from a tag, publishes a website. |
-| `AGENTS.md`, `CLAUDE.md` | Instructions for AI agents that work in the project. |
+| `AGENTS.md`, `CLAUDE.md` | Instructions for agents that work in the project. |
 
-## The app: routes and user levels
+## Step 3: routes and user levels (agent)
 
 An app is a list of routes. Each has the lowest user level that may call it:
 
@@ -54,13 +96,14 @@ app.run()
 ```
 
 - A route at `Level::Viewer` is reached at `api/view/state`, at `Level::Operator` at `api/op/...`, at `Level::Admin` at `api/admin/...`.
-- **The camera checks the user, not the app.** The build reads the route table and writes one proxy entry per level into the manifest. A viewer who asks `api/op/start` is turned away by the camera's web server before the request reaches your code.
+- **The camera checks the user, not the app.** The build reads the route table and writes one proxy entry per level into the manifest. A viewer who asks `api/op/start` is turned away by the camera's web server before the request reaches the code.
+- **The manifest is never written by hand.** What a part needs from it is one call on the `App`: `.overlay()`, `.group("storage")`, `.dbus(..)`, `.param(..)`, `.data_hub()`. The build writes the entry.
 - The sentence in the middle is the route's description. It ends up in the app's website and in what agents read.
 - `error(status, "A sentence for the user")` answers a failure. The page shows that sentence.
 
-Run the tests on your machine with `cargo test`. `app.handle(Request::new("GET", ...))` calls a route without a server, as the tests in the template do.
+`cargo test` runs the tests on your machine. `app.handle(Request::new("GET", ...))` calls a route without a server, as the tests in the template do.
 
-## The page
+## Step 4: the page (agent)
 
 The page is plain HTML. It loads the design's stylesheet and the components, and that is all the setup there is:
 
@@ -82,10 +125,11 @@ await send('POST', '../api/op/start');
 ```
 
 - `get` and `send` never use a cached answer, and a failure is an `Error` whose message is a sentence for the user.
-- **The camera forbids inline scripts, inline event attributes and inline styles.** Scripts go into files, styles into stylesheets. `node acapkit/tools/acap.mjs check` finds what would break.
-- A component reads its data from the address in `src`. In the gallery those addresses are fakes; `setFake()` from `kit.js` lets your own page run with made-up answers too, so that you can build every state without a camera.
+- **The camera forbids inline scripts and inline event attributes; the kit also keeps styles out of the markup.** `node acapkit/tools/acap.mjs check` finds what would break.
+- A component reads its data from the address in `src`. `setFake()` from `kit.js` lets the page run with made-up answers, so every state (loading, empty, failed, not allowed) is built and looked at before a camera is involved.
+- Every control comes from the kit, and a control lies in a strip with a pocket, never bare on a surface. The gallery's Design page shows how.
 
-## Settings in a few lines
+## Step 5: settings in a few lines (agent)
 
 Say what the user can set, and the form builds itself:
 
@@ -102,7 +146,7 @@ fn fields() -> Vec<Field> {
 
 `Settings::open(fields(), &folder, "settings.json")` keeps them in the app's data folder, which stays when the app is updated. `acapkit_data::routes(app, Level::Viewer, Level::Admin, settings)` adds the two routes, and `<ak-params src="../api/admin/settings">` is the form. In the app, `settings.number("fps")` reads a value and `settings.on_change(..)` hears a change.
 
-## Build and install
+## Step 6: build, install, check (agent, with your camera.env)
 
 ```
 node acapkit/tools/acap.mjs build .
@@ -110,63 +154,60 @@ node acapkit/tools/acap.mjs build .
 
 The first run builds the container image, which takes a while. After that it runs the tests, compiles for the camera, checks that the binary is linked against nothing a camera might not have, and writes the package to `build/*.eap`.
 
-To install it, put the camera's address and an administrator account into a file `camera.env` in the project:
-
-```
-ip=<the camera's address>
-username=<an administrator>
-password=<its password>
-```
-
-**Never commit this file.** The template's `.gitignore` already leaves it out.
-
 ```
 node acapkit/tools/acap.mjs deploy . --env camera.env      install and start
-node acapkit/tools/acap.mjs logs . --env camera.env        the app's lines in the camera's log
 node acapkit/tools/acap.mjs camcheck . --env camera.env    open the page on the camera in a headless browser
+node acapkit/tools/acap.mjs logs . --env camera.env        the app's lines in the camera's log
 node acapkit/tools/acap.mjs levels . --env camera.env      which level reaches which path
+node acapkit/tools/acap.mjs fetch . api/view/info --env camera.env   one path of the app, as the administrator
 ```
 
-The app's page is then in the camera's web interface under Apps, and at `https://<camera>/local/myapp/ui/`.
+An agent does not stop at "it builds". It installs, asks the app's routes, opens the page with `camcheck` and reads the log, and it says plainly what it could not try.
 
-## Adding what your app needs
+## Adding what the app needs
 
-| You want | On the page | In the app |
-| --- | --- | --- |
-| Live video | `<ak-live>` | nothing: the browser gets the stream from the camera |
-| Zones, lines and points drawn on the picture | `<ak-draw>` over `<ak-live>` | keep the shapes with `acapkit-data` |
-| React to the camera's events, or let the user pick one | `<ak-event-picker>`, `<ak-event-log>` | `acapkit-event` |
-| Call the camera's own API from the app | | `acapkit-vapix` |
-| Camera parameters: the app's own, or any of the device | `<ak-params src="../api/admin/camera">` | `acapkit-param` (`Params`, `form`) |
-| Files the user brings | `<ak-files>` | `acapkit-data` (`Files`) |
-| The same on the SD card | `<ak-files src="../api/admin/card">` | `acapkit-storage`, `Files::following` |
-| Text and shapes in the video | | `acapkit-axo` (`Layers`) |
-| The app's log on a page | `<ak-log>` | nothing |
-| What the device has and lacks | `<ak-status>` | `App::info(missing)` |
+| You want | On the page | In the app | Needs from the device |
+| --- | --- | --- | --- |
+| Live video | `<ak-live>` | nothing: the browser gets the stream from the camera | a viewer |
+| Pan, tilt, zoom | `<ak-ptz>` in `<ak-live>` | nothing | a PTZ device, an operator |
+| Zones, lines and points drawn on the picture | `<ak-draw>` over `<ak-live>` | keep the shapes with `acapkit-data` | |
+| React to the camera's events, or let the user pick one | `<ak-event-picker>`, `<ak-event-log>` | `acapkit-event` | |
+| Call the camera's own API from the app | | `acapkit-vapix` | `.dbus(acapkit_vapix::DBUS_METHOD)` |
+| Camera parameters: the app's own, or any of the device | `<ak-params src="../api/admin/camera">` | `acapkit-param` (`Params`, `form`) | `.param(..)` for the app's own |
+| Files the user brings | `<ak-files>` | `acapkit-data` (`Files`) | |
+| The same on the SD card | `<ak-files src="../api/admin/card">` | `acapkit-storage`, `Files::following` | `.group("storage")` |
+| Text and shapes in the video | | `acapkit-axo` (`Layers`) | `.overlay()` |
+| Scene metadata, the device's state, or a channel between two apps | | `acapkit-datahub` (`Hub`, `Topic`, `Writer`, `Subscriber`) | AXIS OS 12.11, `.data_hub()` or `.data_hub_topic(..)` |
+| The app's log on a page | `<ak-log>` | nothing | an administrator |
+| What the device has and lacks | `<ak-status>` | `App::info(missing)` | |
 
-The [gallery](../gallery/) shows each tag with its attributes, methods and events, and the [crates](../crates/) page links each crate's API. The example app in the kit, `examples/events`, uses all of the above together.
+The [gallery](../gallery/) shows each tag with its attributes, methods and events, and the [crates](../crates/) page links each crate's API. Two example apps in the kit use these together: `examples/events` (video, events, settings, parameters, files, overlay) and `examples/hub` (the Device Data Hub).
 
-## Releasing
+## Releasing (you decide, the agent does)
 
 The template brings two GitHub workflows:
 
 - **build** runs on every push: tests, the build in the container, and the package as an artifact. Push a tag `v1.2.0` that equals the version in `Cargo.toml` and it also makes a release that holds the `.eap` file.
 - **pages** publishes a small website for the app: what it is, how to install it, and what each user level can do, read from the app's own route table. Pictures you put into `site/` are shown on it.
 
-## Working with an AI agent
+## Rules of the platform an agent must keep
 
-The kit is written to be used by agents as well as by people.
-
-- A project from the template has `AGENTS.md` and `CLAUDE.md`: how the project is laid out, how to add a route or a page, and what must never be done.
-- [`docs/llms.txt`](../docs/llms.txt) is the short description of the whole kit, and [`docs/components.json`](../docs/components.json) holds the exact attributes, properties, methods, events and routes of every tag. Both are generated from the source, so they are never out of date.
-- The [reference](../reference/) records what is known about the platform, each fact with its source. Its [pitfalls](../reference/pitfalls.html) page is the shortest way to avoid the known traps.
-
-## Rules of the platform worth knowing
-
-- **Nothing from outside.** A camera is often on a network without internet. The kit loads no fonts, scripts or pictures from elsewhere, and your app should not either.
+- **Nothing from outside.** A camera is often on a network without internet. The kit loads no fonts, scripts or pictures from elsewhere, and the app must not either.
 - **No caching.** After an update the browser must not show old pages. The kit's server and `get()` see to it.
-- **No inline scripts or styles.** The camera's content security policy forbids them.
+- **No inline scripts.** The camera's content security policy forbids them.
 - **Libraries are opened at run time.** The app starts on every device and says what is missing, instead of failing to load.
 - **A request that changes something must come from the app's own page.** The kit's server refuses others.
+- **Secrets stay out.** `camera.env` is never opened, printed or committed; no address, serial number or user name of a camera goes into a file.
 
 More of this, with the reasons: [platform](../reference/platform.html) and [pitfalls](../reference/pitfalls.html) in the reference.
+
+## When something does not work or is missing
+
+The kit is meant to be complete enough that an agent never has to work around it. When it is not, the fix belongs in the kit, where the next project gets it too:
+
+1. The agent says what failed, with the exact message, the device model and its AXIS OS.
+2. It fixes or adds it in the kit (in a project that is the submodule `acapkit/`, on a branch), and runs the kit's checks: `node tools/acap.mjs check`, `docs`, `uicheck` and `cargo test --workspace`.
+3. With your yes it opens a pull request at [github.com/Cacsjep/acapkit]({{repo}}). If it cannot fix it, it opens an issue with the same facts.
+4. Until the pull request is merged the project's submodule may point to that branch.
+
+This holds for a component that lacks a state, a crate that lacks a function, a tool that fails, and a sentence in the reference that turned out wrong on a device.

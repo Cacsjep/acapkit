@@ -77,6 +77,9 @@ pub struct App {
     overlay: bool,
     groups: Vec<String>,
     params: Vec<(String, String, String)>,
+    data_hub: bool,
+    /// Topic, the apps that may read it.
+    data_hub_topics: Vec<(String, Vec<String>)>,
 }
 
 /// `{"error": "<sentence>"}` with a status. The sentence is shown to the user as it is.
@@ -97,7 +100,7 @@ pub fn document(body: impl Into<Vec<u8>>) -> Answer {
 impl App {
     /// `name` is the app's name in the manifest (`appName`): the part of the address after `/local/`.
     pub fn new(name: &str, version: &str, port: u16) -> App {
-        App { name: name.into(), version: version.into(), port, pages: None, routes: Vec::new(), dbus: Vec::new(), overlay: false, groups: Vec::new(), params: Vec::new() }
+        App { name: name.into(), version: version.into(), port, pages: None, routes: Vec::new(), dbus: Vec::new(), overlay: false, groups: Vec::new(), params: Vec::new(), data_hub: false, data_hub_topics: Vec::new() }
     }
 
     /// A D-Bus method of the camera the app calls. The build lists it in the manifest
@@ -125,6 +128,27 @@ impl App {
     pub fn param(mut self, name: &str, default: &str, kind: &str) -> App {
         assert!(!self.params.iter().any(|(n, _, _)| n == name), "the parameter {name} is declared twice");
         self.params.push((name.to_string(), default.to_string(), kind.to_string()));
+        self
+    }
+
+    /// The app uses the Device Data Hub (`acapkit-datahub`). The build writes it into the manifest
+    /// (`resources.deviceDataHub.enabled`); without that the hub refuses the connection. It needs
+    /// AXIS OS 12.11, and the build stops when `minOs` in acap.json is lower.
+    pub fn data_hub(mut self) -> App {
+        self.data_hub = true;
+        self
+    }
+
+    /// A topic of the app's own in the Device Data Hub, and the other apps that may read it, by
+    /// their app names. The build writes the access list into the manifest: this app may do
+    /// everything with the topic, each reader may read it. The name starts with a domain turned
+    /// round that is yours, such as `com.example.myapp.state.v1`; `com.axis` and the wildcards `+`
+    /// and `#` are refused by the device.
+    pub fn data_hub_topic(mut self, topic: &str, readers: &[&str]) -> App {
+        assert!(topic.split('.').filter(|s| !s.is_empty()).count() >= 3 && !topic.starts_with("com.axis.") && !topic.contains(['+', '#']), "the topic {topic} needs a name such as com.example.myapp.state.v1");
+        assert!(!self.data_hub_topics.iter().any(|(t, _)| t == topic), "the topic {topic} is declared twice");
+        self.data_hub = true;
+        self.data_hub_topics.push((topic.to_string(), readers.iter().map(|r| r.to_string()).collect()));
         self
     }
 
@@ -202,7 +226,8 @@ impl App {
             .map(|r| format!("{{\"method\":{},\"path\":{},\"level\":{},\"about\":{}}}", json::string(r.method), json::string(&format!("api/{}/{}", r.level.segment(), r.path.join("/"))), json::string(r.level.access()), json::string(&r.about)))
             .collect();
         let params: Vec<String> = self.params.iter().map(|(name, default, kind)| format!("{{\"name\":{},\"default\":{},\"type\":{}}}", json::string(name), json::string(default), json::string(kind))).collect();
-        format!("{{\"name\":{},\"version\":{},\"port\":{},\"reverseProxy\":[{}],\"dbus\":{},\"overlay\":{},\"groups\":{},\"params\":[{}],\"routes\":[{}]}}", json::string(&self.name), json::string(&self.version), self.port, proxy.join(","), json::strings(&self.dbus), self.overlay, json::strings(&self.groups), params.join(","), routes.join(","))
+        let topics: Vec<String> = self.data_hub_topics.iter().map(|(topic, readers)| format!("{{\"topic\":{},\"readers\":{}}}", json::string(topic), json::strings(readers))).collect();
+        format!("{{\"name\":{},\"version\":{},\"port\":{},\"reverseProxy\":[{}],\"dbus\":{},\"overlay\":{},\"groups\":{},\"params\":[{}],\"dataHub\":{},\"dataHubTopics\":[{}],\"routes\":[{}]}}", json::string(&self.name), json::string(&self.version), self.port, proxy.join(","), json::strings(&self.dbus), self.overlay, json::strings(&self.groups), params.join(","), self.data_hub, topics.join(","), routes.join(","))
     }
 
     /// Answers one request. The camera forwards the full path, so `/local/<app>/` is taken off first.

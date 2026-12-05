@@ -1,0 +1,10 @@
+[package]
+name = "acapkit-datahub"
+description = "The Device Data Hub of AXIS OS: topics that apps and the device write to and read from, such as the scene metadata."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+acapkit-dl.workspace = true
+acapkit-json.workspace = true

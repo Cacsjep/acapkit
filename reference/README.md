@@ -26,6 +26,8 @@ copy of the vendor's documentation.
 | [video.md](video.md) | Live video in a browser, NAVE's player and relay, VDO capture inside the app, view areas, measured delay and load |
 | [overlay.md](overlay.md) | axoverlay, cairo, the GPU path, redraw models, measured costs and limits, the camera's own overlay API |
 | [vapix-inside-app.md](vapix-inside-app.md) | Calling the camera's API from an app: the service account from D-Bus, the local address, and a catalogue of endpoints with requests |
+| [datahub.md](datahub.md) | The Device Data Hub: what an app needs, topic names and definitions, the topics of the device with their data, writing, reading, every error, all measured on a camera |
+| [compatibility.md](compatibility.md) | Per crate and component: the library on the device, the manifest entry and the call that writes it, the lowest AXIS OS, what was tried |
 | [storage-and-params.md](storage-and-params.md) | `localdata`, safe writes, axparameter, SD card and network share, limits |
 | [http-api-conventions.md](http-api-conventions.md) | The conventions the apps share for their own API: routes, error shape, server-sent events, upload in pieces |
 | [ui-patterns.md](ui-patterns.md) | The design in short (tokens, notches) and UI lessons: testing with real mouse events, fake data, tooltips, confirm |

@@ -88,6 +88,19 @@ function manifest(c, described) {
     resources.linux.user ||= {};
     resources.linux.user.groups = [...new Set([...(resources.linux.user.groups || []), ...described.groups])];
   }
+  if (described.dataHub) {
+    // The Device Data Hub came with AXIS OS 12.11 (manifest schema 2.2.0).
+    const [major, minor] = String(c.minOs).split('.').map(Number);
+    if (major < 12 || (major === 12 && (minor || 0) < 11)) throw new Error(`the app uses the Device Data Hub, which needs AXIS OS 12.11: set "minOs" in acap.json to 12.11 or later (it is ${c.minOs})`);
+    resources.deviceDataHub ||= {};
+    resources.deviceDataHub.enabled = true;
+    // The app may do everything with a topic of its own, the readers it names may read it.
+    const list = (described.dataHubTopics || []).flatMap((t) => [
+      { topics: [t.topic], usernames: [`acap-${c.name}`], operations: ['all'] },
+      ...(t.readers.length ? [{ topics: [t.topic], usernames: t.readers.map((r) => `acap-${r}`), operations: ['read'] }] : []),
+    ]);
+    if (list.length) resources.deviceDataHub.accessControlList = [...(resources.deviceDataHub.accessControlList || []), ...list];
+  }
   return {
     schemaVersion: '2.2.0',
     ...(Object.keys(resources).length ? { resources } : {}),

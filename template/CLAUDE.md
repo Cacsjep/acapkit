@@ -4,7 +4,8 @@ __ABOUT__
 
 An app for Axis cameras, built with acapkit. The kit is the submodule `acapkit/`: design, web
 components, Rust crates and the one tool. Do what the kit already does with the kit; do not
-copy its code into this project and do not edit files under `acapkit/`.
+copy its code into this project, and do not change files under `acapkit/` for this app alone:
+what the kit lacks goes to the kit as a pull request (see the end of this file).
 
 ## Read first
 
@@ -13,6 +14,9 @@ copy its code into this project and do not edit files under `acapkit/`.
   methods, events and routes. Generated, always current.
 - `acapkit/reference/README.md`: what is known about the camera platform, with sources. Look
   there before trying something out on a camera.
+- `acapkit/reference/compatibility.md`: what each crate and component needs from the device:
+  the library, the manifest entry, the lowest AXIS OS, and what was tried. Read it before
+  adding a crate, and raise `minOs` in `acap.json` when a part needs a newer AXIS OS.
 
 ## Layout
 
@@ -79,6 +83,18 @@ node acapkit/tools/acap.mjs site .                         the website into buil
   Places and sizes are fractions of the picture, so a layer is at the same place in every stream.
   `handle.redraw()` after its content changed, `handle.place(x, y)` to move it, `handle.show(false)`
   to hide it. Add `.overlay()` to the `App`, and the crate to `Cargo.toml` like the others.
+- The Device Data Hub (scene metadata such as object tracks, the device's processor and memory
+  load, or a channel between two apps): `acapkit-datahub`. It needs AXIS OS 12.11: set
+  `"minOs": "12.11"` in `acap.json`. Reading a topic of the device: `.data_hub()` on the `App`,
+  then `let hub = Hub::connect("__NAME__")?; let reader = hub.subscriber("tracks")?;
+  reader.on_data(|sample| ..); reader.subscribe(&Subscription::to("com.axis.scene.object_track.v1"))?;`.
+  A listener runs on a thread of the library: copy the sample and return. A topic of the app's
+  own: `.data_hub_topic("com.example.__NAME__.state.v1", &[])` on the `App` (the device allows
+  exactly the topics the manifest names), `hub.ensure(&Topic::new(name, "What it holds"))?`,
+  `let writer = hub.writer("state", name)?; writer.write(None, "{\"people\":3}", None)?`. Data
+  is always a JSON object. On a PC use `Hub::stand_in(..)` when `connect` fails and put the
+  reason into `info`. Topics of the device, definitions and errors:
+  `acapkit/reference/datahub.md`; a whole app: `acapkit/examples/hub`.
 - The app's log on a page: `<ak-log app="__NAME__">`. The app writes with `eprintln!`; only an
   administrator may read it.
 - Live video: `<ak-live resolutions="camera" codecs="camera">` asks the camera which sizes and
@@ -102,7 +118,10 @@ node acapkit/tools/acap.mjs site .                         the website into buil
   `<span class="cut start"><span class="go">icon</span></span>` and the same with `cut end`.
   A caption is `.cap`; with a round add button beside it, `.caprow` holding `.cap` and
   `button.round`. Never put a bare field, a card with a border, or a line between rows on a
-  pane. The gallery's Design page shows all of it.
+  pane. A state is `<span class="badge on">Running</span>` (`on`, `warn`, `bad`): as the last
+  child of a row it becomes a pocket in that tone. If the pockets are too faint for the place
+  the app is used in, put `contrast="strong"` or `"high"` on `<html>`. The gallery's Design
+  page shows all of it.
 - A button is `<button class="pill">`. Every control gets a `label` for screen readers.
 - A view that has nothing to show holds an `<ak-empty>`: nothing there, being read, failed, or
   not allowed. Something that deletes asks first: `data-confirm` or `confirmDialog()`.
@@ -111,6 +130,22 @@ node acapkit/tools/acap.mjs site .                         the website into buil
 - A camera library is opened at run time with `acapkit-dl`, never linked. The build fails when
   the binary needs a library that not every camera has.
 - An error is a sentence a user can read: `error(400, "The name is missing")`.
+
+## When the kit does not work or lacks something
+
+A component without a state you need, a crate without a function, a tool that fails, a sentence
+in the docs or the reference that is wrong on your device:
+
+1. Do not work around it in this project and do not copy kit code here.
+2. Tell the owner what failed: the exact message, the device model and its AXIS OS.
+3. Fix or add it in `acapkit/` on a branch. Run there `node tools/acap.mjs check`,
+   `node tools/acap.mjs docs`, `node tools/acap.mjs uicheck` and `cargo test --workspace`.
+4. Create a pull request at https://github.com/Cacsjep/acapkit with `gh pr create` (without
+   write access `gh repo fork` first): what failed, what changed, how it was tried. A pull
+   request is public: ask the owner first, and put no address, serial number, user name or
+   password into it.
+5. If you cannot fix it, open an issue there with the same facts.
+6. Until it is merged, this project's submodule may point to that branch.
 
 ## Releasing
 

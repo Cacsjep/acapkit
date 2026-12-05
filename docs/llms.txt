@@ -539,5 +539,44 @@ From `ui/kit.js`, besides the tags:
 - `data-confirm="Really delete?"` on a button: it must be pressed twice; the first press shows the question on it.
 - `openPopup(panel, anchor, options)`: places a panel beside an element, above everything.
 - `icon(name)`: an icon as an SVG string.
-- Classes of the design stylesheet: `screen`, `pane`, `surface`, `notch` (tl, tr, bl, br, tc, bc), `pill` (primary, danger, icon, small, tiny), `group`, `row`, `cap`, `hint`, `badge` (on, warn, bad), `in`, `pop`, `stagger`.
-- `density="default|comfortable|compact"` and `motion="off"` on any element apply to everything inside.
+- Classes of the design stylesheet: `screen`, `pane`, `surface`, `notch` (tl, tr, bl, br, tc, bc), `pill` (primary, danger, icon, small, tiny), `group`, `row`, `cap`, `hint`, `badge` (on, warn, bad: a state as a tone, and a pocket of its own as the last thing in a row), `in`, `pop`, `stagger`.
+- `density="default|comfortable|compact"`, `contrast="default|strong|high"` (how far a strip stands off from its pocket in the dark theme) and `motion="off"` on any element apply to everything inside.
+
+## Rust crates
+
+Each is added to Cargo.toml as `acapkit-<name> = { path = "acapkit/crates/acapkit-<name>" }`. What a crate needs from the manifest is one call on the `App`; the build writes the entry.
+
+- `acapkit-assets`: For build.rs: puts the built pages into the binary.
+- `acapkit-axo`: Overlays in the camera's video: layers placed as fractions of the picture, drawn with cairo, on every stream. Needs: `.overlay()` on the App.
+- `acapkit-cairo`: Drawing with the camera's cairo: shapes and text into a picture of pixels, for overlays.
+- `acapkit-data`: What an app keeps: files in its data folder written safely, settings with a form, and files the user brings.
+- `acapkit-datahub`: The Device Data Hub of AXIS OS: topics that apps and the device write to and read from, such as the scene metadata. Needs: AXIS OS 12.11 (`"minOs": "12.11"`), and `.data_hub()` or `.data_hub_topic(name, readers)` on the App.
+- `acapkit-dl`: Opens camera libraries at run time, never linked.
+- `acapkit-event`: The camera's events: the list for the event picker.
+- `acapkit-glib`: The one GLib main loop, and what GLib-based camera libraries hand back.
+- `acapkit-http`: The local HTTP server of a camera app: routes with user levels, pages, no caching.
+- `acapkit-json`: JSON text written by hand.
+- `acapkit-param`: The camera's parameters: the app's own and any other of the device, read, set, added, removed, listed and watched. Needs: `.param(name, default, type)` on the App for parameters made at install; nothing to read and set.
+- `acapkit-storage`: The camera's SD card and network share: whether it can be used, the app's folder on it, and how much room there is. Needs: `.group("storage")` on the App.
+- `acapkit-sys`: What the system tells: load, memory, disk space, and the request to stop.
+- `acapkit-vapix`: The camera's own HTTP API from inside an app, with the service account from D-Bus. Needs: `.dbus(acapkit_vapix::DBUS_METHOD)` on the App.
+- `acapkit-vdo`: What the camera's video system knows: the streams that run and the sizes of a channel.
+
+## What the device and the manifest must have
+
+Read reference/compatibility.md before adding a crate: per crate the library on the device, the manifest entry, the lowest AXIS OS and what was tried on a camera.
+- Packages are aarch64 only. The manifest has schema 2.2.0 and is written by the build from acap.json and the `App`. Never write it by hand.
+- `minOs` in acap.json is the lowest AXIS OS the app installs on. Everything was tried on AXIS OS 12.11 only.
+- A library of the device is opened at run time. When it is missing the app still starts; put the reason into `App::info(missing)` and `<ak-status>` shows it.
+- The Device Data Hub (`acapkit-datahub`) needs AXIS OS 12.11: reference/datahub.md has the manifest, the topic definition, the topics of the device and every error.
+- Example apps: examples/events (video, events, settings, parameters, files, overlay) and examples/hub (Device Data Hub).
+
+## When something does not work or is missing
+
+This holds for a component, a crate, a tool, the template, and a sentence in these docs or in reference/ that turned out wrong.
+- Do not work around it inside the app, and do not copy kit code into the app. Fix or add it in the kit, so that the next project has it.
+- Say to the user what failed: the exact message, the device model and its AXIS OS.
+- In a project the kit is the submodule acapkit/. Make a branch there, change it, and run `node tools/acap.mjs check`, `node tools/acap.mjs docs`, `node tools/acap.mjs uicheck` and `cargo test --workspace`.
+- Then create a pull request at https://github.com/Cacsjep/acapkit (`gh pr create`; without write access `gh repo fork` first). Say in it what failed, what was changed and how it was tried. A pull request is public: ask the user before opening it, and put no address, serial number, user name or password into it.
+- If you cannot fix it, open an issue there with the same facts.
+- Until it is merged, the project may point its submodule to the branch.

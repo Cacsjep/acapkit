@@ -1,0 +1,80 @@
+# Compatibility: what each part needs from the device and the manifest
+
+One table for an agent that has to answer "will this run on that camera, and what must the manifest
+say". Read it before adding a crate to an app.
+
+How to read it:
+
+- **Tried on** is the only column that is measured. Everything was tried on one device: AXIS
+  P3265-V (ARTPEC-8, 64-bit ARM), AXIS OS 12.11.147. Nothing was tried on an older OS, on AXIS OS
+  13, on another chip or on 32-bit ARM.
+- **Needs at least** is what Axis documents or what the manifest forces. Where it says "not known"
+  the library is older than every device the kit targets, and no lower bound was looked up.
+- **The kit writes** names the `App` call that makes the build put the entry into `manifest.json`.
+  Never write the manifest by hand.
+
+## 1. The app as a whole
+
+| Fact | Value |
+| --- | --- |
+| Architecture | `aarch64` only. The build makes one package, `*_aarch64.eap`. No armv7hf |
+| Manifest schema | `2.2.0`, written by the build. Axis ties schema 2.0.0 to AXIS OS 12.10 and 2.2.0 to 12.11 |
+| `compatibleOsVersions` | `[{ "min": <minOs from acap.json>, "max": "99" }]`. The device refuses to install the app on an OS below `min` |
+| Lowest `minOs` the kit's own apps use | `12.0` (`examples/events`, the template). Installing a schema 2.2.0 manifest on an OS before 12.11 is **not tried**; cameravms ships that way |
+| `examples/hub` | `minOs` 12.11, because of the Device Data Hub |
+| AXIS OS 13 | **not tried**. Axis: AXIS OS 13 requires a schema 2 manifest (the kit has it) and no longer has the Message Broker |
+| Libraries of the device | opened at run time (`acapkit-dl`), never linked. A missing one does not stop the app: the part says why in `api/view/info`, and `ak-status` shows it |
+| Signed package | not made. `deploy` switches "allow unsigned apps" on. On AXIS OS 12 that setting exists; a device that refuses unsigned apps needs a package signed by Axis |
+| Web page | served by the app behind the camera's reverse proxy at `/local/<appName>/`; no inline scripts, nothing from another host (`platform.md`) |
+
+## 2. Crate by crate
+
+| Crate | Library on the device | Manifest entry | The kit writes it with | Needs at least | Tried on |
+| --- | --- | --- | --- | --- | --- |
+| `acapkit-http` | none | `acapPackageConf.configuration.reverseProxy`, one entry per user level; `settingPage` | the route table itself (`.get`, `.post`, ..) | reverse proxy in the manifest: AXIS OS 11.x, exact version not known | 12.11 |
+| `acapkit-data` | none | none. Files go to `localdata/` of the app | | any | 12.11 |
+| `acapkit-json`, `acapkit-sys`, `acapkit-assets`, `acapkit-dl` | none | none | | any | 12.11 |
+| `acapkit-glib` | `libglib-2.0.so.0` | none | | not known | 12.11 |
+| `acapkit-vapix` | `libgio-2.0.so.0` | `resources.dbus.requiredMethods`: `com.axis.HTTPConf1.VAPIXServiceAccounts1.GetCredentials` | `.dbus(acapkit_vapix::DBUS_METHOD)` | VAPIX service account for apps: AXIS OS 11.x, exact version not known | 12.11 |
+| `acapkit-event` | `libaxevent.so.1`, `libglib-2.0.so.0` | none for declaring, sending and subscribing. Listing the camera's events goes through `acapkit-vapix` and needs its entry | | not known | 12.11 |
+| `acapkit-param` | `libaxparameter.so.1` | none to use it. `acapPackageConf.configuration.paramConfig` to have parameters made at install | `.param(name, default, type)` | not known | 12.11 |
+| `acapkit-storage` | `libaxstorage.so.1`, `libglib-2.0.so.0` | `resources.linux.user.groups`: `storage` | `.group("storage")` | not known | 12.11, SD card. Network share **not tried** |
+| `acapkit-vdo` | `libvdostream.so.1`, `libglib-2.0.so.0`, `libgobject-2.0.so.0` | none | | not known | 12.11 |
+| `acapkit-axo` | `libaxoverlay2.so.2` | `resources.overlay.enabled: true` | `.overlay()` | Axoverlay 2: signatures from SDK 12.11.0; whether an older OS has `.so.2` is not known | 12.11 |
+| `acapkit-cairo` | `libcairo.so.2` | none | | not known | 12.11 |
+| `acapkit-datahub` | `libdevice-data-hub-client-c.so.0` | `resources.deviceDataHub.enabled: true`; for a topic of its own an `accessControlList` entry | `.data_hub()`, `.data_hub_topic(name, readers)` | **AXIS OS 12.11**, manifest schema 2.2.0; ARTPEC-7, -8, -9, Ambarella CV25, CV75 (Axis) | 12.11 |
+
+Notes:
+
+- `acapkit-param`: the library lets an app read only some groups of the device (`root.Brand`,
+  `root.Properties`, a few more) and set none. `Params::through(vapix)` sends the others through
+  `param.cgi`, which then needs the `acapkit-vapix` entry. Measured values: `storage-and-params.md`
+  section 5.1.
+- `acapkit-vapix`: requests go to the device's local address with the service account. What a
+  request may do is what the service account may do; no user password is involved.
+- `acapkit-datahub`: every fact, the topics of the device and the errors: `datahub.md`.
+
+## 3. Web components
+
+| Component | Talks to | Needs |
+| --- | --- | --- |
+| `ak-live` | the camera's own video over WebSocket (`rtsp-over-websocket`) | a logged-in user of the camera, viewer or above. H.264 tried; H.265, sound, Firefox and Safari **not tried** |
+| `ak-ptz` | `/axis-cgi/com/ptz.cgi` | a device with PTZ and an operator. On the dev camera (no PTZ) it shows "none"; movement on a real PTZ device is **not tried** |
+| `ak-log` | `/axis-cgi/admin/systemlog.cgi` | an administrator |
+| `ak-event-picker`, `ak-event-log` | the app (`acapkit-event` routes) | an operator |
+| `ak-params` | the app (`acapkit-data` or `acapkit-param` routes) | a viewer to read, an administrator to change |
+| `ak-files` | the app (`acapkit-data` file routes) | a viewer to read, an administrator to change |
+| `ak-status` | the app (`api/view/info`) and the camera's own device information | an operator for all of it |
+| everything else | nothing | a browser with custom elements; tried in Chromium (Edge) only |
+
+## 4. User levels
+
+A route's level is part of its address (`api/view/..`, `api/op/..`, `api/admin/..`) and is checked
+by the camera, not by the app: the build writes one reverse proxy entry per level with `access`
+`viewer`, `operator` or `admin`. Tried on 12.11 with a user of each level.
+
+## 5. When this table is wrong or does not say
+
+Try it on a device, then change this file in the same commit as the code. If the kit itself is
+what does not work or lacks something, open a pull request at
+https://github.com/Cacsjep/acapkit (see `CLAUDE.md`, "When something does not work or is missing").

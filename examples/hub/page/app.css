@@ -1,0 +1,4 @@
+main { max-width: 720px; margin: 0 auto; }
+#definition { margin-top: 10px; white-space: pre-wrap; overflow-wrap: anywhere; }
+#text { width: 240px; }
+.row .sub.data { white-space: pre-wrap; overflow-wrap: anywhere; }

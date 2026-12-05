@@ -27,6 +27,8 @@ jobs:
         run: node tools/acap.mjs uicheck
       - name: Example app (build image, tests, cross-build, package)
         run: node tools/acap.mjs build examples/events
+      - name: Example app for the Device Data Hub
+        run: node tools/acap.mjs build examples/hub
       - uses: actions/upload-artifact@v4
         with:
           name: eap

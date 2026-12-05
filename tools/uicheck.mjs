@@ -109,6 +109,15 @@ ${complaints}`); }
     check(await ev(`['default', 'comfortable', 'compact'].map((d) => document.querySelector('[data-density=' + d + '] .pill.primary').offsetHeight + '/' + document.querySelector('[data-density=' + d + '] .row').offsetHeight).join() === '44/48,40/42,32/34'`), 'the three densities give three heights of controls and rows');
     check(await ev(`getComputedStyle(document.querySelector('#motion .row')).animationName === 'ak-in' && getComputedStyle(document.documentElement).getPropertyValue('--t2').trim() === '200ms'`), 'things that appear are animated with the motion tokens');
     check(await ev(`(() => { const b = document.createElement('div'); b.setAttribute('motion', 'off'); document.body.append(b); const t = getComputedStyle(b).getPropertyValue('--t2').trim(); b.remove(); return t === '0.01ms'; })()`), 'motion="off" takes the motion away');
+    // A state is a tone: no dot, and at the end of a strip the badge is a pocket in that tone.
+    check(await ev(`(() => { const [plain, on, warn, bad] = [...document.querySelectorAll('#badges .badge')]; const bg = (e) => getComputedStyle(e).backgroundColor; const ink = (e) => getComputedStyle(e).color; return getComputedStyle(on, '::before').content === 'none' && new Set([bg(plain), bg(on), bg(warn), bg(bad)]).size === 4 && new Set([ink(on), ink(warn), ink(bad)]).size === 3 && ink(on) !== ink(plain) && plain.offsetHeight === 28; })()`), 'a badge says its state with a tone: fill and words in the colour, no dot');
+    check(await ev(`(() => { const rows = [...document.querySelectorAll('#badgerows .row')]; const panel = getComputedStyle(rows[0].closest('.surface')).backgroundColor; return rows.every((r) => { const b = r.lastElementChild; const box = b.getBoundingClientRect(); const of = r.getBoundingClientRect(); const cs = getComputedStyle(b); return Math.round(box.right) === Math.round(of.right) && Math.round(box.height) === Math.round(of.height) && cs.borderTopLeftRadius === '24px' && cs.borderTopRightRadius === '0px'; }) && getComputedStyle(rows[3].lastElementChild).backgroundColor === panel && getComputedStyle(rows[0].lastElementChild).backgroundColor !== panel; })()`), 'at the end of a strip a badge is a pocket of its own: full height, rounded where it meets the strip, plain without a tone');
+    check(await ev(`(() => { const of = (c, sel) => getComputedStyle(document.querySelector('[data-contrast=' + c + '] ' + sel)).backgroundColor; const panel = getComputedStyle(document.querySelector('[data-contrast=default]').closest('.surface')).backgroundColor; return ['default', 'strong', 'high'].map((c) => of(c, '.row')).join('|') === 'rgb(12, 12, 12)|rgb(22, 22, 24)|rgb(30, 30, 33)' && ['default', 'strong', 'high'].every((c) => of(c, '.row > ak-select') === panel && of(c, '.cut.end') === panel) && of('high', '.go') === 'rgb(45, 45, 50)'; })()`), 'contrast="strong" and "high" lift the strips and the faces; the pocket keeps the colour of the surface');
+    await ev(`document.getElementById('badges').scrollIntoView({ block: 'start' })`);
+    await shot('design-badges');
+    await ev(`document.querySelector('[data-contrast]').scrollIntoView({ block: 'center' })`);
+    await shot('design-contrast');
+    await ev(`document.querySelector('.scroll').scrollTop = 0`);
     await shot('design-dark');
     // The concept: a control at the end of a strip lies in a pocket that is cut into the strip.
     await ev(`document.querySelector('.caprow').scrollIntoView({ block: 'start' })`);
@@ -127,6 +136,9 @@ ${complaints}`); }
     await shot('design-light');
     await ev(`document.querySelector('.caprow').scrollIntoView({ block: 'start' })`);
     await shot('design-rows-light');
+    check(await ev(`['default', 'strong', 'high'].every((c) => getComputedStyle(document.querySelector('[data-contrast=' + c + '] .row')).backgroundColor === 'rgb(255, 255, 255)')`), 'in the light theme the contrast attribute changes nothing');
+    await ev(`document.getElementById('badges').scrollIntoView({ block: 'start' })`);
+    await shot('design-badges-light');
     await ev(`document.querySelector('.scroll').scrollTop = 0`);
     await click(`document.getElementById('theme')`);
 
@@ -933,14 +945,14 @@ ${complaints}`); }
     await send('Page.navigate', { url: site + 'guide/index.html' });
     await until(`document.readyState === 'complete' && document.querySelectorAll('#side a').length >= 10 && !!document.querySelector('#side [aria-current]')`, 'the guide');
     const gdead = await ev(`Promise.all([...new Set([...document.querySelectorAll('main a[href]')].map((a) => a.href).filter((h) => h.startsWith(location.origin)).map((h) => h.split('#')[0]))].map((h) => fetch(h.endsWith('/') ? h + 'index.html' : h).then((r) => (r.ok ? '' : h), () => h))).then((l) => l.filter(Boolean).join(', '))`);
-    check(gdead === '' && await ev(`document.querySelectorAll('main pre').length >= 6 && document.querySelectorAll('main table').length === 2 && document.querySelector('.sitenav [aria-current]').textContent === 'Guide' && [...document.querySelectorAll('#side a')].every((a) => !!document.getElementById(a.getAttribute('href').slice(1)))`), 'the guide has its parts at the left, code and tables, and no dead link' + (gdead ? ': ' + gdead : ''));
+    check(gdead === '' && await ev(`document.querySelectorAll('main pre').length >= 6 && document.querySelectorAll('main table').length === 3 && [...document.querySelectorAll('main h2')].some((h) => h.textContent.includes('hand it to your agent')) && [...document.querySelectorAll('main h2')].some((h) => h.textContent.includes('does not work or is missing')) && document.querySelector('.sitenav [aria-current]').textContent === 'Guide' && [...document.querySelectorAll('#side a')].every((a) => !!document.getElementById(a.getAttribute('href').slice(1)))`), 'the guide starts with the agent, has its parts at the left, code and tables, says what to do when the kit lacks something, and has no dead link' + (gdead ? ': ' + gdead : ''));
     await shot('site-guide');
     await send('Page.navigate', { url: site + 'crates/index.html' });
     await until(`document.readyState === 'complete' && document.querySelectorAll('.crates .row').length >= 13`, 'the crates');
     check(await ev(`document.querySelectorAll('.crates').length === 4 && !document.body.textContent.includes('{{')`), 'the Rust page lists every crate in four groups');
     await shot('site-rust');
     await send('Page.navigate', { url: site + 'reference/pitfalls.html' });
-    await until(`document.readyState === 'complete' && document.querySelectorAll('#side a').length === 13`, 'the reference');
+    await until(`document.readyState === 'complete' && document.querySelectorAll('#side a').length === 15`, 'the reference');
     const rdead = await ev(`Promise.all([...new Set([...document.querySelectorAll('a[href]')].map((a) => a.getAttribute('href')).filter((h) => !h.includes(':') && !h.startsWith('#') && !h.startsWith('.')).map((h) => h.split('#')[0]))].map((h) => fetch(h).then((r) => (r.ok ? '' : h), () => h))).then((l) => l.filter(Boolean).join(', '))`);
     check(rdead === '' && await ev(`document.querySelector('#side [aria-current]').textContent.length > 3 && !!document.querySelector('main h1') && document.querySelectorAll('main table, main li').length > 5`), 'a reference page is drawn from its text, with the other pages at the left' + (rdead ? ': dead ' + rdead : ''));
     await shot('site-reference');

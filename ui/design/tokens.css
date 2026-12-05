@@ -29,6 +29,14 @@
   [density='default'] { --ctl: 44px; --ctl-s: 36px; --ctl-xs: 28px; --row: 48px; --ctl-pad: 20px; }
   [density='comfortable'] { --ctl: 40px; --ctl-s: 32px; --ctl-xs: 26px; --row: 42px; --ctl-pad: 18px; }
   [density='compact'] { --ctl: 32px; --ctl-s: 28px; --ctl-xs: 24px; --row: 34px; --ctl-pad: 14px; }
+  /* Contrast: how far a strip stands off from the pocket cut into it. In the dark theme the step
+     is faint by default. contrast="strong" or "high" on any element lifts the strips and the
+     faces of the controls inside it; the pocket keeps the colour of the surface. The light theme
+     has a clear step as it is and stays the same. */
+  [contrast='default'] { --label: #0c0c0c; --strip: #0c0c0c; --strip-hover: #141416; --field: #141416; --group: #141416; --group-hover: #1c1c1f; }
+  [contrast='strong'] { --label: #161618; --strip: #161618; --strip-hover: #1e1e21; --field: #222226; --group: #222226; --group-hover: #2b2b30; }
+  [contrast='high'] { --label: #1e1e21; --strip: #1e1e21; --strip-hover: #27272b; --field: #2d2d32; --group: #2d2d32; --group-hover: #38383e; }
+  :root[data-theme='light'][contrast], :root[data-theme='light'] [contrast] { --label: #fff; --strip: #fff; --strip-hover: #f0f0f4; --field: #fff; --group: #fff; --group-hover: #f0f0f4; }
   /* A user who asked the system for less motion gets none, and so does motion="off" on any element. */
   [motion='off'] { --t1: 0.01ms; --t2: 0.01ms; --t3: 0.01ms; }
   @media (prefers-reduced-motion: reduce) {
