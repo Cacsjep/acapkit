@@ -243,6 +243,9 @@ web component, plus the keys of an event.
   name, group or topic; events listed by group; arrow keys, Enter, Escape; focus stays inside.
 - Opening reads the camera's events again, because an app started since the last read brings its
   own. Until the answer is there, the earlier list is shown.
+- Events the camera marks as application data (8 of 54 on the dev camera, for example relays and
+  outputs) are listed like every other event, without a special mark (owner's decision, December
+  2026). The list still reports the flag as `application` for code that wants it.
 - Sending an event (`acapkit-event`): the app gives the key and value set for each send, and the
   kit sends exactly that set. Whether a send carries all keys or only some depends on the event
   and is the app's choice per call (owner's decision, December 2026).
