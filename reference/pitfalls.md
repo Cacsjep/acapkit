@@ -14,7 +14,7 @@ Detail on each topic is in the other files of this reference: `platform.md`, `ma
 
 ### 1.1 Inline scripts do not run
 - Symptom: a `script` element with code in the page does nothing on the camera.
-- Cause: the camera's Content-Security-Policy is `script-src 'self'`.
+- Cause: the camera's Content-Security-Policy has `script-src 'self'` (full text, measured: platform.md section 2).
 - Fix: every script is a file, also the small one that sets the theme before the first paint. No
   `eval` either: microapp reads values out of script text with a reader of its own.
 - Source: microapp/CLAUDE.md:136-137, microapp/CLAUDE.md:171-173, microapp/ui/index.html:11-12,

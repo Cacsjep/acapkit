@@ -76,7 +76,7 @@ async function check() {
       if (f.endsWith('.html')) {
         if (/<script(?![^>]*\ssrc=)[^>]*>/i.test(line)) problems.push(`${at}: an inline script`);
         if (/\son[a-z]+\s*=/i.test(line)) problems.push(`${at}: an inline event attribute`);
-        if (/\sstyle\s*=/i.test(line) || /<style[\s>]/i.test(line)) problems.push(`${at}: an inline style (the camera forbids it)`);
+        if (/\sstyle\s*=/i.test(line) || /<style[\s>]/i.test(line)) problems.push(`${at}: an inline style (the kit keeps styles in stylesheets)`);
       }
     });
   }

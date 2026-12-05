@@ -55,14 +55,38 @@ What that forces:
   same host, so it passes `connect-src 'self'` (microapp/ui/src/live.js:18). NAVE reaches other
   cameras through its own relay under `ws/op/` for the same reason (cameravms/src/api/real.ts:105-111).
 
-Observation that does not fit the rule: every `redirect.html` in the package's `html/` folder has an
-inline `script` element and is in use (video_acap/app/html/redirect.html:30-55,
-cameravms/backend/html/redirect.html:31-55). So either the policy is not applied to files of the
-package's `html/` folder, or it is applied differently there. Not verified which. The policy facts
-above were established for pages that come through the reverse proxy.
+Measured on the dev camera (AXIS OS 12, December 2026, with `examples/events` of acapkit), for an
+answer that comes through the reverse proxy:
 
-Not verified: the full policy text (`style-src`, `img-src`, `worker-src`, `frame-ancestors`). The
-sources quote only `script-src 'self'` and `connect-src 'self'`.
+```
+default-src 'self'; frame-ancestors 'self';
+connect-src 'self' <the maker's analytics and own hosts> mediastream: blob:;
+script-src 'self' <the maker's analytics and own hosts>;
+style-src 'self' 'unsafe-inline';
+img-src 'self' <the maker's analytics and own hosts> data: blob:;
+media-src 'self' mediastream: blob:;
+object-src 'none'
+```
+
+together with `X-Frame-Options: SAMEORIGIN` and `X-Content-Type-Options: nosniff`.
+
+What follows from it:
+
+- Inline scripts and `eval` do not run. Inline styles and `style` attributes are allowed.
+- Pictures may be `data:` and `blob:` addresses. Video and sound may come from `blob:` (media
+  source extensions) and from a media stream.
+- There is no `worker-src`, so workers fall under `script-src`: a worker must be a file of the app.
+  A worker made from a `blob:` address is not allowed.
+- There is no `font-src`, so fonts fall under `default-src 'self'`: a font must be a file of the
+  app, not a `data:` address.
+- The page cannot be shown in a frame of another site.
+
+The files of the package's `html/` folder (`redirect.html`) are answered without any
+`Content-Security-Policy` header. That is why the inline `script` element in every
+`redirect.html` runs (video_acap/app/html/redirect.html:30-55,
+cameravms/backend/html/redirect.html:31-55).
+
+Not verified: whether other models and other AXIS OS versions send the same policy.
 
 ## 3. The reverse proxy
 
