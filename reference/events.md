@@ -365,10 +365,16 @@ event: `condition { Label, Group, Topic, Item }`, published as
   `DataInstance` has a `SimpleItemInstance` whose `Type` ends in `boolean`; `Item` is that item's
   name (`active`, `state`). An event without one is listed as stateless with `Item = ""` (lines
   159-166, 180-183). This differs from microapp, which trusts `aev:isProperty`
-  (microapp/stdlib/vapix.js:316). The owner's rule (December 2026), which
-  acapkit follows: an event with a state normally carries a boolean item, usually named `active`,
-  and that item is the state. So the data decides, as in NAVE: stateful means there is a boolean
-  data item, and `aev:isProperty` is only shown as a fact about the event.
+  (microapp/stdlib/vapix.js:316). Settled by a capture of the dev camera
+  (December 2026): the camera itself declares the state. The data key that is the state carries
+  `isPropertyState="true"` on its `SimpleItemInstance`. All 35 events with `aev:isProperty="true"`
+  have exactly one such key and no other event has one, so the two rules agree whenever the state
+  is a boolean. The state is a boolean in 29 events (as the owner expected: normally `active`),
+  a string in 4, a double in 1 and `tt:RelayLogicalState` in 1. acapkit reads the marked key and
+  falls back to a property's boolean data key only when no key is marked.
+- Also from that capture: `isApplicationData="true"` sits on the topic's own element (for example
+  `<Relay wstop:topic="true" isApplicationData="true" ...>`), not on `MessageInstance`; 8 of the 54
+  events have it. A key can have its own `aev:NiceName` (`port` is "Port number").
 - Sorted by group, then label (lines 188-193).
 
 NAVE reads the list with each device refresh and again when the picker opens

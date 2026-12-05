@@ -246,9 +246,11 @@ web component, plus the keys of an event.
 - Sending an event (`acapkit-event`): the app gives the key and value set for each send, and the
   kit sends exactly that set. Whether a send carries all keys or only some depends on the event
   and is the app's choice per call (owner's decision, December 2026).
-- Each event shows whether it has an on/off state or only happens. An event has a state when it
-  carries a boolean data item, normally `active`; that item is the state. `aev:isProperty` is
-  shown in the insight but does not decide.
+- Each event shows whether it has a state or only happens. An event has a state when one of its
+  data keys is declared as the state: the camera marks it `isPropertyState="true"`. It is normally
+  a boolean named `active`, sometimes a text or a number. Measured on the dev camera in December
+  2026: all 35 events marked `aev:isProperty` have exactly one such key (29 boolean, 4 text, 1
+  number, 1 relay state), and no other event has one.
 - Optional second step: choose values for the event's keys (for example which input port).
 - Insight: an info button beside the field, on each row of the list, and Shift+Enter. It shows
   everything the camera says about one event: the topic with its namespaces, whether it has a
