@@ -43,9 +43,18 @@ node acapkit/tools/acap.mjs site .                         the website into buil
 - A route: `.get(Level::Operator, "events", "One sentence that says what it does.", handler)` in
   `src/main.rs`. It is reachable at `api/op/events` only. Never write proxy entries by hand: the
   build writes the manifest from the route table.
-- A page: plain HTML, CSS and modules in `page/`. Use the kit's classes and tags
-  (`<ak-event-picker>` and the others in `acapkit/docs/components.json`). Read data with `get()`
-  from `./kit/kit.js`. Paths are relative: `../api/view/...`.
+- A page: plain HTML, CSS and modules in `page/`. Paths are relative: `../api/view/...`.
+- Every control comes from the kit. Read `acapkit/docs/llms.txt` first: it lists each tag with an
+  example (`<ak-switch>`, `<ak-select>`, `<ak-field>`, `<ak-number>`, `<ak-slider>`, `<ak-seg>`,
+  `<ak-tabs>`, `<ak-menu>`, `<ak-dialog>`, `<ak-empty>`, `<ak-banner>`, `<ak-event-picker>` ...)
+  and the helpers of `./kit/kit.js` (`get`, `send`, `watch`, `toast`, `confirmDialog`, `data-tip`,
+  `data-confirm`). Exact attributes and events: `acapkit/docs/components.json`. Do not build a
+  control by hand that the kit has; if one is missing, add it to the kit.
+- A button is `<button class="pill">`. A settings list is `.group` with `.row`s; the control sits
+  at the end of the row and gets a `label` for screen readers.
+- A view that has nothing to show holds an `<ak-empty>`: nothing there, being read, failed, or
+  not allowed. Something that deletes asks first: `data-confirm` or `confirmDialog()`.
+- What the user did is confirmed with `toast()`. A failure says what went wrong in a sentence.
 - Sizes come from the density tokens and animations from the motion tokens of the kit.
 - A camera library is opened at run time with `acapkit-dl`, never linked. The build fails when
   the binary needs a library that not every camera has.

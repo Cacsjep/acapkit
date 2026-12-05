@@ -55,6 +55,18 @@ async function docs() {
     for (const r of d.routes) lines.push(`Route: ${r.method} ${r.path} answers ${r.answer}`);
     lines.push('');
   }
+  lines.push('## Helpers', '', 'From `ui/kit.js`, besides the tags:', '',
+    '- `get(path)`, `send(method, path, data)`: requests to the app. They throw an Error whose message is a sentence for the user.',
+    '- `watch(path, onEvent, onState)`: a stream of server-sent events that reconnects by itself. Returns a function that stops it.',
+    '- `setFake(fn)`: answers requests from fake data, for building a page without a camera.',
+    '- `toast(text, { kind, action, stay })`: a short message at the bottom. `kind` is "ok", "warn" or "bad".',
+    '- `confirmDialog(question, { title, ok, cancel, danger })`: asks with a dialog; resolves to true or false.',
+    '- `data-tip="text"` on any element: a tooltip, under the pointer and with the keyboard focus.',
+    '- `data-confirm="Really delete?"` on a button: it must be pressed twice; the first press shows the question on it.',
+    '- `openPopup(panel, anchor, options)`: places a panel beside an element, above everything.',
+    '- `icon(name)`: an icon as an SVG string.',
+    '- Classes of the design stylesheet: `screen`, `pane`, `surface`, `notch` (tl, tr, bl, br, tc, bc), `pill` (primary, danger, icon, small, tiny), `group`, `row`, `cap`, `hint`, `badge` (on, warn, bad), `in`, `pop`, `stagger`.',
+    '- `density="default|comfortable|compact"` and `motion="off"` on any element apply to everything inside.', '');
   await writeFile(join(root, 'docs/llms.txt'), lines.join('\n'));
   console.log(`docs: ${list.length} component(s) written to docs/components.json and docs/llms.txt`);
 }

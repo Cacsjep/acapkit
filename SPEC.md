@@ -154,6 +154,18 @@ The contract every one follows:
 
 ### 5.1 Elements
 
+*Built, December 2026 (`ui/elements/`, styled by `ui/design/elements.css`, all shown in the gallery
+with every state and checked by `uicheck` with real mouse and key events):* `ak-switch`, `ak-check`,
+`ak-radio`, `ak-seg`, `ak-tabs`, `ak-field` (text, password, search, several lines), `ak-number`,
+`ak-slider`, `ak-select`, `ak-menu`, `ak-dialog`, `ak-icon`, `ak-spinner`, `ak-progress`,
+`ak-empty`, `ak-banner`, `ak-theme`, and the helpers `toast()`, `confirmDialog()`, `data-tip`,
+`data-confirm`. A button stays a real `<button class="pill">`: there is no `ak-button`.
+*Still to build:* `ak-color`, `ak-meter`, `ak-table`, `ak-tiles`, `ak-split`, `ak-drop` and
+`ak-upload`, `ak-date`.
+
+Choices are written the same way everywhere: `<option value="...">` children, or the `options`
+property. Every control reports with a `change` event whose detail is the new value.
+
 | Element | Source to build from | State today |
 | --- | --- | --- |
 | `ak-button` (pill: icon, primary, danger, armed, small, tiny, toggle) | microapp, NAVE | five class names for one idea |
