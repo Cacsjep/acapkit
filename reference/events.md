@@ -303,6 +303,13 @@ property without a boolean carry their state as a string or another type, for ex
 and `tnsaxis:Storage/RecorderStatus` (`status`, a string). No event has a boolean data item without
 being a property. Possible values (`aev:Value`) come in no order.
 
+Also measured there with `examples/events`: an event declared with `ax_event_handler_declare` and
+stateless = 0 whose data key was marked with `ax_event_key_value_set_mark_as_data` is listed with
+`aev:isProperty="true"` and that key with `isPropertyState="true"`. A subscription to it gets the
+current state at once. A stateless one is listed without either mark. An event sent by the app
+reaches a subscription of the same app; the time between the send call and the arrival was not
+measured.
+
 How to read it:
 
 - Every element under `TopicSet` down to a `MessageInstance` is one topic level. The element name

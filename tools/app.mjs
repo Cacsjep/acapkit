@@ -198,8 +198,10 @@ export async function logs(dirArg, args) {
   const dir = resolve(dirArg || '.');
   const c = await config(dir);
   const cam = await camera(dir, args);
-  const text = ask(cam, `https://${cam.ip}/axis-cgi/admin/systemlog.cgi?appname=${c.name}&n=${Date.now().toString(36)}`);
-  console.log(text.split('\n').slice(-40).join('\n'));
+  // This address takes no other query: with one more the camera answers 400.
+  const text = ask(cam, `https://${cam.ip}/axis-cgi/admin/systemlog.cgi?appname=${c.name}`);
+  // The camera's address and its host name (which holds the serial number) are not printed.
+  console.log(text.split('\n').slice(-40).join('\n').replaceAll(cam.ip, '<camera>').replace(/axis-[0-9a-f]{12}/gi, '<camera>'));
 }
 
 /** Reads one path of the installed app as the camera's admin and prints status, headers and body. */

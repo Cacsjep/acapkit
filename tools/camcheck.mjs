@@ -75,6 +75,21 @@ export async function run(dirArg, args) {
       await sleep(2500);
       console.log('events listed in the dialog: ' + (await ev(`document.querySelector('ak-event-picker').shadowRoot.querySelectorAll('.opt').length`)));
       await shot(app.name + '-picker');
+      await ev(`document.querySelector('ak-event-picker').close()`);
+    }
+    // The example's own events: a real click on the switch, then the event watched live in the insight.
+    if (await ev(`!!document.getElementById('switch')`)) {
+      const at = await ev(`(() => { const b = document.getElementById('switch'); b.scrollIntoView({ block: 'center' }); const r = b.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; })()`);
+      for (const type of ['mousePressed', 'mouseReleased']) await send('Input.dispatchMouseEvent', { type, x: at.x, y: at.y, button: 'left', clickCount: 1 });
+      await sleep(1500);
+      console.log('the switch after a click: ' + (await ev(`document.getElementById('switch').textContent + ' / ' + (document.getElementById('said').textContent || 'no error')`)));
+      await ev(`document.querySelector('ak-event-picker').inspect('tnsaxis:CameraApplicationPlatform/AkEvents/DemoSwitch')`);
+      await sleep(3000);
+      console.log('live in the insight: ' + (await ev(`(() => { const l = document.querySelector('ak-event-picker').shadowRoot.querySelector('.live'); return l ? l.dataset.state + ' | ' + l.innerText.split(String.fromCharCode(10)).join(' ') : 'no live section'; })()`)));
+      await ev(`fetch('../api/op/demo/switch?on=false', { method: 'POST' }).then((r) => r.status)`);
+      await sleep(1500);
+      console.log('after switching off: ' + (await ev(`document.querySelector('ak-event-picker').shadowRoot.querySelector('.live').innerText.split(String.fromCharCode(10)).join(' ')`)));
+      await shot(app.name + '-live');
     }
   } catch (e) {
     failure = e;

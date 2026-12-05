@@ -134,6 +134,11 @@ add it to `template/`, not to one project. Words in the template written as `__N
   No inline scripts, no `eval`, no worker from a `blob:` address, no font from a `data:` address.
   Inline styles are allowed by the camera; the kit still keeps styles in stylesheets.
   The full text is in `reference/platform.md`. The gallery is served under the same policy.
+- `systemlog.cgi?appname=<app>` takes no other query: with a changing `n=` it answers 400.
+- A stream of server-sent events passes the camera's proxy at once (measured). Reconnect with a
+  new address each time: use `watch()` from `ui/core/http.js`.
+- A subscription to an event with a state gets the current state right away, without anything
+  having happened (measured).
 - A request to the camera is answered with 401 first and 200 after the login round. `get()` and
   `fetch` in a browser handle that; in `curl` use `--anyauth`.
 - The Bash tool mangles heredocs that contain quotes or backslashes. Write files with the Write
