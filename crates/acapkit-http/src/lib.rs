@@ -198,6 +198,7 @@ pub(crate) fn write(stream: &mut impl Write, r: &Response) -> std::io::Result<()
         413 => "Content Too Large",
         422 => "Unprocessable Content",
         500 => "Internal Server Error",
+        502 => "Bad Gateway",
         503 => "Service Unavailable",
         507 => "Insufficient Storage",
         _ => "Error",

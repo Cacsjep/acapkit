@@ -1,7 +1,7 @@
 //! Example app: the event picker on a camera.
 //!
 //! It shows the parts every app has: pages in the binary, routes with user levels, `api/view/info`,
-//! and a clean stop. The list of events is a stand-in until `acapkit-event` reads the camera's own.
+//! a clean stop, and the camera's own events read through `acapkit-vapix` and `acapkit-event`.
 //!
 //! Routes:
 //!   GET api/view/info      name, version, what is missing
@@ -11,18 +11,25 @@
 //!   GET api/view/request   the names of the headers the proxy handed over
 //!   GET api/op/events      the events, for <ak-event-picker>
 
-use acapkit_http::{document, App, Level};
+use acapkit_http::{document, error, App, Level};
 use acapkit_json as json;
+use acapkit_vapix::Vapix;
 
 include!(concat!(env!("OUT_DIR"), "/pages.rs"));
 
-const EVENTS: &str = include_str!("events.json");
+/// The list shown where the camera's own cannot be read: on a PC.
+const STAND_IN: &str = include_str!("events.json");
 
 fn main() {
     acapkit_sys::stop::listen();
     acapkit_sys::stop::then(|| eprintln!("akevents stops"));
-    let missing = vec![("events".to_string(), "The list of events is a stand-in until the kit reads the camera's own".to_string())];
+    // On a PC there is no camera to ask: the app says so and serves a stand-in list.
+    let (vapix, missing) = match Vapix::open("akevents") {
+        Ok(v) => (Some(v), Vec::new()),
+        Err(why) => (None, vec![("vapix".to_string(), format!("The camera's own events cannot be read, a stand-in list is shown: {why}"))]),
+    };
     let app = App::new("akevents", env!("CARGO_PKG_VERSION"), 2731)
+        .dbus(acapkit_vapix::DBUS_METHOD)
         .pages(Level::Viewer, PAGES)
         .info(missing)
         .get(Level::Viewer, "level", "Answers for a viewer and above.", |_, _| document("{\"level\":\"viewer\"}"))
@@ -32,7 +39,13 @@ fn main() {
             let names: Vec<String> = r.header_names().map(json::string).collect();
             document(format!("{{\"headers\":{}}}", json::list(&names)))
         })
-        .get(Level::Operator, "events", "Lists the camera's events for the event picker (a stand-in list for now).", |_, _| document(EVENTS));
+        .get(Level::Operator, "events", "Lists every event the camera knows, for the event picker.", move |_, _| match &vapix {
+            Some(v) => match acapkit_event::list(v) {
+                Ok(events) => document(acapkit_event::to_json(&events)),
+                Err(sentence) => error(502, &sentence),
+            },
+            None => document(STAND_IN),
+        });
     if let Err(e) = app.run() {
         eprintln!("akevents could not start: {e}");
         std::process::exit(1);

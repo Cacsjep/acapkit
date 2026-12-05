@@ -243,6 +243,9 @@ web component, plus the keys of an event.
   name, group or topic; events listed by group; arrow keys, Enter, Escape; focus stays inside.
 - Opening reads the camera's events again, because an app started since the last read brings its
   own. Until the answer is there, the earlier list is shown.
+- Sending an event (`acapkit-event`): the app gives the key and value set for each send, and the
+  kit sends exactly that set. Whether a send carries all keys or only some depends on the event
+  and is the app's choice per call (owner's decision, December 2026).
 - Each event shows whether it has an on/off state or only happens. An event has a state when it
   carries a boolean data item, normally `active`; that item is the state. `aev:isProperty` is
   shown in the insight but does not decide.
@@ -394,7 +397,7 @@ Facts about the camera that the kit encodes once:
 | 0 | This spec, repository, agent instructions | read by the owner |
 | 1 | Design stylesheet, first elements, gallery, `ak-event-picker` with fake data | browser check of every state |
 | 2 | Base crates (dl, glib, http, assets, json, sys), tools, template, an example app with levels | runs on a camera as admin, operator, viewer. *Done, December 2026: `examples/events`, checked with all three accounts.* |
-| 3 | `acapkit-vapix`, `acapkit-event`; the event picker against a real camera | picked event fires in the example app |
+| 3 | `acapkit-vapix`, `acapkit-event`; the event picker against a real camera | picked event fires in the example app. *December 2026: the list is real (54 events on the dev camera, read through the service account). Declare, send and subscribe are still to come.* |
 | 4 | `ak-live` with all three paths, `ak-source`, `acapkit-vdo` | measured delay and figures on a camera |
 | 5 | `ak-draw`, `acapkit-axo`, `acapkit-cairo` | drawn shape appears in the stream |
 | 6 | Remaining elements and components | gallery complete |

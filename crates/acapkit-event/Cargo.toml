@@ -1,0 +1,10 @@
+[package]
+name = "acapkit-event"
+description = "The camera's events: the list for the event picker."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+acapkit-json.workspace = true
+acapkit-vapix.workspace = true

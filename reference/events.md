@@ -294,6 +294,15 @@ Shape, from NAVE's test fixture (cameravms/backend/backend_test.go:23-28):
 
 This fixture was written by hand for the test; it is not a capture of a camera.
 
+Measured on the dev camera (AXIS OS 12, December 2026, `examples/events` of acapkit): the request
+in microapp's form (with `action=`) is answered with 200 through the service account on
+`127.0.0.12`, and the answer has the shape above. That camera lists 54 events that are not
+application data. 35 are marked `aev:isProperty`, 29 carry a boolean data item. The 6 that are a
+property without a boolean carry their state as a string or another type, for example
+`tns1:Device/Trigger/Relay` (`LogicalState`), `tns1:Device/tnsaxis:Light/Status` (`state`, a string)
+and `tnsaxis:Storage/RecorderStatus` (`status`, a string). No event has a boolean data item without
+being a property. Possible values (`aev:Value`) come in no order.
+
 How to read it:
 
 - Every element under `TopicSet` down to a `MessageInstance` is one topic level. The element name

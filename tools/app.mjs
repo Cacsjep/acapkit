@@ -76,9 +76,15 @@ async function assemble(dir) {
 }
 
 function manifest(c, described) {
+  // What the app says it calls over D-Bus joins what acap.json asks for.
+  const resources = structuredClone(c.resources || {});
+  if (described.dbus?.length) {
+    resources.dbus ||= {};
+    resources.dbus.requiredMethods = [...new Set([...(resources.dbus.requiredMethods || []), ...described.dbus])];
+  }
   return {
     schemaVersion: '2.2.0',
-    ...(c.resources ? { resources: c.resources } : {}),
+    ...(Object.keys(resources).length ? { resources } : {}),
     acapPackageConf: {
       setup: { friendlyName: c.friendlyName, appName: c.name, vendor: c.vendor, vendorId: c.vendorId, version: described.version, runMode: c.runMode || 'respawn', compatibleOsVersions: [{ min: c.minOs, max: '99' }] },
       // The proxy entries come from the app's own route table: code and manifest cannot drift apart.

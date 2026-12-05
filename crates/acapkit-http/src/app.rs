@@ -73,6 +73,7 @@ pub struct App {
     port: u16,
     pages: Option<(Level, Pages)>,
     routes: Vec<Route>,
+    dbus: Vec<String>,
 }
 
 /// `{"error": "<sentence>"}` with a status. The sentence is shown to the user as it is.
@@ -93,7 +94,16 @@ pub fn document(body: impl Into<Vec<u8>>) -> Answer {
 impl App {
     /// `name` is the app's name in the manifest (`appName`): the part of the address after `/local/`.
     pub fn new(name: &str, version: &str, port: u16) -> App {
-        App { name: name.into(), version: version.into(), port, pages: None, routes: Vec::new() }
+        App { name: name.into(), version: version.into(), port, pages: None, routes: Vec::new(), dbus: Vec::new() }
+    }
+
+    /// A D-Bus method of the camera the app calls. The build lists it in the manifest
+    /// (`resources.dbus.requiredMethods`); without that the camera refuses the call.
+    pub fn dbus(mut self, method: &str) -> App {
+        if !self.dbus.iter().any(|m| m == method) {
+            self.dbus.push(method.to_string());
+        }
+        self
     }
 
     /// The built pages, and the lowest level that may open them.
@@ -162,7 +172,7 @@ impl App {
             .iter()
             .map(|r| format!("{{\"method\":{},\"path\":{},\"level\":{},\"about\":{}}}", json::string(r.method), json::string(&format!("api/{}/{}", r.level.segment(), r.path.join("/"))), json::string(r.level.access()), json::string(&r.about)))
             .collect();
-        format!("{{\"name\":{},\"version\":{},\"port\":{},\"reverseProxy\":[{}],\"routes\":[{}]}}", json::string(&self.name), json::string(&self.version), self.port, proxy.join(","), routes.join(","))
+        format!("{{\"name\":{},\"version\":{},\"port\":{},\"reverseProxy\":[{}],\"dbus\":{},\"routes\":[{}]}}", json::string(&self.name), json::string(&self.version), self.port, proxy.join(","), json::strings(&self.dbus), routes.join(","))
     }
 
     /// Answers one request. The camera forwards the full path, so `/local/<app>/` is taken off first.
@@ -245,6 +255,7 @@ mod tests {
             .get(Level::Operator, "events", "Lists the camera's events.", |_, _| document("{\"events\":[]}"))
             .get(Level::Operator, "files/*", "Reads one file.", |_, args| document(format!("{{\"file\":{}}}", json::string(args[0]))))
             .get(Level::Admin, "tree/**", "Reads a folder.", |_, args| document(format!("{{\"parts\":{}}}", args.len())))
+            .dbus("com.example.Method")
             .put(Level::Admin, "config", "Saves the settings.", |r, _| if r.body.is_empty() { error(400, "The settings are missing") } else { ok() })
     }
 
@@ -312,6 +323,7 @@ mod tests {
             ]
         );
         let text = a.describe();
+        assert!(text.contains("\"dbus\":[\"com.example.Method\"]"), "{text}");
         assert!(text.contains("{\"apiPath\":\"api/op\",\"target\":\"http://localhost:2730\",\"access\":\"operator\"}"), "{text}");
         assert!(text.contains("{\"method\":\"PUT\",\"path\":\"api/admin/config\",\"level\":\"admin\",\"about\":\"Saves the settings.\"}"), "{text}");
     }

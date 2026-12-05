@@ -17,6 +17,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "acapkit-event"
+version = "0.1.0"
+dependencies = [
+ "acapkit-json",
+ "acapkit-vapix",
+]
+
+[[package]]
 name = "acapkit-glib"
 version = "0.1.0"
 dependencies = [
@@ -39,6 +47,14 @@ name = "acapkit-sys"
 version = "0.1.0"
 
 [[package]]
+name = "acapkit-vapix"
+version = "0.1.0"
+dependencies = [
+ "acapkit-dl",
+ "acapkit-glib",
+]
+
+[[package]]
 name = "adler2"
 version = "2.0.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -49,9 +65,11 @@ name = "akevents"
 version = "0.1.0"
 dependencies = [
  "acapkit-assets",
+ "acapkit-event",
  "acapkit-http",
  "acapkit-json",
  "acapkit-sys",
+ "acapkit-vapix",
 ]
 
 [[package]]
