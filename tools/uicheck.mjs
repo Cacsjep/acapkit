@@ -18,17 +18,21 @@ export async function run() {
   const profile = await mkdtemp(join(tmpdir(), 'acapkit-'));
   const out = join(root, 'out/uicheck');
   await mkdir(out, { recursive: true });
-  const browser = spawn(exe, ['--headless=new', '--disable-gpu', ...(process.env.CI ? ['--no-sandbox'] : []), `--remote-debugging-port=${debug}`, `--user-data-dir=${profile}`, '--window-size=1100,900', '--no-first-run', '--no-default-browser-check', '--disable-extensions', '--disable-component-extensions-with-background-pages', '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding', '--disable-background-timer-throttling', 'about:blank'], { stdio: 'ignore' });
+  const browser = spawn(exe, ['--headless=new', '--disable-gpu', ...(process.env.CI ? ['--no-sandbox'] : []), `--remote-debugging-port=${debug}`, `--user-data-dir=${profile}`, '--window-size=1100,900', '--no-first-run', '--no-default-browser-check', '--disable-extensions', '--disable-component-extensions-with-background-pages', '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding', '--disable-background-timer-throttling', 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
+  let complaints = '';
+  browser.stderr.on('data', (d) => { complaints = (complaints + d).slice(-3000); });
 
   let ws;
-  for (let i = 0; i < 60 && !ws; i++) {
+  let lastTry = '';
+  for (let i = 0; i < 200 && !ws; i++) { // a busy machine may need half a minute
     await sleep(200);
     try {
       const tabs = await (await fetch(`http://127.0.0.1:${debug}/json`)).json();
       ws = new WebSocket(tabs.find((t) => t.type === 'page').webSocketDebuggerUrl);
-    } catch { /* not up yet */ }
+    } catch (e) { lastTry = String(e.message || e); }
   }
-  if (!ws) throw new Error('The browser did not start.');
+  if (!ws) { browser.kill(); server.close(); throw new Error(`The browser did not start (${lastTry}). It said:
+${complaints}`); }
   await new Promise((r) => ws.addEventListener('open', r));
   let id = 0;
   const waits = new Map();
