@@ -1,8 +1,9 @@
+import { get, send } from './kit/kit.js';
+
 // The live picture says its state below it.
 document.getElementById('live').addEventListener('statechange', (e) => {
   document.getElementById('livesaid').textContent = e.detail.error || '';
 });
-import { get, send } from './kit/kit.js';
 
 const picker = document.getElementById('picker');
 picker.addEventListener('change', (e) => {

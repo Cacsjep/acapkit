@@ -9,8 +9,23 @@ the app, tests, instructions for agents, and GitHub workflows for the package, r
 Everything a camera app (ACAP) is built from, in one place: the design, a library of web
 components, the Rust crates behind them, the tools, and a template for a new app.
 
-Status: early. The spec is written (`SPEC.md`), the design stylesheet and the first component,
-the event picker, exist with fake data. The Rust crates follow in milestone 2.
+What is there (December 2026), each part checked in the gallery and, where it talks to a camera,
+on a real one:
+
+| For | On the page | In the app (Rust) |
+| --- | --- | --- |
+| Controls | `ak-switch`, `ak-check`, `ak-seg`, `ak-radio`, `ak-tabs`, `ak-field`, `ak-number`, `ak-slider`, `ak-select`, `ak-menu`, `ak-dialog`, toasts, tooltips, `ak-icon`, `ak-spinner`, `ak-progress`, `ak-empty`, `ak-banner`, `ak-theme` | |
+| Pages, routes, user levels | | `acapkit-http`, `acapkit-assets`, `acapkit-json`, `acapkit-sys` |
+| Live video | `ak-live` (H.264 and H.265 decoded in a worker, MJPEG fallback), `ak-draw` (shapes on the picture) | |
+| The camera's events | `ak-event-picker`, `ak-event-log` | `acapkit-event`, `acapkit-vapix` |
+| Settings | `ak-params` | `acapkit-data` (`Settings`) |
+| The user's files | `ak-files` | `acapkit-data` (`Files`) |
+| Drawing into the video | | `acapkit-axo` (layers), `acapkit-cairo`, `acapkit-vdo` |
+| About and log | `ak-status`, `ak-log` | |
+
+Not built yet: SD card and network shares, camera parameters, PTZ, schedules, a few more elements
+(colour, date, table). `SPEC.md` says what is planned; `reference/` holds what is known about the
+platform, with sources and measurements.
 
 ```
 node tools/acap.mjs gallery
