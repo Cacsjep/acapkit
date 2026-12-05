@@ -1,0 +1,103 @@
+#!/usr/bin/env node
+// The kit's one command.
+//   node tools/acap.mjs gallery [port]   serve the gallery (default port 5180)
+//   node tools/acap.mjs docs             write docs/components.json and docs/llms.txt from the source
+//   node tools/acap.mjs check            scan for outside addresses, inline scripts and em dashes
+//   node tools/acap.mjs uicheck          drive the gallery in a headless browser
+import { readFile, writeFile, readdir, mkdir } from 'node:fs/promises';
+import { join } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { root, serve } from './lib.mjs';
+
+async function files(dir, out = []) {
+  for (const e of await readdir(join(root, dir), { withFileTypes: true })) {
+    if (['node_modules', '.git', 'target', 'dist', 'build', 'out'].includes(e.name)) continue;
+    const path = dir ? `${dir}/${e.name}` : e.name;
+    if (e.isDirectory()) await files(path, out);
+    else out.push(path);
+  }
+  return out;
+}
+
+// ---------- docs
+
+const NEEDS = ['tag', 'purpose', 'level', 'crate', 'routes', 'attributes', 'properties', 'methods', 'events', 'slots', 'parts', 'states', 'keyboard', 'example'];
+
+/** Every component's description, checked for completeness. Throws with a list of what is missing. */
+async function describeAll() {
+  const { all } = await import(pathToFileURL(join(root, 'ui/kit.js')).href);
+  const problems = [];
+  const list = all.map((cls) => {
+    const d = cls.describe;
+    if (!d) { problems.push(`${cls.name}: no "static describe"`); return null; }
+    for (const k of NEEDS) if (d[k] === undefined || d[k] === '') problems.push(`${d.tag || cls.name}: "${k}" is missing`);
+    for (const a of cls.observedAttributes || []) if (!(d.attributes || []).some((x) => x.name === a)) problems.push(`${d.tag}: the attribute "${a}" is observed but not described`);
+    for (const a of d.attributes || []) if (!(cls.observedAttributes || []).includes(a.name)) problems.push(`${d.tag}: the attribute "${a.name}" is described but not observed`);
+    for (const group of ['attributes', 'properties', 'methods', 'events', 'parts']) for (const x of d[group] || []) if (!x.name || !x.description) problems.push(`${d.tag}: an entry of "${group}" has no name or description`);
+    if (!/^ak-[a-z-]+$/.test(d.tag || '')) problems.push(`${cls.name}: the tag must start with "ak-"`);
+    return d;
+  });
+  if (problems.length) throw new Error('The descriptions are incomplete:\n  ' + problems.join('\n  '));
+  return list;
+}
+
+async function docs() {
+  const list = await describeAll();
+  await mkdir(join(root, 'docs'), { recursive: true });
+  await writeFile(join(root, 'docs/components.json'), JSON.stringify({ kit: 'acapkit', components: list }, null, 2) + '\n');
+  const lines = ['# acapkit', '', 'Web components and Rust crates for apps on Axis cameras (ACAPs).', 'Exact attributes, methods, events and routes of every tag: docs/components.json.', '', '## Use in a page', '', '```html', '<link rel="stylesheet" href="acapkit/ui/design/kit.css">', '<script type="module" src="acapkit/ui/kit.js"></script>', '```', '', '## Rules an app must keep', '', '- Nothing is loaded from another host. No inline scripts: the camera forbids them.', '- Read from the backend with get() from acapkit/ui/kit.js, never with a bare fetch.', '- Attributes configure a tag, properties and methods drive it, DOM events report.', '- Paths are relative to the page: "api/op/..." for an operator, "api/admin/..." for an administrator, "api/view/..." for a viewer.', '', '## Components', ''];
+  for (const d of list) {
+    lines.push(`### <${d.tag}>`, '', d.purpose, '', `Level: ${d.level}. Crate: ${d.crate || 'none'}.`, '', '```html', d.example, '```', '');
+    lines.push('Attributes: ' + d.attributes.map((a) => `${a.name} (${a.type})`).join(', ') + '.');
+    lines.push('Properties: ' + d.properties.map((a) => a.name).join(', ') + '.');
+    lines.push('Methods: ' + d.methods.map((a) => a.name).join(', ') + '.');
+    lines.push('Events: ' + d.events.map((a) => a.name).join(', ') + '.');
+    for (const r of d.routes) lines.push(`Route: ${r.method} ${r.path} answers ${r.answer}`);
+    lines.push('');
+  }
+  await writeFile(join(root, 'docs/llms.txt'), lines.join('\n'));
+  console.log(`docs: ${list.length} component(s) written to docs/components.json and docs/llms.txt`);
+}
+
+// ---------- check
+
+async function check() {
+  const problems = [];
+  const dash = String.fromCharCode(0x2014);
+  for (const f of await files('')) {
+    if (!/\.(js|mjs|css|html|md|json|rs|toml|txt)$/.test(f) || f.startsWith('docs/')) continue;
+    const text = await readFile(join(root, f), 'utf8');
+    text.split('\n').forEach((line, i) => {
+      const at = `${f}:${i + 1}`;
+      if (line.includes(dash)) problems.push(`${at}: an em dash`);
+      if (f.startsWith('ui/') || f.startsWith('gallery/')) {
+        for (const m of line.matchAll(/https?:\/\/[^\s'"`)<>]+/g)) if (!/^https?:\/\/(localhost|127\.0\.0\.1|x)([:/]|$)/.test(m[0]) && !/example\.com/.test(m[0])) problems.push(`${at}: an outside address, ${m[0]}`);
+      }
+      if (f.endsWith('.html')) {
+        if (/<script(?![^>]*\ssrc=)[^>]*>/i.test(line)) problems.push(`${at}: an inline script`);
+        if (/\son[a-z]+\s*=/i.test(line)) problems.push(`${at}: an inline event attribute`);
+      }
+    });
+  }
+  if (problems.length) { console.error(problems.join('\n')); console.error(`check: ${problems.length} problem(s)`); process.exit(1); }
+  console.log('check: no outside addresses, no inline scripts, no em dashes');
+}
+
+// ---------- main
+
+const [cmd, arg] = process.argv.slice(2);
+if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
+  try {
+    if (cmd === 'gallery') {
+      const port = Number(arg) || 5180;
+      await serve(port);
+      console.log(`The gallery is on http://localhost:${port}/gallery/  (Ctrl+C stops it)`);
+    } else if (cmd === 'docs') await docs();
+    else if (cmd === 'check') await check();
+    else if (cmd === 'uicheck') await (await import('./uicheck.mjs')).run(arg);
+    else { console.log('Use: node tools/acap.mjs gallery | docs | check | uicheck'); process.exit(cmd ? 1 : 0); }
+  } catch (e) {
+    console.error(e.message || e);
+    process.exit(1);
+  }
+}

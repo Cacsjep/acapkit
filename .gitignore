@@ -1,0 +1,8 @@
+node_modules/
+target/
+build/
+dist/
+out/
+camera.env
+.env
+.env.local

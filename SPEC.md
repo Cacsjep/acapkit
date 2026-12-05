@@ -1,0 +1,348 @@
+# acapkit
+
+One repository that holds everything a camera app (ACAP) is built from: the design, a library of web
+components, the Rust crates behind them, the build and deploy tools, and a template for a new app.
+
+It exists because `microapp`, `video_acap`, `interstream` and NAVE each carry their own copy of the
+same parts. The inventory behind this spec (December 2026) found the same stylesheet five times, the
+live view four times, `deploy.ps1` four times, the reader of `camera.env` ten times, and seven Rust
+files that differ by one line between projects.
+
+Status of this document: draft 1. Sections marked **Open** need the owner's decision.
+
+## 1. Goals
+
+1. A new app picks parts instead of copying the last project.
+2. A component is a matched pair where that makes sense: a web component in the UI and a Rust crate
+   that serves it, with one documented HTTP contract between them.
+3. Agent first: an AI agent can build a correct app from the kit's machine-readable descriptions
+   alone, without reading the kit's source.
+4. A clear step up in quality: every component is usable out of the box, fully controllable from
+   other code, keyboard-correct, and shows every state (loading, empty, error, not allowed).
+
+Not goals: a general web framework, support for other camera vendors, parts that belong to one
+product (NAVE's archive timeline, microapp's code editor, benchmark charts).
+
+## 2. Rules
+
+These hold for everything in the repository. A check in the build enforces each one that can be checked.
+
+| Rule | What it means | Check |
+| --- | --- | --- |
+| Offline | No CDN, no remote font, script, icon or image. System fonts, inline SVG icons. Apps take the kit from a local checkout. | Built files are scanned for outside addresses. |
+| No caching | The HTTP crate answers everything with `Cache-Control: no-store` unless a route opts in. No service worker. Browser storage holds view preferences only. | A test reads the header on every route of the example apps. |
+| No inline scripts | The camera's content security policy is `script-src 'self'`. Styles of shadow roots use constructable stylesheets. | Built HTML is scanned. |
+| No linked camera library | Every Axis library is opened at run time. A missing library switches one feature off and `api/info` says why. | `readelf` on the binary allows libc, libm, libdl, libpthread, librt, libgcc_s only. |
+| No third-party ACAP wrappers | Bindings are written by hand from the SDK headers; each file names the header and SDK version. | Review. |
+| Few dependencies | No async runtime, no HTTP, error or log crate. No UI framework and no helper library such as Lit. | Dependency lists are compared with an allow list. |
+| Every state is shown | Each component has fake data for every state, and the gallery shows them. Screenshots come from fake data only. | The gallery check opens every state. |
+| Documented or it does not build | A component or public Rust item without a complete description fails the build. | The generator of section 8. |
+| Wording | Plain sentences. No em dashes anywhere: UI texts, docs, comments. Errors are sentences a user can read. | A scan. |
+| Camera facts | See section 9. | Encoded in the tools and crates. |
+
+## 3. Repository layout
+
+```
+acapkit/
+  SPEC.md  CLAUDE.md  AGENTS.md  README.md
+  ui/
+    design/        tokens.css, base.css, layout.css: the design, CSS only
+    elements/      small controls, no shadow root
+    components/    camera components, shadow root
+    core/          fetch, events stream, levels, icons, formatters
+    fake/          fake data for every component and state
+    kit.js         one import that registers everything
+  crates/          Rust, one crate per concern (section 6)
+  tools/           acap.mjs: build, deploy, logs, new, gallery, check
+  template/        a new app
+  examples/        one small app per component; also the test on a real camera
+  gallery/         the page that shows everything; published to GitHub Pages
+  docs/            generated: components.json, routes.json, llms.txt, SKILL.md
+```
+
+## 4. Design
+
+The design is NAVE's "inverted border" style: a page in the background colour, rounded surfaces on
+it, and notches, which are pieces of the page colour cut into a surface's edge that hold pills.
+
+### 4.1 Tokens
+
+One file, `ui/design/tokens.css`. It is the union of the five copies with the disagreements settled:
+
+- Palette, `--gap` 12px, `--inset` 5px, `--r` 14px and the font stack: as they are everywhere today.
+- `--green` `#5ed88a`, `--blue` `#64d2ff`, `--red`, `--orange`, `--mono`: from the camera apps.
+- New names for values that are typed as literals today: `--danger` (`#c4001a`), `--fill-hover`
+  (`#ffd75c`), `--pr` (22px, the radius of a pane).
+- Dark is the default. Light is `data-theme="light"` on the root. The first visit follows the
+  system setting. The pre-paint script is a file, never inline.
+
+### 4.2 Layout
+
+Today there are two models: notches on the screen's corners (NAVE, Ax Library) and notches on each
+pane (the camera apps). The kit has one primitive that covers both: a notch attaches to the corner
+of any element marked as a surface holder, whether that is the whole screen or one pane.
+
+- `.screen`: the page, padded by `--gap`, holds panes.
+- `.pane`: a region; `.surface` inside it is the rounded panel.
+- `.notch` with a corner (`tl`, `tr`, `bl`, `br`, `tc`, `bc`) and a size (default, `sm`, `xs`).
+- `.work`, `.side`, `.scroll`: the common arrangement of a main area and a side column.
+
+Class names keep the words the projects already use. All rules sit in the cascade layer `acapkit`,
+so an app's own stylesheet always wins without `!important`. Names that mean different things in
+different projects today (`.split`, `.tile`, `.bar`, `.menu`, `.side`, `.head`) get one meaning.
+
+## 5. UI library
+
+Web components, written by hand, no build step required to use them.
+
+- **Elements** are small controls. They have no shadow root and are styled by the design
+  stylesheet, so an app adjusts them with normal CSS.
+- **Components** are larger and camera-specific. They have a shadow root so an app's styles cannot
+  break their inside; they are themed through the tokens and named parts.
+- Tag prefix: `ak-`.
+
+The contract every one follows:
+
+- Attributes configure it. Properties and methods let other code drive it. DOM events report what
+  happened; every event is listed in its description.
+- Works with defaults. Every built-in control can be switched off.
+- Slots let an app add its own parts.
+- Full keyboard use and the right ARIA roles. Tooltips appear on focus as well as on hover.
+- Loading, empty, error and "not allowed" are designed states, never a blank area.
+- A destructive action never happens on one click: press twice, or a confirm dialog.
+
+### 5.1 Elements
+
+| Element | Source to build from | State today |
+| --- | --- | --- |
+| `ak-button` (pill: icon, primary, danger, armed, small, tiny, toggle) | microapp, NAVE | five class names for one idea |
+| `ak-seg` segmented control | Ax Library semantics, NAVE look | no arrow keys in NAVE |
+| `ak-field` text, password with reveal, search, number with unit | NAVE `Field.vue` | three shapes |
+| `ak-number` stepper | none | missing |
+| `ak-select` | Ax Library, NAVE `SelectBox.vue` | two keyboard models |
+| `ak-menu` | NAVE | no arrow keys |
+| `ak-switch`, `ak-check`, `ak-radio` | microapp switch | checkbox and radio group missing |
+| `ak-slider` | none | missing |
+| `ak-color` | microapp | one copy |
+| `ak-tabs` | NAVE `AddDevice.vue` | one copy |
+| `ak-tip` tooltip (`data-tip`) | NAVE `tooltip.ts` | not reachable by keyboard in two apps |
+| `ak-toast` queue, `ak-banner` | NAVE | all different |
+| `ak-dialog`, `ak-confirm`, `data-confirm` press-twice | NAVE, Ax Library | no confirm dialog anywhere |
+| `ak-empty`, `ak-spinner`, `ak-progress`, `ak-meter` | video_acap | no ARIA values |
+| `ak-group`, `ak-row` settings rows with pocket | NAVE | two row heights |
+| `ak-table` | NAVE | columns hard-coded |
+| `ak-tiles` figures | video_acap | one copy |
+| `ak-split` resize bar | video_acap player | pointer-only in microapp |
+| `ak-drop`, `ak-upload` in pieces | video_acap player | one copy |
+| `ak-date` date and time | NAVE | one copy |
+| `ak-icon` | NAVE `Icon.vue` | paths pasted into every file |
+| `ak-theme` switch | microapp | four storage keys |
+
+### 5.2 Camera components
+
+Each row is a pair: the tag, the crate that serves it, and the lowest user level that may use it.
+
+| Component | What it does | Crate | Level |
+| --- | --- | --- | --- |
+| `ak-live` | Live picture with controls and hooks (5.3) | `acapkit-vdo` for the source list; the camera for the stream | viewer |
+| `ak-draw` | Shapes over a picture: point, line with direction, rectangle (free or aspect-locked), polygon. Draw new, move, resize, add and remove corners, undo, keyboard. Read-only mode for showing results. Coordinates are fractions of the picture. | none | viewer |
+| `ak-event-picker` | Choose one of the camera's events and, optionally, values of its keys (5.4) | `acapkit-event`, `acapkit-vapix` | operator |
+| `ak-event-log` | Events as they happen, with filter | `acapkit-event` | operator |
+| `ak-source` | Choose sensor, view area, stream profile, resolution, codec | `acapkit-vdo` | viewer |
+| `ak-params` | A form from a schema: text, number, flag, choice, colour, time, line, area. Saves by itself. | `acapkit-param`, `acapkit-data` | admin |
+| `ak-log` | Lines with time and level, follows the end, search; the app's own log or the camera's system log | `acapkit-vapix` | admin |
+| `ak-files` | Browse, upload in pieces, rename, delete; app data or SD card | `acapkit-storage` | admin |
+| `ak-ptz` | Hold to move, zoom, home, presets | `acapkit-vapix` | operator |
+| `ak-status` | Device, firmware, app version, what is missing and why (from `api/info`) | `acapkit-http` | viewer |
+| `ak-schedule` | Weekly times | none | admin |
+
+Later, when a second app needs them: I/O ports, privacy masks, overlay text and image editor.
+
+### 5.3 Live view
+
+What exists: all four copies use RTSP over WebSocket with H.264 through Media Source Extensions,
+by way of a third-party library. None has a fallback, and reconnect is written four times.
+
+**Ways to show the picture**, best first. The component picks one, says which, and an app can force one.
+
+1. A worker receives the stream, decodes with WebCodecs and draws to an offscreen canvas. Lowest
+   delay, exact figures, nothing on the page's main thread. Needs a secure page (HTTPS).
+2. Media Source Extensions with a `video` element. Works on plain HTTP. H.264 everywhere; H.265 and
+   AV1 where the browser and the hardware can.
+3. MJPEG. Works everywhere.
+
+The codec menu offers only what both the camera and the browser can do. *To confirm in milestone 4
+on real browsers: which codecs each path decodes, and that path 1 is unavailable on plain HTTP.*
+
+**Built-in controls**, each switchable off: play and pause, statistics, source (sensor, view area,
+profile), codec, resolution, full screen, picture in picture, snapshot, digital zoom, sound.
+
+**Statistics**: path in use, codec, resolution, frames per second, bitrate, delay, decode time,
+queue length, dropped frames, reconnects.
+
+**For other code**:
+
+- Methods: `play()`, `stop()`, `setSource({ channel, area, profile, codec, resolution })`,
+  `fullscreen()`, `snapshot()`, `zoom()`.
+- Events: `statechange`, `sourcechange`, `stats`, `frame`, `error`.
+- Properties: `state`, `source`, `stats`, `size` (the picture's size and where it sits in the element).
+- Slots: `controls` for an app's own buttons, `overlay` for a layer over the picture. `ak-draw`
+  placed in `overlay` shares the picture's coordinates, also when the picture is letterboxed or zoomed.
+
+**Behaviour**: reconnect with growing waits (1, 2, 5, 10, 30 s), stop when the tab is hidden,
+seamless switch of source with two elements (NAVE's technique), clear states for no signal, not
+allowed and codec not supported.
+
+### 5.4 Event picker (first component)
+
+NAVE has the only one: a Vue dialog with search and groups. The kit's version is the same idea as a
+web component, plus the keys of an event.
+
+- Closed, it is a field showing the chosen event. Open, it is a dialog: search by any word of the
+  name, group or topic; events listed by group; arrow keys, Enter, Escape; focus stays inside.
+- Opening reads the camera's events again, because an app started since the last read brings its
+  own. Until the answer is there, the earlier list is shown.
+- Each event shows whether it has an on/off state or only happens.
+- Optional second step: choose values for the event's keys (for example which input port).
+- Insight: an info button beside the field, on each row of the list, and Shift+Enter. It shows
+  everything the camera says about one event: the topic with its namespaces, whether it has a
+  state, every key with its type (coloured by kind), whether the key is source or data, the
+  possible values with the chosen ones marked, and the filter as JSON to copy. Later it also
+  shows the event live as it happens, once `acapkit-event` can subscribe.
+- Value: `{ topic, filter }`, where `filter` is ready for `acapkit-event`'s `subscribe`.
+- Attributes: `value`, `src` (default `api/op/events`), `keys` (ask for key values),
+  `only` (state, pulse), `placeholder`, `label`, `disabled`.
+- Events: `change`, `open`, `close`, `loaded`, `error`.
+- Methods: `open()`, `close()`, `reload()`, `inspect(topic)`.
+
+Contract with the backend:
+
+```
+GET api/op/events
+200 { "events": [ { "topic": "tns1:Device/tnsaxis:IO/VirtualInput",
+                    "name": "Virtual input", "group": "Device", "state": true,
+                    "keys": [ { "name": "port", "type": "int", "values": ["1","2"], "source": true },
+                              { "name": "active", "type": "boolean", "values": [], "source": false } ],
+                    "filter": { "tns1:topic0": "Device", "tnsaxis:topic1": "IO",
+                                "tnsaxis:topic2": "VirtualInput", "port": null, "active": null } } ] }
+```
+
+The Rust side reads the list with the camera's `GetEventInstances` request, as microapp does in
+script today, and adds what that code leaves out: which keys are source and which are data.
+
+## 6. Rust crates
+
+Based on the best existing copy of each. "Lift" means the code moves almost unchanged.
+
+| Crate | Does | From | Work |
+| --- | --- | --- | --- |
+| `acapkit-dl` | Open a library and its symbols at run time; optional symbols | video_acap `dl.rs` | lift |
+| `acapkit-glib` | The one GLib loop, errors, strings, jobs posted to the loop | interstream `glib.rs`, microapp `storage.rs` | lift |
+| `acapkit-http` | Local server, routes with levels (section 7), answers, server-sent events, origin check, no-store | video_acap `http.rs` | lift, add routes |
+| `acapkit-assets` | The built UI inside the binary | `build.rs`, `assets.rs` | lift |
+| `acapkit-json` | Writer and a small reader | video_acap `json.rs`, microapp `kv.rs` | lift |
+| `acapkit-sys` | Memory, disk space, signals and clean shutdown, log lines | `sys.rs`, interstream `main.rs` | lift, generalise shutdown |
+| `acapkit-data` | Files in the app's data folder, written beside and renamed | five copies | new, small |
+| `acapkit-param` | Camera parameters of the app | microapp `param.rs` | lift |
+| `acapkit-vapix` | Calls to the camera's own API from inside the app, with the service account from D-Bus | microapp `vapix.rs` | detach from the run state |
+| `acapkit-event` | Declare, send, subscribe, list | microapp `event.rs`, interstream `events.rs` | join the two |
+| `acapkit-vdo` | Channels, resolutions, streams; frames as a second level | `vdo.rs`, microapp `vdo.rs` | level 1 lift, level 2 detach |
+| `acapkit-axo` | Overlays on the video | interstream `axo.rs` | lift, settings as a struct |
+| `acapkit-cairo` | Surfaces and drawing for overlays | interstream, microapp | join the symbol lists |
+| `acapkit-storage` | SD card and network share | microapp `storage.rs`, video_acap `card.rs` | redesign |
+
+Decisions taken here (say so if one is wrong):
+
+1. **Errors**: one type, `Error { code, message }`, where `message` is a sentence for the page.
+2. **JSON**: the kit uses its own small writer and reader, no serde. An app may use serde itself.
+3. **Stand-ins**: every crate's `open(dev)` returns a stand-in on a PC, so each example and the
+   gallery run without a camera and show every state.
+4. **Stopping**: a wait takes `&dyn Fn() -> bool` to ask whether to give up, never an app's state type.
+5. **SDK**: bindings name the SDK version they were written from. Symbols newer than AXIS OS 12.0
+   are optional, so an app decides its own minimum.
+6. **Overlays**: one overlay per stream by stream id. `axo_match_camera` is not used.
+7. **Architecture**: aarch64 is built and tested. Nothing may assume 64 bit, so armv7 stays possible.
+8. **Logging**: one function that writes a line with a level; the system log shows it.
+
+## 7. User levels and routes
+
+The camera's proxy checks who the user is; the app never sees a password. NAVE already uses this
+scheme and the kit follows it.
+
+- A route is registered with the lowest level allowed: `viewer`, `operator` or `admin`.
+- The app is reached through one proxy path per level, all pointing at the same local port:
+  `ui`, `api/view`, `api/op`, `api/admin`, and `ws/op` style paths for sockets.
+- The path a request came through is the level the camera has verified. A route refuses a request
+  that came through a lower path.
+- `manifest.json` is written from the route table by the build. Code and manifest cannot drift.
+- `GET api/view/whoami` tells the UI the user's level. Components hide or disable what the user may
+  not do. That is for usability; the server check is what protects.
+- Every app has `GET api/view/info`: version, and what is missing with the reason.
+- Conventions kept from the existing apps: errors are a status and `{"error": "<sentence>"}`,
+  keys are camelCase, small values travel in the query, the resource is in the path, every request
+  that changes something passes the origin check.
+
+*To confirm in milestone 2 on a camera: that the local port cannot be reached around the proxy by
+a lower level, and what the proxy passes on about the user.*
+
+## 8. Agent-first documentation
+
+One source, several outputs. The source is the description at the top of each element file and
+the doc comments of each public Rust item and route.
+
+| Output | For | Holds |
+| --- | --- | --- |
+| `docs/components.json` | agents | per tag: purpose, attributes, properties, methods, events, slots, parts, states, level, crate, routes, a minimal example |
+| `docs/routes.json` | agents | per crate: every route, level, request and answer |
+| `docs/llms.txt`, `docs/SKILL.md` | agents | how to build an app with the kit, start to finish |
+| `CLAUDE.md`, `AGENTS.md` | agents working in this repo | layout, rules, recipes, things that already cost time |
+| Gallery | people | every element and component, every state, live, with the code to copy |
+| rustdoc | people | the crates |
+
+The gallery is a static folder with no build framework. It runs from `node tools/acap.mjs gallery`
+without a connection, and the same folder is published to GitHub Pages. Its pages are also the
+fixtures of the browser check.
+
+## 9. Tools, template, and camera facts
+
+One command replaces the copied scripts: `node tools/acap.mjs <build|deploy|logs|new|gallery|check>`.
+Each app has one `acap.toml` with what differs between apps today: name, friendly name, port,
+SDK version, Rust version, pages, extra build steps. The version of an app is written in one place.
+
+Apps use the kit as a git submodule pinned to a tag. That gives the crates (path dependencies), the
+UI (a folder) and the tools from one checkout, works without a registry, and travels into the build
+container with the sources.
+
+Facts about the camera that the kit encodes once:
+
+- No inline scripts.
+- A proxy target must not have a sub-path; the camera forwards the full path.
+- AXIS OS blocks a client for minutes after about five requests to the same address in 30 seconds.
+  The fetch helper adds a changing query to repeated reads.
+- An interrupted upload removes the app. Deploy waits for the camera's answer.
+- `resources` is a top-level key of the manifest.
+- Cargo's library path breaks the SDK environment, hence the linker wrapper in the build image.
+- Only one build may use a camera at a time: `acap lock`.
+
+## 10. Milestones
+
+| | Delivers | Proof |
+| --- | --- | --- |
+| 0 | This spec, repository, agent instructions | read by the owner |
+| 1 | Design stylesheet, first elements, gallery, `ak-event-picker` with fake data | browser check of every state |
+| 2 | Base crates (dl, glib, http, assets, json, sys), tools, template, an example app with levels | runs on a camera as admin, operator, viewer |
+| 3 | `acapkit-vapix`, `acapkit-event`; the event picker against a real camera | picked event fires in the example app |
+| 4 | `ak-live` with all three paths, `ak-source`, `acapkit-vdo` | measured delay and figures on a camera |
+| 5 | `ak-draw`, `acapkit-axo`, `acapkit-cairo` | drawn shape appears in the stream |
+| 6 | Remaining elements and components | gallery complete |
+| 7 | Move interstream, then video_acap, then microapp onto the kit; NAVE takes the design | each app's own tests pass |
+
+## 11. Open
+
+1. **Licence.** microapp and video_acap are MIT, NAVE is AGPL-3.0-only. A kit that all of them use
+   should be MIT or Apache-2.0. Recommendation: MIT.
+2. **Public or private** repository, and the GitHub account it lives under.
+3. **Tag prefix** `ak-`. Earlier examples in conversation used `ax-`; `ak-` avoids suggesting an
+   Axis product.
+4. **Camera for testing**: which device and whether the kit may install example apps on it.
+5. **interstream is not under version control.** It should be before milestone 7.

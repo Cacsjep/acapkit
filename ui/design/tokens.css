@@ -1,0 +1,23 @@
+/* The design's values. Dark is the default; light is data-theme="light" on the root element. */
+@layer acapkit {
+  :root {
+    --bg: #000; --surface: #1c1c1e; --surface-hover: #2c2c2e; --panel: #09090a; --group: #141416; --group-hover: #1c1c1f;
+    --sep: #26262a; --field: #141416; --label: #0c0c0c; --strip: #0c0c0c; --strip-hover: #141416;
+    --text: #fff; --sec: #a1a1a8; --on-bg: #fff; --on-fg: #000;
+    --accent: #ffcc33; --fill: #ffcc33; --fill-hover: #ffd75c; --on-fill: #000; --danger: #c4001a; --on-danger: #fff;
+    --orange: #ff9f0a; --red: #ff6961; --green: #5ed88a; --blue: #64d2ff;
+    --gap: 12px; --inset: 5px; --r: 14px; --pr: 22px;
+    --font: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI Variable Text', 'Segoe UI', 'Helvetica Neue', system-ui, sans-serif;
+    --mono: ui-monospace, 'SF Mono', 'Cascadia Mono', 'Cascadia Code', Consolas, 'Liberation Mono', monospace;
+    --shadow: 0 8px 28px rgba(0, 0, 0, 0.5), 0 0 0 1px var(--sep);
+    color-scheme: dark;
+  }
+  :root[data-theme='light'] {
+    --bg: #e9e9ee; --surface: #fff; --surface-hover: #f4f4f7; --panel: #f4f4f7; --group: #fff; --group-hover: #f0f0f4;
+    --sep: #dedee3; --field: #fff; --label: #fff; --strip: #fff; --strip-hover: #f0f0f4;
+    --text: #000; --sec: #636368; --on-bg: #1c1c1e; --on-fg: #fff;
+    --accent: #8a6500; --orange: #a84e00; --red: #c4001a; --green: #1a7f4b; --blue: #0058b8;
+    --shadow: 0 8px 28px rgba(0, 0, 0, 0.16), 0 0 0 1px var(--sep);
+    color-scheme: light;
+  }
+}

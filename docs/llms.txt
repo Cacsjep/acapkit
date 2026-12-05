@@ -1,0 +1,36 @@
+# acapkit
+
+Web components and Rust crates for apps on Axis cameras (ACAPs).
+Exact attributes, methods, events and routes of every tag: docs/components.json.
+
+## Use in a page
+
+```html
+<link rel="stylesheet" href="acapkit/ui/design/kit.css">
+<script type="module" src="acapkit/ui/kit.js"></script>
+```
+
+## Rules an app must keep
+
+- Nothing is loaded from another host. No inline scripts: the camera forbids them.
+- Read from the backend with get() from acapkit/ui/kit.js, never with a bare fetch.
+- Attributes configure a tag, properties and methods drive it, DOM events report.
+- Paths are relative to the page: "api/op/..." for an operator, "api/admin/..." for an administrator, "api/view/..." for a viewer.
+
+## Components
+
+### <ak-event-picker>
+
+Lets the user choose one of the camera's events, and optionally values of its keys. Closed, it is a field that shows the choice; open, it is a dialog with search, where the events are listed by group. Opening reads the camera's events again, because an app that started since the last read brings its own.
+
+Level: operator. Crate: acapkit-event.
+
+```html
+<ak-event-picker src="api/op/events" keys></ak-event-picker>
+```
+
+Attributes: value (string), src (string), keys (boolean), only ("state" | "pulse"), placeholder (string), label (string), disabled (boolean), no-insight (boolean).
+Properties: value, events, chosen.
+Methods: open(), close(), reload(), inspect(topic).
+Events: change, open, close, loaded, error.
+Route: GET api/op/events answers { "events": [ { "topic": string, "name": string, "group": string, "state": boolean, "keys": [ { "name": string, "type": string, "values": string[], "source": boolean } ], "filter": { [key: string]: string | number | boolean | null } } ] }
