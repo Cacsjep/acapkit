@@ -54,6 +54,12 @@ node acapkit/tools/acap.mjs site .                         the website into buil
   with `acapkit_data::file_routes(app, Level::Viewer, Level::Admin, files)`, and `<ak-files
   src="../api/admin/files">` on the page. `files.path(name)` is where a file lies;
   `files.on_change(..)` tells when the user changed something.
+- Files on the SD card: `acapkit-storage`. `let card = Storage::watch(SD_CARD);` once, then
+  `card.folder()` whenever the folder is needed: it is the app's folder on the card, or a sentence
+  that says why there is none ("No SD card"). Never keep the path. For the user's files there:
+  `Files::following(move || card.folder().map(|f| f.join("clips")))` with `Limits { reserve: 32 * 1024 * 1024, .. }`,
+  `file_routes_at(app, read, write, "card", files)` and `<ak-files src="../api/admin/card">`.
+  Add `.group("storage")` to the `App`.
 - Drawing into the video: `acapkit-axo`. `Layers::open(1)` once, then
   `layers.add(Layer::at(0.02, 0.04).size(0.3, 0.08), |c, w, h| { ... })` with a closure that draws
   in pixels of its own size (`c.round_rect`, `c.fill`, `c.text_in`, colours with `c.hex("#rrggbbaa")`).

@@ -197,7 +197,8 @@ property. Every control reports with a `change` event whose detail is the new va
 is in the gallery with every state and fake data, described in `docs/components.json`, and checked
 by `uicheck`; `ak-event-picker`, `ak-event-log`, `ak-live`, `ak-params`, `ak-log`, `ak-files` and `ak-status` are also checked on the
 dev camera by `camcheck`. `ak-params` has the kinds text, number, flag and choice; colour and time wait for `ak-color` and `ak-date`. It keeps its values in the app's own file, not in the camera's parameters (`acapkit-param` is not built). `ak-files` works on a folder of the app's data folder; the SD card and network shares wait for `acapkit-storage`. `ak-source` is not needed as a tag: `ak-live` asks the camera for its sizes and codecs itself. *Still to build:*
-`ak-ptz`, `ak-schedule`, and the crates `acapkit-param` and `acapkit-storage`. The overlay crates
+`ak-ptz`, `ak-schedule`, and the crate `acapkit-param`. `acapkit-storage` (SD card and network
+share) is built and was used with a real card in the dev camera; the network share was not tried. The overlay crates
 `acapkit-vdo` (streams and sizes), `acapkit-cairo` (drawing) and `acapkit-axo` (overlays, and layers
 that follow the streams) are built and were seen in the video of the dev camera; drawing with the
 GPU and reading frames from VDO are not.

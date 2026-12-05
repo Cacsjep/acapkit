@@ -20,6 +20,8 @@ const fail = (status, sentence) => Object.assign(new Error(sentence), { status }
  *   fake/files-empty    nothing there yet
  *   fake/files-full     the folder is full: every file is refused by the app
  *   fake/files-pictures only png and jpg, 1 MB at most
+ *   fake/files-card     a folder on the SD card: 3 files, 3.4 GB free
+ *   fake/files-nocard   a folder on the SD card, and no card in the slot
  *   fake/files-error    the app does not answer
  *   fake/files-slow     listing takes three seconds
  */
@@ -28,11 +30,12 @@ export async function fakeFiles(method, path, data) {
   const m = /^(fake\/files(?:-[a-z]+)?)(?:\/(.+))?$/.exec(address);
   if (!m) return undefined;
   const [, base, coded] = m;
+  if (base === 'fake/files-nocard') { await wait(200); return fail(503, 'No SD card'); }
   if (base === 'fake/files-error') { await wait(300); return new Error('The camera did not answer'); }
   if (!kept.has(base)) kept.set(base, base === 'fake/files-empty' || base === 'fake/files-pictures' ? [] : start());
   const files = kept.get(base);
-  const lim = base === 'fake/files-pictures' ? { ...limits, file: MB, endings: ['png', 'jpg'] } : limits;
-  const listing = () => ({ files: files.map((f) => ({ ...f })).sort((a, b) => a.name.toLowerCase().localeCompare(b.name.toLowerCase())), used: files.reduce((a, f) => a + f.size, 0), limits: lim });
+  const lim = base === 'fake/files-pictures' ? { ...limits, file: MB, endings: ['png', 'jpg'] } : base === 'fake/files-card' ? { ...limits, file: 4096 * MB, total: 65536 * MB, count: 2000 } : limits;
+  const listing = () => ({ files: files.map((f) => ({ ...f })).sort((a, b) => a.name.toLowerCase().localeCompare(b.name.toLowerCase())), used: files.reduce((a, f) => a + f.size, 0), free: base === 'fake/files-card' ? 3481 * MB : null, limits: lim });
   if (!coded) { await wait(base === 'fake/files-slow' ? 3000 : 150); return listing(); }
   const name = decodeURIComponent(coded);
   const q = new URLSearchParams(query);

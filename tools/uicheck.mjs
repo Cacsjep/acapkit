@@ -639,7 +639,7 @@ ${complaints}`); }
     console.log('Files');
     await ev(`location.hash = '#ak-files'`);
     const F = (n) => `document.querySelectorAll('ak-files')[${n}]`;
-    await until(`document.querySelectorAll('ak-files').length === 7 && ${F(0)}.files.length === 3 && !!${F(5)}.querySelector('[role=alert]')`, 'the files page');
+    await until(`document.querySelectorAll('ak-files').length === 9 && ${F(0)}.files.length === 3 && !!${F(5)}.querySelector('[role=alert]')`, 'the files page');
     check(await ev(`(() => { const f = ${F(0)}; const rows = [...f.querySelectorAll('.row[data-name]')]; return rows.length === 3 && rows[0].dataset.name === 'Entrance (night).mp4' && rows[0].innerText.includes('48.2 MB') && rows[1].innerText.includes('18.0 kB') && f.querySelector('.ak-fhead').innerText.includes('3 files') && f.querySelector('.ak-fhead').innerText.includes('of 256 MB') && rows[0].querySelector('a[download]').getAttribute('href') === 'fake/files/Entrance%20(night).mp4'; })()`), 'files are listed by name with size and time, what they take, and a download link');
     await ev(`window.__fc = []; ${F(0)}.addEventListener('change', (e) => window.__fc.push(e.detail.map((f) => f.name).join('|')))`);
     await ev(`${F(0)}.upload([new File([new Uint8Array(5 * 1024 * 1024)], 'new clip.mp4')])`);
@@ -687,6 +687,13 @@ ${complaints}`); }
     check(await ev(`${F(5)}.innerText.includes('The camera did not answer') && !!${F(5)}.querySelector('[data-do=again]') && (() => { const x = ${F(6)}; x.reload(); return x.getAttribute('aria-busy') === 'true'; })()`), 'failed and reading are designed');
     await ev(`${F(0)}.scrollIntoView({ block: 'center' })`);
     await shot('files');
+
+    console.log('Files on a storage');
+    await ev(`location.hash = '#ak-files'`);
+    await until(`document.querySelectorAll('ak-files').length === 9 && document.querySelectorAll('ak-files')[7].files.length === 3 && !!document.querySelectorAll('ak-files')[8].querySelector('[role=alert]')`, 'the files on a card');
+    check(await ev(`(() => { const f = document.querySelectorAll('ak-files')[7]; return f.free === 3481 * 1024 * 1024 && /3\.4 GB free/.test(f.querySelector('.ak-fhead .sub').textContent); })()`), 'a folder on the card says how much is free: ' + (await ev(`document.querySelectorAll('ak-files')[7].querySelector('.ak-fhead .sub').textContent`)));
+    check(await ev(`(() => { const f = document.querySelectorAll('ak-files')[7]; f.upload([new File([new Uint8Array(8)], 'big.bin')]); Object.defineProperty(File.prototype, '__x', { value: 1, configurable: true }); const big = { name: 'huge.mp4', size: 3600 * 1024 * 1024 }; f.upload([big]); return [...f.querySelectorAll('.row[data-id] .ak-bad')].some((x) => /are free/.test(x.textContent)); })()`), 'a file larger than the free room is refused before it is sent');
+    check(await ev(`(() => { const a = document.querySelectorAll('ak-files')[8].querySelector('[role=alert]'); return /No SD card/.test(a.textContent) && /again every few seconds/.test(a.textContent); })()`), 'without a card the app\'s sentence is shown, and that it is looked for again');
 
     console.log('Gallery');
     await ev(`location.hash = '#design'`);

@@ -27,11 +27,14 @@ pub struct Limits {
     pub count: usize,
     /// The endings a name may have, lower case and without the dot: `["mp4", "jpg"]`. Empty: any.
     pub endings: Vec<String>,
+    /// Bytes that stay free on the file system the folder is on, for the camera itself or for
+    /// other writers on an SD card. 0: the free room is not looked at.
+    pub reserve: u64,
 }
 
 impl Default for Limits {
     fn default() -> Limits {
-        Limits { file: 64 * 1024 * 1024, total: 256 * 1024 * 1024, count: 200, endings: Vec::new() }
+        Limits { file: 64 * 1024 * 1024, total: 256 * 1024 * 1024, count: 200, endings: Vec::new(), reserve: 0 }
     }
 }
 
@@ -45,10 +48,18 @@ pub struct Entry {
 }
 
 type Listener = Box<dyn Fn() + Send + Sync>;
+type Source = Box<dyn Fn() -> Result<PathBuf, String> + Send + Sync>;
+
+/// Where the files are.
+enum Root {
+    Fixed(PathBuf),
+    /// Asked before every piece of work: a folder on a storage that comes and goes.
+    Asked(Source),
+}
 
 /// A folder of the user's files. Share it with `Arc`.
 pub struct Files {
-    path: PathBuf,
+    root: Root,
     limits: Limits,
     /// One change at a time: the limits are checked and the file is written under this lock.
     lock: Mutex<()>,
@@ -68,7 +79,41 @@ impl Files {
     pub fn at(path: impl Into<PathBuf>) -> Result<Files, String> {
         let path = path.into();
         fs::create_dir_all(&path).map_err(|e| format!("The folder {} could not be made: {e}", path.display()))?;
-        Ok(Files { path, limits: Limits::default(), lock: Mutex::new(()), listeners: Mutex::new(Vec::new()) })
+        Ok(Files { root: Root::Fixed(path), limits: Limits::default(), lock: Mutex::new(()), listeners: Mutex::new(Vec::new()) })
+    }
+
+    /// A folder that is not always there, such as one on the SD card. `source` is asked before
+    /// every piece of work and answers the folder, or a sentence for the user that says why there
+    /// is none; that sentence is then the answer (status 503).
+    ///
+    /// ```ignore
+    /// let card = Storage::watch(SD_CARD);
+    /// let files = Files::following(move || card.folder().map(|folder| folder.join("clips")));
+    /// ```
+    pub fn following(source: impl Fn() -> Result<PathBuf, String> + Send + Sync + 'static) -> Files {
+        Files { root: Root::Asked(Box::new(source)), limits: Limits::default(), lock: Mutex::new(()), listeners: Mutex::new(Vec::new()) }
+    }
+
+    /// The folder as it is now.
+    fn root(&self) -> Result<PathBuf, Refused> {
+        match &self.root {
+            Root::Fixed(path) => Ok(path.clone()),
+            Root::Asked(source) => {
+                let path = source().map_err(|why| (503, why))?;
+                fs::create_dir_all(&path).map_err(|e| (500, format!("The folder {} could not be made: {e}", path.display())))?;
+                Ok(path)
+            }
+        }
+    }
+
+    /// The bytes that can still be written to the folder's file system, less the reserve. None
+    /// when the limits name no reserve, or the device does not say.
+    pub fn free(&self) -> Option<u64> {
+        if self.limits.reserve == 0 {
+            return None;
+        }
+        let (free, _) = acapkit_sys::space(&self.root().ok()?)?;
+        Some(free.saturating_sub(self.limits.reserve))
     }
 
     pub fn limits(mut self, limits: Limits) -> Files {
@@ -111,14 +156,14 @@ impl Files {
     /// Where a file lies, when the name is allowed and the file is there.
     pub fn path(&self, name: &str) -> Option<PathBuf> {
         self.check(name).ok()?;
-        let path = self.path.join(name);
+        let path = self.root().ok()?.join(name);
         path.is_file().then_some(path)
     }
 
     /// The finished files, by name.
-    pub fn list(&self) -> Result<Vec<Entry>, String> {
+    pub fn list(&self) -> Result<Vec<Entry>, Refused> {
         let mut out = Vec::new();
-        let dir = fs::read_dir(&self.path).map_err(|e| format!("The files could not be listed: {e}"))?;
+        let dir = fs::read_dir(self.root()?).map_err(|e| (500, format!("The files could not be listed: {e}")))?;
         for entry in dir.flatten() {
             let Ok(meta) = entry.metadata() else { continue };
             let name = entry.file_name().to_string_lossy().to_string();
@@ -150,7 +195,8 @@ impl Files {
         let failed = |e: std::io::Error| (if e.kind() == std::io::ErrorKind::StorageFull { 507 } else { 500 }, format!("{name} could not be written: {e}"));
         let done = {
             let _one = self.lock.lock().unwrap_or_else(|e| e.into_inner());
-            let listed = self.list().map_err(|why| (500, why))?;
+            let root = self.root()?;
+            let listed = self.list()?;
             let others: Vec<&Entry> = listed.iter().filter(|e| e.name != name).collect();
             if others.len() >= self.limits.count {
                 return Err((413, format!("There may be {} files at most", self.limits.count)));
@@ -158,7 +204,17 @@ impl Files {
             if others.iter().map(|e| e.size).sum::<u64>() + size > self.limits.total {
                 return Err((413, format!("The files may take {} together at most", amount(self.limits.total))));
             }
-            let part = self.path.join(format!("{name}{PART}"));
+            // The whole file must fit before its first piece is taken. One of the same name that
+            // it replaces gives its room back.
+            if at == 0 {
+                if let Some(free) = self.free() {
+                    let back = listed.iter().find(|e| e.name == name).map(|e| e.size).unwrap_or(0);
+                    if size > free + back {
+                        return Err((507, format!("{name} needs {}, and {} are free", amount(size), amount(free + back))));
+                    }
+                }
+            }
+            let part = root.join(format!("{name}{PART}"));
             let mut file = if at == 0 { fs::File::create(&part).map_err(failed)? } else { fs::OpenOptions::new().write(true).open(&part).map_err(|_| (409, "This file is not being sent. Start again from its beginning".to_string()))? };
             let have = file.metadata().map_err(failed)?.len();
             if have != at {
@@ -170,7 +226,7 @@ impl Files {
             if have == size {
                 file.sync_all().map_err(failed)?;
                 drop(file);
-                fs::rename(&part, self.path.join(name)).map_err(failed)?;
+                fs::rename(&part, root.join(name)).map_err(failed)?;
             }
             have == size
         };
@@ -184,7 +240,7 @@ impl Files {
         self.check(name)?;
         {
             let _one = self.lock.lock().unwrap_or_else(|e| e.into_inner());
-            match fs::remove_file(self.path.join(name)) {
+            match fs::remove_file(self.root()?.join(name)) {
                 Ok(()) => {}
                 Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Err((404, format!("There is no file \"{name}\""))),
                 Err(e) => return Err((500, format!("{name} could not be removed: {e}"))),
@@ -200,13 +256,14 @@ impl Files {
         self.check(to)?;
         {
             let _one = self.lock.lock().unwrap_or_else(|e| e.into_inner());
-            if !self.path.join(name).is_file() {
+            let root = self.root()?;
+            if !root.join(name).is_file() {
                 return Err((404, format!("There is no file \"{name}\"")));
             }
-            if self.path.join(to).exists() {
+            if root.join(to).exists() {
                 return Err((409, format!("There is a file \"{to}\" already")));
             }
-            fs::rename(self.path.join(name), self.path.join(to)).map_err(|e| (500, format!("{name} could not be renamed: {e}")))?;
+            fs::rename(root.join(name), root.join(to)).map_err(|e| (500, format!("{name} could not be renamed: {e}")))?;
         }
         self.changed();
         Ok(())
@@ -214,7 +271,8 @@ impl Files {
 
     /// Removes pieces of files that were never finished. Call it when the app starts.
     pub fn tidy(&self) {
-        if let Ok(dir) = fs::read_dir(&self.path) {
+        let Ok(root) = self.root() else { return };
+        if let Ok(dir) = fs::read_dir(root) {
             for entry in dir.flatten() {
                 if entry.file_name().to_string_lossy().ends_with(PART) {
                     let _ = fs::remove_file(entry.path());
@@ -223,13 +281,14 @@ impl Files {
         }
     }
 
-    fn to_json(&self) -> Result<String, String> {
+    fn to_json(&self) -> Result<String, Refused> {
         let list = self.list()?;
         let used: u64 = list.iter().map(|e| e.size).sum();
         let entries: Vec<String> = list.iter().map(|e| format!("{{\"name\":{},\"size\":{},\"time\":{}}}", json::string(&e.name), e.size, e.time)).collect();
         Ok(format!(
-            "{{\"files\":{},\"used\":{used},\"limits\":{{\"file\":{},\"total\":{},\"count\":{},\"piece\":{PIECE},\"endings\":{}}}}}",
+            "{{\"files\":{},\"used\":{used},\"free\":{},\"limits\":{{\"file\":{},\"total\":{},\"count\":{},\"piece\":{PIECE},\"endings\":{}}}}}",
             json::list(&entries),
+            self.free().map(|f| f.to_string()).unwrap_or("null".into()),
             self.limits.file,
             self.limits.total,
             self.limits.count,
@@ -263,32 +322,40 @@ fn answer(done: Result<String, Refused>) -> Answer {
 /// `PUT files/<name>?at=&size=` takes a piece, `POST files/<name>?to=` renames and
 /// `DELETE files/<name>` removes (at the level `write`).
 pub fn file_routes(app: App, read: Level, write: Level, files: Arc<Files>) -> App {
+    file_routes_at(app, read, write, "files", files)
+}
+
+/// The same routes under another word than `files`, for a second folder: with "card" they are
+/// `api/<level>/card` and `api/<level>/card/<name>`.
+pub fn file_routes_at(app: App, read: Level, write: Level, word: &str, files: Arc<Files>) -> App {
+    let all = format!("{word}/*");
+    let (word, all) = (word, all.as_str());
     let list = files.clone();
-    let listing = move |_: &Request, _: &[&str]| answer(list.to_json().map_err(|why| (500, why)));
+    let listing = move |_: &Request, _: &[&str]| answer(list.to_json());
     let give = files.clone();
     let giving = move |_: &Request, args: &[&str]| match give.path(&args.join("/")) {
         Some(path) => Answer::File(path),
         None => error(404, "There is no such file"),
     };
-    let app = app.get(read, "files", "Lists the user's files with size and time, what they take together, and the limits.", listing.clone()).get(read, "files/*", "Gives one file as a download.", giving.clone());
+    let app = app.get(read, word, "Lists the user's files with size and time, what they take together, and the limits.", listing.clone()).get(read, all, "Gives one file as a download.", giving.clone());
     // Who may change may also read at the same address, so that a page needs one address only.
-    let app = if read == write { app } else { app.get(write, "files", "Lists the user's files, for those who may change them.", listing).get(write, "files/*", "Gives one file as a download.", giving) };
+    let app = if read == write { app } else { app.get(write, word, "Lists the user's files, for those who may change them.", listing).get(write, all, "Gives one file as a download.", giving) };
     let put = files.clone();
     let rename = files.clone();
-    app.put(write, "files/*", "Takes one piece of a file. Query: at (where the piece starts) and size (of the whole file). Body: the bytes, 2 MB at most.", move |request, args| {
+    app.put(write, all, "Takes one piece of a file. Query: at (where the piece starts) and size (of the whole file). Body: the bytes, 2 MB at most.", move |request, args| {
         answer((|| {
             let have = put.put(&args.join("/"), number(request, "at")?, number(request, "size")?, &request.body)?;
             Ok(format!("{{\"have\":{have}}}"))
         })())
     })
-    .post(write, "files/*", "Renames a file. Query: to (the new name).", move |request, args| match request.param("to") {
+    .post(write, all, "Renames a file. Query: to (the new name).", move |request, args| match request.param("to") {
         None => error(400, "The new name is missing"),
         Some(to) => match rename.rename(&args.join("/"), &to) {
             Ok(()) => ok(),
             Err((status, why)) => error(status, &why),
         },
     })
-    .delete(write, "files/*", "Removes a file.", move |_, args| match files.remove(&args.join("/")) {
+    .delete(write, all, "Removes a file.", move |_, args| match files.remove(&args.join("/")) {
         Ok(()) => ok(),
         Err((status, why)) => error(status, &why),
     })
@@ -302,6 +369,40 @@ mod tests {
 
     fn files(word: &str, limits: Limits) -> Files {
         Files::open(&test_folder(word), "files").unwrap().limits(limits)
+    }
+
+    #[test]
+    fn a_folder_that_is_not_there_answers_with_its_sentence() {
+        use std::sync::atomic::AtomicBool;
+        let there = Arc::new(AtomicBool::new(false));
+        let asked = there.clone();
+        let folder = test_folder("comes and goes").path().join("card");
+        let f = Files::following(move || if asked.load(Ordering::Relaxed) { Ok(folder.clone()) } else { Err("No SD card".to_string()) });
+        assert_eq!(f.list(), Err((503, "No SD card".to_string())));
+        assert_eq!(f.put("a.txt", 0, 1, b"a"), Err((503, "No SD card".to_string())));
+        assert_eq!(f.path("a.txt"), None);
+        f.tidy();
+        there.store(true, Ordering::Relaxed);
+        assert_eq!(f.put("a.txt", 0, 1, b"a"), Ok(1));
+        assert_eq!(f.list().unwrap().len(), 1);
+        there.store(false, Ordering::Relaxed);
+        assert_eq!(f.remove("a.txt"), Err((503, "No SD card".to_string())));
+    }
+
+    #[test]
+    fn a_file_that_does_not_fit_the_free_room_is_refused_before_a_byte_is_kept() {
+        // The reserve is more than any disk has: nothing fits, where the device says its room.
+        let f = files("no room", Limits { reserve: u64::MAX, ..Limits::default() });
+        match f.free() {
+            Some(free) => {
+                assert_eq!(free, 0);
+                assert_eq!(f.put("a.txt", 0, 1, b"a").unwrap_err().0, 507);
+                assert!(f.to_json().unwrap().contains("\"free\":0,"));
+            }
+            // A machine that does not say its room (not a 64-bit Linux) takes the file.
+            None => assert_eq!(f.put("a.txt", 0, 1, b"a"), Ok(1)),
+        }
+        assert!(files("no reserve", Limits::default()).to_json().unwrap().contains("\"free\":null,"));
     }
 
     #[test]
@@ -343,7 +444,7 @@ mod tests {
 
     #[test]
     fn keeps_to_the_limits() {
-        let f = files("limits", Limits { file: 8, total: 12, count: 2, endings: vec!["txt".into()] });
+        let f = files("limits", Limits { file: 8, total: 12, count: 2, endings: vec!["txt".into()], reserve: 0 });
         assert_eq!(f.put("a.txt", 0, 9, b"x").unwrap_err().0, 413);
         f.put("a.txt", 0, 8, b"12345678").unwrap();
         assert_eq!(f.put("b.txt", 0, 5, b"12345").unwrap_err(), (413, "The files may take 0 MB together at most".to_string()));
@@ -391,7 +492,7 @@ mod tests {
         let (status, list) = text(ask("GET", "view/files", b""));
         assert_eq!(status, 200);
         assert!(list.starts_with("{\"files\":[{\"name\":\"my clip.mp4\",\"size\":3,\"time\":"), "{list}");
-        assert!(list.contains("\"used\":3,\"limits\":{\"file\":67108864,\"total\":268435456,\"count\":200,\"piece\":2097152,\"endings\":[]}"), "{list}");
+        assert!(list.contains("\"used\":3,\"free\":null,\"limits\":{\"file\":67108864,\"total\":268435456,\"count\":200,\"piece\":2097152,\"endings\":[]}"), "{list}");
         assert_eq!(text(ask("GET", "view/files/my%20clip.mp4", b"")), (200, "file my clip.mp4".to_string()));
         assert_eq!(text(ask("GET", "admin/files/none.mp4", b"")).0, 404);
         assert_eq!(text(ask("PUT", "admin/files/a.mp4?size=3", b"abc")), (400, "{\"error\":\"\\\"at\\\" is missing or not a number\"}".to_string()));

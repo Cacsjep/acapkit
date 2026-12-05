@@ -83,6 +83,11 @@ function manifest(c, described) {
     resources.dbus.requiredMethods = [...new Set([...(resources.dbus.requiredMethods || []), ...described.dbus])];
   }
   if (described.overlay) resources.overlay = { enabled: true };
+  if (described.groups?.length) {
+    resources.linux ||= {};
+    resources.linux.user ||= {};
+    resources.linux.user.groups = [...new Set([...(resources.linux.user.groups || []), ...described.groups])];
+  }
   return {
     schemaVersion: '2.2.0',
     ...(Object.keys(resources).length ? { resources } : {}),

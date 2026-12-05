@@ -1,0 +1,13 @@
+[package]
+name = "acapkit-storage"
+description = "The camera's SD card and network share: whether it can be used, the app's folder on it, and how much room there is."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+acapkit-dl.workspace = true
+acapkit-glib.workspace = true
+acapkit-http.workspace = true
+acapkit-json.workspace = true
+acapkit-sys.workspace = true

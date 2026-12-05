@@ -18,10 +18,13 @@
 //!   PUT  api/admin/settings    changes settings
 //!   GET  api/view/overlays     what the overlays are doing
 //!   POST api/op/demo/mark      shows (on=true) or hides the demo mark in the middle of the video
+//!   GET  api/view/card         how the SD card stands
+//!   GET  api/admin/card        the user's files on the SD card, as api/admin/files
 //!   GET  api/admin/files       the user's files, for <ak-files>; PUT, POST and DELETE change them
 
 use acapkit_axo::{Layer, Layers};
 use acapkit_data::{Field, Files, Folder, Limits, Settings};
+use acapkit_storage::{Storage, SD_CARD};
 use acapkit_event::{Events, Source};
 use acapkit_http::{document, error, ok, App, Level};
 use acapkit_json as json;
@@ -69,7 +72,7 @@ fn main() {
     let settings = match Folder::app() {
         Ok(folder) => {
             // The user's files live beside the settings, 16 MB at most together in this example.
-            files = Files::open(&folder, "files").map_err(|why| missing.push(("files".to_string(), why))).ok().map(|f| Arc::new(f.limits(Limits { file: 8 * 1024 * 1024, total: 16 * 1024 * 1024, count: 20, endings: Vec::new() })));
+            files = Files::open(&folder, "files").map_err(|why| missing.push(("files".to_string(), why))).ok().map(|f| Arc::new(f.limits(Limits { file: 8 * 1024 * 1024, total: 16 * 1024 * 1024, count: 20, endings: Vec::new(), reserve: 0 })));
             if let Some(files) = &files {
                 files.tidy();
             }
@@ -114,6 +117,7 @@ fn main() {
 
     let app = App::new("akevents", env!("CARGO_PKG_VERSION"), 2731)
         .overlay()
+        .group("storage")
         .dbus(acapkit_vapix::DBUS_METHOD)
         .pages(Level::Viewer, PAGES)
         .info(missing)
@@ -168,6 +172,13 @@ fn main() {
         Some(files) => acapkit_data::file_routes(app, Level::Viewer, Level::Admin, files),
         None => app,
     };
+    // A second folder on the SD card. The card comes and goes: the folder is asked for with every
+    // request, and while there is none the answer is the sentence that says why.
+    let card = Storage::watch(SD_CARD);
+    let on_card = Arc::new(Files::following(move || card.folder().map(|folder| folder.join("files"))).limits(Limits { file: 4 * 1024 * 1024 * 1024, total: u64::MAX / 4, count: 5000, endings: Vec::new(), reserve: 32 * 1024 * 1024 }));
+    on_card.tidy();
+    let app = acapkit_storage::route(app, Level::Viewer, "card", card);
+    let app = acapkit_data::file_routes_at(app, Level::Viewer, Level::Admin, "card", on_card);
     if let Err(e) = app.run() {
         eprintln!("akevents could not start: {e}");
         std::process::exit(1);

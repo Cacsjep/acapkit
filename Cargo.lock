@@ -31,6 +31,7 @@ version = "0.1.0"
 dependencies = [
  "acapkit-http",
  "acapkit-json",
+ "acapkit-sys",
 ]
 
 [[package]]
@@ -70,6 +71,17 @@ name = "acapkit-json"
 version = "0.1.0"
 
 [[package]]
+name = "acapkit-storage"
+version = "0.1.0"
+dependencies = [
+ "acapkit-dl",
+ "acapkit-glib",
+ "acapkit-http",
+ "acapkit-json",
+ "acapkit-sys",
+]
+
+[[package]]
 name = "acapkit-sys"
 version = "0.1.0"
 
@@ -104,6 +116,7 @@ dependencies = [
  "acapkit-event",
  "acapkit-http",
  "acapkit-json",
+ "acapkit-storage",
  "acapkit-sys",
  "acapkit-vapix",
 ]

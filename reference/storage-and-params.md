@@ -211,6 +211,27 @@ Manifest: the app's user needs the group `storage`
 (`"resources": { "linux": { "user": { "groups": ["storage"] } } }`; video_acap/player-app/manifest.json:5-8;
 microapp/app/manifest.json:9-13; card.rs:2).
 
+### What the kit has for this, and what was measured with it
+
+`acapkit-storage`: `Storage::watch(SD_CARD)` returns at once and follows the storage on the kit's one
+GLib main loop (every call into the library is made on that thread; the first is posted with
+`g_idle_add`). `folder()` is the app's folder or a sentence for the user. `Files::following` of
+`acapkit-data` asks for the folder with every request, and `Limits.reserve` keeps room free.
+`App::group("storage")` makes the build write the group into the manifest.
+
+Measured with the example app on the dev camera (AXIS P3265-V, AXIS OS 12.11, a 128 GB card,
+December 2026):
+
+- About two seconds after the app started the state was `ready`; `statvfs` on the app's folder gave
+  125.3 GB in all and 107.4 GB free. What the folder's path looks like was not written down here
+  on purpose: ask for it, do not build it.
+- 6 MB sent by `<ak-files>` in pieces of 2 MB were on the card after 1.5 s and came back byte for
+  byte. Removing the file answered 200.
+- Not tried: taking the card out while the app runs, a write-protected card, a full card, the
+  network share. Those states come from the two older apps' code, not from a measurement of the kit.
+- Right after an install the camera's proxy answered 503 for the app's page for a moment, until
+  the app listened again.
+
 ### Ids
 
 - "A camera usually has two: `SD_DISK` and `NetworkShare`. They are listed even when no card is

@@ -1773,7 +1773,7 @@
           "name": "src",
           "type": "string",
           "default": "api/admin/files",
-          "description": "Where the files are listed and changed. From a page in ui/ it is \"../api/admin/files\"."
+          "description": "Where the files are listed and changed. From a page in ui/ it is \"../api/admin/files\". A folder on the SD card has its own address; while there is no card it shows the app's sentence and looks again every few seconds."
         },
         {
           "name": "readonly",

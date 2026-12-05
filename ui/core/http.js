@@ -50,7 +50,10 @@ export async function getText(path, { signal } = {}) {
   }
   if (!res.ok) {
     const denied = res.status === 401 || res.status === 403;
-    const err = new Error(denied ? 'Your user is not allowed to see this' : `The camera answered with an error (${res.status})`);
+    // The app says why in {"error": "a sentence"}; the camera's own error pages are not JSON.
+    let said = '';
+    try { said = JSON.parse(await res.text())?.error || ''; } catch { /* not the app's answer */ }
+    const err = new Error(denied ? 'Your user is not allowed to see this' : (typeof said === 'string' && said) || `The camera answered with an error (${res.status})`);
     err.status = res.status;
     throw err;
   }

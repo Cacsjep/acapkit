@@ -186,6 +186,26 @@ export async function run(dirArg, args) {
       await sleep(1000);
       console.log('files after: ' + (await ev(`${F}.files.map((f) => f.name + ' ' + f.size).join(', ') || 'none'`)));
     }
+    // A folder on the SD card: how the card stands, and when it is ready a file there and back.
+    if (await ev(`!!document.querySelector('ak-files#card')`)) {
+      const C = `document.querySelector('ak-files#card')`;
+      await ev(`${C}.scrollIntoView({ block: 'center' })`);
+      let card = '';
+      for (let i = 0; i < 20; i++) { card = await ev(`fetch('../api/view/card', { cache: 'no-store' }).then((r) => r.text(), (e) => 'failed: ' + e.message)`); if (!/"(looking|preparing)"/.test(card)) break; await sleep(500); }
+      console.log('card: ' + card);
+      await ev(`${C}.reload()`);
+      await sleep(1500);
+      console.log('card on the page: ' + (await ev(`(${C}.querySelector('[role=alert]') || ${C}.querySelector('.ak-fhead'))?.textContent`)));
+      if (/"ready"/.test(card)) {
+        const t0 = Date.now();
+        await ev(`(() => { const b = new Uint8Array(6 * 1024 * 1024 + 7); for (let i = 0; i < b.length; i++) b[i] = (i * 17 + (i >> 9)) & 255; window.__csent = b; window.__cerr = []; ${C}.addEventListener('error', (e) => window.__cerr.push(e.detail)); ${C}.upload([new File([b], 'card check.bin')]); })()`);
+        for (let i = 0; i < 120 && !(await ev(`${C}.files.some((f) => f.name === 'card check.bin') || window.__cerr.length > 0`)); i++) await sleep(500);
+        console.log('card upload: ' + (await ev(`window.__cerr.join(' | ') || (${C}.files.find((f) => f.name === 'card check.bin')?.size + ' bytes listed')`)) + ' after ' + ((Date.now() - t0) / 1000).toFixed(1) + ' s, free ' + (await ev(`${C}.free`)));
+        console.log('card download: ' + (await ev(`fetch('../api/admin/card/card%20check.bin', { cache: 'no-store' }).then(async (r) => { const b = new Uint8Array(await r.arrayBuffer()); let same = b.length === window.__csent.length; for (let i = 0; same && i < b.length; i++) same = b[i] === window.__csent[i]; return r.status + ' ' + b.length + ' bytes, ' + (same ? 'the same' : 'DIFFERENT'); }, (e) => 'failed: ' + e.message)`)));
+        console.log('card remove: ' + (await ev(`fetch('../api/admin/card/card%20check.bin', { method: 'DELETE' }).then((r) => r.status)`)));
+      }
+      await shot(app.name + '-card');
+    }
     // The app's log, read by the page several times in a row: does the camera go on answering?
     if (await ev(`!!document.querySelector('ak-log')`)) {
       await ev(`(() => { const g = document.querySelector('ak-log'); g.scrollIntoView({ block: 'center' }); window.__logs = []; g.addEventListener('loaded', () => window.__logs.push('read')); g.addEventListener('error', (e) => window.__logs.push('failed: ' + e.detail)); g.setAttribute('every', '6'); })()`);

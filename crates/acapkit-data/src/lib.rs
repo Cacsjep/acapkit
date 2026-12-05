@@ -12,7 +12,7 @@
 mod files;
 mod settings;
 
-pub use files::{file_routes, Entry, Files, Limits, PIECE};
+pub use files::{file_routes, file_routes_at, Entry, Files, Limits, PIECE};
 pub use settings::{routes, Field, Settings};
 
 use std::fs;

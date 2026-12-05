@@ -118,6 +118,8 @@ const demos = {
     { title: 'Read only', html: '<ak-files class="grow" src="fake/files" readonly></ak-files>' },
     { title: 'Listing failed', html: '<ak-files class="grow" src="fake/files-error"></ak-files>' },
     { title: 'Listing takes long', html: '<ak-files class="grow" src="fake/files-slow"></ak-files>' },
+    { title: 'On the SD card', note: 'The app says how much room is left; a file that does not fit is refused before anything is sent.', html: '<ak-files class="grow" src="fake/files-card"></ak-files>' },
+    { title: 'No SD card', note: 'The sentence is the app\'s. The list is looked for again every few seconds, so it appears when a card is put in.', html: '<ak-files class="grow" src="fake/files-nocard"></ak-files>' },
   ],
   'ak-event-picker': [
     { title: 'Nothing chosen', note: 'Open it: search, arrow keys, Enter, Escape.', html: '<ak-event-picker src="fake/events"></ak-event-picker>' },

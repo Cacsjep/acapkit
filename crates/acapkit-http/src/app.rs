@@ -75,6 +75,7 @@ pub struct App {
     routes: Vec<Route>,
     dbus: Vec<String>,
     overlay: bool,
+    groups: Vec<String>,
 }
 
 /// `{"error": "<sentence>"}` with a status. The sentence is shown to the user as it is.
@@ -95,7 +96,7 @@ pub fn document(body: impl Into<Vec<u8>>) -> Answer {
 impl App {
     /// `name` is the app's name in the manifest (`appName`): the part of the address after `/local/`.
     pub fn new(name: &str, version: &str, port: u16) -> App {
-        App { name: name.into(), version: version.into(), port, pages: None, routes: Vec::new(), dbus: Vec::new(), overlay: false }
+        App { name: name.into(), version: version.into(), port, pages: None, routes: Vec::new(), dbus: Vec::new(), overlay: false, groups: Vec::new() }
     }
 
     /// A D-Bus method of the camera the app calls. The build lists it in the manifest
@@ -103,6 +104,15 @@ impl App {
     pub fn dbus(mut self, method: &str) -> App {
         if !self.dbus.iter().any(|m| m == method) {
             self.dbus.push(method.to_string());
+        }
+        self
+    }
+
+    /// A group the app's user on the camera must be in, such as "storage" for the SD card and the
+    /// network share. The build writes it into the manifest (`resources.linux.user.groups`).
+    pub fn group(mut self, group: &str) -> App {
+        if !self.groups.iter().any(|g| g == group) {
+            self.groups.push(group.to_string());
         }
         self
     }
@@ -180,7 +190,7 @@ impl App {
             .iter()
             .map(|r| format!("{{\"method\":{},\"path\":{},\"level\":{},\"about\":{}}}", json::string(r.method), json::string(&format!("api/{}/{}", r.level.segment(), r.path.join("/"))), json::string(r.level.access()), json::string(&r.about)))
             .collect();
-        format!("{{\"name\":{},\"version\":{},\"port\":{},\"reverseProxy\":[{}],\"dbus\":{},\"overlay\":{},\"routes\":[{}]}}", json::string(&self.name), json::string(&self.version), self.port, proxy.join(","), json::strings(&self.dbus), self.overlay, routes.join(","))
+        format!("{{\"name\":{},\"version\":{},\"port\":{},\"reverseProxy\":[{}],\"dbus\":{},\"overlay\":{},\"groups\":{},\"routes\":[{}]}}", json::string(&self.name), json::string(&self.version), self.port, proxy.join(","), json::strings(&self.dbus), self.overlay, json::strings(&self.groups), routes.join(","))
     }
 
     /// Answers one request. The camera forwards the full path, so `/local/<app>/` is taken off first.

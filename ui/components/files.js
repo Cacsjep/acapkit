@@ -26,6 +26,9 @@ export class Files extends Light {
   #sending = []; // { id, file, done, error, stop }
   #ids = 0;
   #failed = '';
+  #away = false;
+  #again = 0;
+  #free = null;
   #read = false;
   #renaming = null;
   #drags = 0;
@@ -58,6 +61,8 @@ export class Files extends Light {
   get files() { return this.#files.map((f) => ({ ...f })); }
   /** What the folder may hold, as the app said: { file, total, count, piece, endings }. */
   get limits() { return this.#limits ? { ...this.#limits } : null; }
+  /** The bytes that can still be written, when the app says so (a folder on the SD card), otherwise null. */
+  get free() { return this.#free; }
 
   #src() { return (this.getAttribute('src') || 'api/admin/files').split('?')[0]; }
   #of(name) { return `${this.#src()}/${encodeURIComponent(name)}`; }
@@ -78,6 +83,12 @@ export class Files extends Light {
     } catch (err) {
       if (mine !== this.#token) return;
       this.#failed = err.message;
+      // 503: the folder is on a storage that is not there right now (no SD card). It is looked
+      // for again while the element is on the page.
+      this.#away = err.status === 503;
+      this.#read = this.#read && !this.#away;
+      clearTimeout(this.#again);
+      if (this.#away && this.isConnected) this.#again = setTimeout(() => this.reload(), 5000);
       fire(this, 'error', err.message);
     }
     this.removeAttribute('aria-busy');
@@ -88,6 +99,7 @@ export class Files extends Light {
     this.#files = Array.isArray(doc?.files) ? doc.files : [];
     this.#used = Number(doc?.used) || this.#files.reduce((a, f) => a + f.size, 0);
     this.#limits = doc?.limits || this.#limits;
+    this.#free = typeof doc?.free === 'number' ? doc.free : null;
   }
 
   /** After a change by the user: read what is there now, and tell. */
@@ -106,6 +118,7 @@ export class Files extends Light {
       const ending = file.name.includes('.') ? file.name.split('.').pop().toLowerCase() : '';
       if (l?.endings?.length && !l.endings.includes(ending)) item.error = `Only files ending in ${l.endings.join(', ')} are taken`;
       else if (l && file.size > l.file) item.error = `A file may be ${bytes(l.file)} at most; this one has ${bytes(file.size)}`;
+      else if (this.#free !== null && file.size > this.#free + (this.#files.find((f) => f.name === file.name)?.size || 0)) item.error = `This file has ${bytes(file.size)}, and ${bytes(this.#free)} are free`;
       this.#sending.push(item);
       if (!item.error) this.#send(item);
       else fire(this, 'error', item.error);
@@ -209,7 +222,7 @@ export class Files extends Light {
 
   #paint() {
     if (this.#failed && !this.#read) {
-      this.innerHTML = `<div class="row" role="alert"><span class="grow">${esc(this.#failed)}<span class="sub">The files could not be listed</span></span><button class="pill small" type="button" data-do="again">Try again</button></div>`;
+      this.innerHTML = `<div class="row" role="alert"><span class="grow">${esc(this.#failed)}<span class="sub">${this.#away ? 'Looked for again every few seconds' : 'The files could not be listed'}</span></span><button class="pill small" type="button" data-do="again">Try again</button></div>`;
       return;
     }
     if (!this.#read) {
@@ -219,8 +232,8 @@ export class Files extends Light {
     const off = this.#off();
     const l = this.#limits;
     const n = this.#files.length;
-    const head = `<div class="row ak-fhead"><span class="grow">${n} file${n === 1 ? '' : 's'}<span class="sub">${esc(bytes(this.#used))}${l ? ` of ${esc(bytes(l.total))}` : ''}${!off && l?.endings?.length ? `. Taken: ${esc(l.endings.join(', '))}` : ''}</span></span>${
-      l ? `<ak-progress value="${this.#used}" max="${l.total}" label="Space used"></ak-progress>` : ''}${
+    const head = `<div class="row ak-fhead"><span class="grow">${n} file${n === 1 ? '' : 's'}<span class="sub">${esc(bytes(this.#used))}${this.#free !== null ? `, ${esc(bytes(this.#free))} free` : l ? ` of ${esc(bytes(l.total))}` : ''}${!off && l?.endings?.length ? `. Taken: ${esc(l.endings.join(', '))}` : ''}</span></span>${
+      l ? `<ak-progress value="${this.#used}" max="${this.#free !== null ? Math.min(l.total, this.#used + this.#free) || 1 : l.total}" label="Space used"></ak-progress>` : ''}${
       off ? '' : `<input type="file" multiple hidden${l?.endings?.length ? ` accept="${esc(l.endings.map((x) => '.' + x).join(','))}"` : ''}><button class="pill small" type="button" data-do="add">${icon('plus')}Add files</button>`}</div>`;
     const sending = this.#sending.map((s) => s.error
       ? `<div class="row" data-id="${s.id}"><span class="grow">${esc(s.file.name)}<span class="sub ak-bad" role="alert">${esc(s.error)}</span></span><button class="pill small" type="button" data-do="dismiss">Dismiss</button></div>`
@@ -248,7 +261,7 @@ export class Files extends Light {
       { method: 'DELETE', path: 'api/admin/files/<name>', answer: 'Removes the file.' },
     ],
     attributes: [
-      { name: 'src', type: 'string', default: 'api/admin/files', description: 'Where the files are listed and changed. From a page in ui/ it is "../api/admin/files".' },
+      { name: 'src', type: 'string', default: 'api/admin/files', description: 'Where the files are listed and changed. From a page in ui/ it is "../api/admin/files". A folder on the SD card has its own address; while there is no card it shows the app\'s sentence and looks again every few seconds.' },
       { name: 'readonly', type: 'boolean', description: 'Lists and lets download only. For a page of a lower level, with src at the address that level may read.' },
       { name: 'label', type: 'string', description: 'Not shown; kept for the page\'s own use.' },
     ],

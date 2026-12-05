@@ -8,3 +8,4 @@ license.workspace = true
 [dependencies]
 acapkit-http.workspace = true
 acapkit-json.workspace = true
+acapkit-sys.workspace = true

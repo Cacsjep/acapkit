@@ -19,11 +19,11 @@ on a real one:
 | Live video | `ak-live` (H.264 and H.265 decoded in a worker, MJPEG fallback), `ak-draw` (shapes on the picture) | |
 | The camera's events | `ak-event-picker`, `ak-event-log` | `acapkit-event`, `acapkit-vapix` |
 | Settings | `ak-params` | `acapkit-data` (`Settings`) |
-| The user's files | `ak-files` | `acapkit-data` (`Files`) |
+| The user's files, in the app's folder or on the SD card | `ak-files` | `acapkit-data` (`Files`), `acapkit-storage` |
 | Drawing into the video | | `acapkit-axo` (layers), `acapkit-cairo`, `acapkit-vdo` |
 | About and log | `ak-status`, `ak-log` | |
 
-Not built yet: SD card and network shares, camera parameters, PTZ, schedules, a few more elements
+Not built yet: camera parameters, PTZ, schedules, a few more elements
 (colour, date, table). `SPEC.md` says what is planned; `reference/` holds what is known about the
 platform, with sources and measurements.
 
