@@ -601,12 +601,13 @@ From `ui/kit.js`, besides the tags:
 Each is added to Cargo.toml as `acapkit-<name> = { path = "acapkit/crates/acapkit-<name>" }`. What a crate needs from the manifest is one call on the `App`; the build writes the entry.
 
 - `acapkit-assets`: For build.rs: puts the built pages into the binary.
-- `acapkit-axo`: Overlays in the camera's video: layers placed as fractions of the picture, drawn with cairo, on every stream. Needs: `.overlay()` on the App.
+- `acapkit-axo`: Overlays in the camera's video: layers drawn with cairo, or an app's own pixels, placed as fractions of the picture on every stream. Needs: `.overlay()` on the App.
 - `acapkit-cairo`: Drawing with the camera's cairo: shapes and text into a picture of pixels, for overlays.
 - `acapkit-data`: What an app keeps: files in its data folder written safely, settings with a form, and files the user brings.
 - `acapkit-datahub`: The Device Data Hub of AXIS OS: topics that apps and the device write to and read from, such as the scene metadata. Needs: AXIS OS 12.11 (`"minOs": "12.11"`), and `.data_hub()` or `.data_hub_topic(name, readers)` on the App.
 - `acapkit-dl`: Opens camera libraries at run time, never linked.
 - `acapkit-event`: The camera's events: the app's own declared and sent, others subscribed to, and the list for the event picker. Needs: nothing to declare, send and subscribe; the list of the events of the camera for `<ak-event-picker>` goes through `acapkit-vapix` and needs its entry.
+- `acapkit-gl`: Drawing into the camera's video with its GPU: shaders that paint an area of the picture on every stream, also from the camera's own pictures. Needs: `.overlay()` and `.group("gpu")` on the App.
 - `acapkit-glib`: The one GLib main loop, and what GLib-based camera libraries hand back.
 - `acapkit-http`: The local HTTP server of a camera app: routes with user levels, pages, no caching.
 - `acapkit-json`: JSON text written by hand.
@@ -614,7 +615,7 @@ Each is added to Cargo.toml as `acapkit-<name> = { path = "acapkit/crates/acapki
 - `acapkit-storage`: The camera's SD card and network share: whether it can be used, the app's folder on it, and how much room there is. Needs: `.group("storage")` on the App.
 - `acapkit-sys`: What the system tells: load, memory, disk space, and the request to stop.
 - `acapkit-vapix`: The camera's own HTTP API from inside an app, with the service account from D-Bus. Needs: `.dbus(acapkit_vapix::DBUS_METHOD)` on the App.
-- `acapkit-vdo`: What the camera's video system knows: the streams that run and the sizes of a channel.
+- `acapkit-vdo`: The camera's video system: the streams that run, the sizes of a channel, and the pictures themselves as pixels.
 
 ## What the device and the manifest must have
 

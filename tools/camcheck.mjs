@@ -161,7 +161,8 @@ export async function run(dirArg, args) {
       // The insight dialog may still be open from the step before: a press beside it would only close it.
       for (const type of ['keyDown', 'keyUp']) await send('Input.dispatchKeyEvent', { type, key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
       await sleep(600);
-      const kept = () => ev(`fetch('../api/view/settings', { cache: 'no-store' }).then((r) => r.json()).then((d) => JSON.stringify(d.values), (e) => 'failed: ' + e.message)`);
+      // Where the first form of the page reads, at the level every user reaches: not every app keeps its settings at api/.../settings.
+      const kept = () => ev(`fetch((document.querySelector('ak-params').getAttribute('src') || '../api/admin/settings').replace(/api.(admin|op)./, 'api/view/'), { cache: 'no-store' }).then((r) => r.json()).then((d) => JSON.stringify(d.values), (e) => 'failed: ' + e.message)`);
       console.log('settings kept before: ' + (await kept()));
       console.log('settings rows: ' + (await ev(`[...document.querySelectorAll('ak-params .row')].map((r) => r.dataset.key || r.innerText).join(', ')`)));
       const sw = await ev(`(() => { const b = document.querySelector('ak-params [data-key=loud] ak-switch'); if (!b) return null; b.scrollIntoView({ block: 'center' }); const r = b.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; })()`);

@@ -37,6 +37,7 @@ cargo test                                                 tests on this machine
 cargo run -- --addr 127.0.0.1:__PORT__                         the app on this machine, without pages
 node acapkit/tools/acap.mjs build .                        pages, tests, cross-build, package (build/*.eap)
 node acapkit/tools/acap.mjs deploy . --env camera.env      install and start on the camera
+node acapkit/tools/acap.mjs page .                         the page on this machine at /local/__NAME__/ui/, without the app: answer it with setFake()
 node acapkit/tools/acap.mjs check .                        the pages: nothing inline, nothing from another host, no bare fetch
 node acapkit/tools/acap.mjs camcheck . --env camera.env    the page on the camera in a headless browser; it only reads
                                                            (--write also sends a file to <ak-files> and removes it)
@@ -108,6 +109,29 @@ needs a port of its own: change it there when another app has the same.
   Places and sizes are fractions of the picture, so a layer is at the same place in every stream.
   `handle.redraw()` after its content changed, `handle.place(x, y)` to move it, `handle.show(false)`
   to hide it. Add `.overlay()` to the `App`, and the crate to `Cargo.toml` like the others.
+- The camera's pictures inside the app: `acapkit-vdo`. `let mut feed = Feed::new(Want::channel(1)
+  .size(1280, 720).fps(30.0).pixels(Pixels::Nv12));` once, then in a loop `match
+  feed.next(Duration::from_millis(100))`: `Next::Frame(frame)` has `frame.luma()` (and
+  `chroma()`), a `Plane` with `data`, `width`, `height` and `pitch` (bytes from row to row, which
+  can be more than the width); `Next::Nothing` is no new picture yet; `Next::Down` means the
+  camera gives none right now (`feed.why()` says why) and the feed opens the stream again by
+  itself, also after the video system was restarted. Drop a frame soon: the camera has only a
+  few. `feed.close()` while nobody needs pictures. The app's own stream is listed among the
+  camera's streams: `feed.capture()` has its `id`.
+- The app's own pixels over the picture (a filter, a mask): `Stage` of `acapkit-axo`.
+  `let mut stage = Stage::open(1)?;`, `stage.set_area(Area { x, y, width, height })` in fractions
+  of the picture (`Area::FULL`), `stage.skip(&[capture.id])`, then per picture
+  `stage.write(|pixels, width, height, pitch| { .. })`: the closure runs once per stream with
+  that stream's overlay memory, rows `pitch` bytes apart, four bytes a pixel (blue, green, red,
+  alpha; colours multiplied by alpha). Write every pixel, front to back, and never read it.
+  `stage.viewers()` is empty while nobody watches (then take no pictures); `stage.silent()` is a
+  sentence while the video system does not answer; `stage.clear()` takes the overlays out of
+  the video, which is what to do when no new picture has come for a second. Add `.overlay()`.
+  Work on pixels with NEON on the CPU where it can be done: on ARTPEC-8 the processor fills a
+  full HD overlay in a few milliseconds, the GPU needs 17.
+- A shader instead: `Stage` of `acapkit-gl` has the same and `stage.draw(|gl, w, h| { gl.paint(
+  &program, &[&texture]); Ok(()) })`, with `stage.gl().program(fragment)`, `.texture(..)`,
+  `.upload(..)`. Add `.overlay()` and `.group("gpu")`. Read the head of the crate first.
 - The Device Data Hub (scene metadata such as object tracks, the device's processor and memory
   load, or a channel between two apps): `acapkit-datahub`. It needs AXIS OS 12.11: set
   `"minOs": "12.11"` in `acap.json`. Reading a topic of the device: `.data_hub()` on the `App`,

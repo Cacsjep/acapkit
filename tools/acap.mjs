@@ -30,6 +30,7 @@ const NEEDS_OF = {
   'acapkit-event': 'nothing to declare, send and subscribe; the list of the events of the camera for `<ak-event-picker>` goes through `acapkit-vapix` and needs its entry.',
   'acapkit-storage': '`.group("storage")` on the App.',
   'acapkit-axo': '`.overlay()` on the App.',
+  'acapkit-gl': '`.overlay()` and `.group("gpu")` on the App.',
   'acapkit-param': '`.param(name, default, type)` on the App for parameters made at install; nothing to read and set.',
   'acapkit-datahub': 'AXIS OS 12.11 (`"minOs": "12.11"`), and `.data_hub()` or `.data_hub_topic(name, readers)` on the App.',
 };
@@ -156,11 +157,12 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
     else if (cmd === 'testusers') await (await import('./users.mjs')).testusers(arg, process.argv.slice(4));
     else if (cmd === 'levels') await (await import('./users.mjs')).levels(arg, process.argv.slice(4));
     else if (cmd === 'camask') await (await import('./users.mjs')).camask(arg, process.argv.slice(4));
+    else if (cmd === 'page') await (await import('./app.mjs')).page(arg, process.argv[4]);
     else if (cmd === 'build') await (await import('./app.mjs')).build(arg);
     else if (cmd === 'deploy') await (await import('./app.mjs')).deploy(arg, process.argv.slice(4));
     else if (cmd === 'logs') await (await import('./app.mjs')).logs(arg, process.argv.slice(4));
     else if (cmd === 'fetch') await (await import('./app.mjs')).fetchPath(arg, process.argv[4], process.argv.slice(5));
-    else { console.log('Use: node tools/acap.mjs gallery | docs | check | uicheck | pages | check <app> | new <folder> --name <app> --vendor <who> --vendor-id <id> | build <app> | deploy <app> | camcheck <app> | logs <app> | fetch <app> <path> | camask <app> </camera path> | site <app>'); process.exit(cmd ? 1 : 0); }
+    else { console.log('Use: node tools/acap.mjs gallery | docs | check | uicheck | pages | check <app> | page <app> [port] | new <folder> --name <app> --vendor <who> --vendor-id <id> | build <app> | deploy <app> | camcheck <app> | logs <app> | fetch <app> <path> | camask <app> </camera path> | site <app>'); process.exit(cmd ? 1 : 0); }
   } catch (e) {
     console.error(e.message || e);
     process.exit(1);

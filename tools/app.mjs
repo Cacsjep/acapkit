@@ -11,7 +11,7 @@ import { execFileSync, execSync, spawnSync } from 'node:child_process';
 import { cp, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { existsSync, readFileSync } from 'node:fs';
 import { basename, dirname, join, relative, resolve } from 'node:path';
-import { root } from './lib.mjs';
+import { root, serve } from './lib.mjs';
 
 const BUILDER = 'acapkit-builder';
 const TARGET = 'aarch64-unknown-linux-gnu';
@@ -73,6 +73,28 @@ async function assemble(dir) {
   await cp(join(dir, 'page'), dist, { recursive: true });
   await cp(join(root, 'ui'), join(dist, 'kit'), { recursive: true, filter: (src) => !relative(join(root, 'ui'), src).startsWith('fake') });
   if (!existsSync(join(dist, 'index.html'))) throw new Error(`${join(dir, 'page')} needs an index.html`);
+}
+
+/**
+ * Serves an app's pages on this machine as the camera would: at /local/<app>/ui/, with the kit
+ * beside them as kit/, under the camera's content policy. There is no backend: the page answers
+ * its own requests with setFake() from kit.js, which is how every state of a page is built and
+ * looked at before a camera is involved. Files are read anew with every request.
+ */
+export async function page(dirArg, portArg) {
+  const dir = resolve(dirArg || '.');
+  const c = await config(dir);
+  if (!existsSync(join(dir, 'page', 'index.html'))) throw new Error(`${join(dir, 'page')} needs an index.html`);
+  const port = Number(portArg) || 5181;
+  const mount = `/local/${c.name}/ui/`;
+  await serve(port, dir, (path) => {
+    if (path === '/index.html') return mount;
+    if (!path.startsWith(mount)) return null;
+    const rest = path.slice(mount.length);
+    return rest.startsWith('kit/') ? [join(root, 'ui'), rest.slice(4)] : [join(dir, 'page'), rest];
+  });
+  console.log(`The page of ${c.name} is on http://localhost:${port}${mount}  (Ctrl+C stops it)
+It has no backend here: let the page answer itself with setFake() from ./kit/kit.js.`);
 }
 
 function manifest(c, described) {

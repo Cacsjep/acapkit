@@ -7,6 +7,8 @@
 //!   picture and a closure that draws it. The layers appear on every stream of a video channel,
 //!   each drawn in that stream's own pixels, also on streams that start later.
 //! - [`Axo`] is the library itself: create an overlay, ask for a buffer, fill it, submit it.
+//!   [`Axo::create_gpu`] makes an overlay whose buffers the GPU draws into (as dma-bufs); the
+//!   crate `acapkit-gl` does that drawing.
 //!
 //! ```no_run
 //! use acapkit_axo::{Layer, Layers};
@@ -24,9 +26,11 @@
 //! ```
 
 mod layers;
+mod stage;
 
 pub use acapkit_cairo::{Canvas, Picture};
 pub use layers::{Handle, Layer, Layers, Status};
+pub use stage::{Area, Drawn, Held, Stage};
 
 use acapkit_dl::library;
 use std::ffi::{c_char, c_int, c_uint, c_ulong, c_void, CStr};
@@ -42,6 +46,7 @@ pub const ERR_NO_STREAM: u32 = 4;
 pub const ERR_NOT_AVAILABLE: u32 = 5;
 const FORMAT_ARGB32: c_int = 1;
 const FLAGS_NONE: c_int = 0;
+const FLAGS_GPU: c_int = 1 << 2;
 
 library! {
     Lib {
@@ -75,6 +80,34 @@ library! {
         fn axo_err_get_message(AxoErr) -> *const c_char;
         fn axo_err_get_code(AxoErr) -> c_int;
         fn axo_err_clear(*mut AxoErr);
+    }
+}
+
+library! {
+    /// What only overlays drawn by the GPU need. Looked up when the first one is made, so that a
+    /// device without these functions still draws with the CPU.
+    GpuLib {
+        fn axo_detailed_format_get_drm_fourcc(Ptr) -> u32;
+        fn axo_detailed_format_get_drm_modifier(Ptr, c_uint) -> u64;
+        fn axo_props_set_manual_dma_sync(Ptr, bool);
+        fn axo_buffer_get_dma_buf_fd(Ptr) -> c_int;
+        fn axo_buffer_dma_buf_supported() -> bool;
+    }
+}
+
+/// How the device stores the pixels of an overlay the GPU draws into: what the GPU driver must be
+/// told when it takes a buffer as its target.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Format {
+    /// The DRM fourcc, such as AR24.
+    pub fourcc: u32,
+    pub modifier: u64,
+}
+
+impl Format {
+    /// The fourcc as its four letters, for example "AR24".
+    pub fn fourcc_text(&self) -> String {
+        self.fourcc.to_le_bytes().iter().map(|&b| if b.is_ascii_graphic() { b as char } else { '?' }).collect()
     }
 }
 
@@ -127,6 +160,8 @@ pub struct Overlay {
     /// The size of the buffers, with the padding the device wants.
     pub full_width: u32,
     pub full_height: u32,
+    /// How the pixels are stored, for an overlay made with [`Axo::create_gpu`].
+    pub format: Option<Format>,
 }
 
 /// A buffer that was handed out. It must be given back with [`Axo::submit`], also when drawing failed.
@@ -136,7 +171,7 @@ pub struct Buffer {
 }
 
 /// The library, started. It stays started for the life of the value.
-pub struct Axo(Lib);
+pub struct Axo(Lib, Result<GpuLib, String>);
 
 // The library holds no thread-bound state that we know of. Use it from one thread at a time:
 // calls from several threads at once were never tested.
@@ -145,7 +180,7 @@ unsafe impl Send for Axo {}
 impl Axo {
     pub fn open() -> Result<Axo, String> {
         let lib = Lib::open("libaxoverlay2.so.2")?;
-        let axo = Axo(lib);
+        let axo = Axo(lib, GpuLib::open("libaxoverlay2.so.2"));
         unsafe {
             let mut err: AxoErr = std::ptr::null_mut();
             if !(axo.0.axo_start)(std::ptr::null_mut(), &mut err) {
@@ -169,14 +204,55 @@ impl Axo {
 
     /// Creates an overlay of ARGB pixels on one stream. One pixel of it is one pixel of the stream.
     pub fn create(&self, place: &Place) -> Result<Overlay, Error> {
+        self.make(place, None)
+    }
+
+    /// Whether this device hands out overlay buffers the GPU can draw into. The error says what
+    /// is missing.
+    pub fn gpu(&self) -> Result<(), String> {
+        let gpu = self.1.as_ref().map_err(|why| format!("The overlay library has no buffers for the GPU: {why}"))?;
+        if unsafe { (gpu.axo_buffer_dma_buf_supported)() } {
+            Ok(())
+        } else {
+            Err("This camera does not hand out overlay buffers the GPU can draw into".into())
+        }
+    }
+
+    /// Creates an overlay like [`Axo::create`] whose buffers are drawn by the GPU only: each
+    /// buffer is a dma-buf ([`Axo::dma_buf`]) in the [`Format`] of the overlay, and its size is
+    /// padded to what the GPU driver wants. Three buffers suit a picture that changes with every
+    /// frame. The app needs the group "gpu" (`.group("gpu")` on the `App`).
+    pub fn create_gpu(&self, place: &Place) -> Result<Overlay, Error> {
+        match &self.1 {
+            Ok(gpu) => self.make(place, Some(gpu)),
+            Err(why) => Err(Error { code: ERR_NOT_AVAILABLE, message: format!("The overlay library has no buffers for the GPU: {why}") }),
+        }
+    }
+
+    /// The buffer as a dma-buf, for an overlay made with [`Axo::create_gpu`]. The descriptor
+    /// belongs to the buffer: do not close it.
+    pub fn dma_buf(&self, buffer: &Buffer) -> Option<i32> {
+        let gpu = self.1.as_ref().ok()?;
+        let fd = unsafe { (gpu.axo_buffer_get_dma_buf_fd)(buffer.ptr) };
+        (fd >= 0).then_some(fd)
+    }
+
+    fn make(&self, place: &Place, gpu: Option<&GpuLib>) -> Result<Overlay, Error> {
         unsafe {
             let mut err: AxoErr = std::ptr::null_mut();
-            let detailed = (self.0.axo_suggest_detailed_format)(FORMAT_ARGB32, FLAGS_NONE, &mut err);
+            let detailed = (self.0.axo_suggest_detailed_format)(FORMAT_ARGB32, if gpu.is_some() { FLAGS_GPU } else { FLAGS_NONE }, &mut err);
             if detailed.is_null() {
                 return Err(self.take(err));
             }
             let (mut full_width, mut full_height) = (0, 0);
             (self.0.axo_detailed_format_get_aligned_size)(detailed, place.width, place.height, &mut full_width, &mut full_height);
+            let format = gpu.map(|gpu| Format { fourcc: (gpu.axo_detailed_format_get_drm_fourcc)(detailed), modifier: (gpu.axo_detailed_format_get_drm_modifier)(detailed, 0) });
+            if gpu.is_some() {
+                // The GPU driver may want more than the overlay system: 16 x 16 is taken to be
+                // enough (Axis' axoverlay2-skia example).
+                full_width = (full_width + 15) & !15;
+                full_height = (full_height + 15) & !15;
+            }
             let props = (self.0.axo_props_new)();
             (self.0.axo_props_set_detailed_format)(props, detailed);
             (self.0.axo_props_set_size)(props, full_width, full_height);
@@ -188,6 +264,10 @@ impl Axo {
             }
             (self.0.axo_props_set_position)(props, place.x * 2.0 - 1.0, place.y * 2.0 - 1.0);
             (self.0.axo_props_set_nbr_of_buffers)(props, place.buffers.max(1));
+            if let Some(gpu) = gpu {
+                // Only the GPU draws: the CPU's cache is not synchronized with the buffer.
+                (gpu.axo_props_set_manual_dma_sync)(props, true);
+            }
             let matching = (self.0.axo_match_new)();
             (self.0.axo_match_stream_id)(matching, place.stream as c_int);
             let id = (self.0.axo_create_overlay)(props, matching, &mut err);
@@ -197,7 +277,7 @@ impl Axo {
             if id < 0 {
                 return Err(self.take(err));
             }
-            Ok(Overlay { id, width: place.width, height: place.height, full_width, full_height })
+            Ok(Overlay { id, width: place.width, height: place.height, full_width, full_height, format })
         }
     }
 
@@ -248,6 +328,24 @@ impl Axo {
                 return Err(self.take(err));
             }
             Ok(())
+        }
+    }
+
+    /// The pixels of a buffer that is not one for the GPU: where they are, and the width and
+    /// height of the buffer (rows of `width * 4` bytes). The size has been checked.
+    pub(crate) fn pixels(&self, buffer: &Buffer) -> Result<(*mut u8, usize, usize), Error> {
+        unsafe {
+            let mut err: AxoErr = std::ptr::null_mut();
+            let data = (self.0.axo_buffer_get_data)(buffer.ptr, &mut err) as *mut u8;
+            if data.is_null() {
+                return Err(self.take(err));
+            }
+            let size = (self.0.axo_buffer_get_byte_size)(buffer.ptr);
+            let (width, height) = ((self.0.axo_buffer_get_width)(buffer.ptr) as usize, (self.0.axo_buffer_get_height)(buffer.ptr) as usize);
+            if width == 0 || height == 0 || width * 4 * height > size {
+                return Err(Error { code: 0, message: format!("The buffer of {size} bytes does not fit {width} x {height} pixels") });
+            }
+            Ok((data, width, height))
         }
     }
 
