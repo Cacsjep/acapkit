@@ -61,6 +61,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "acapkit-gl"
+version = "0.1.0"
+dependencies = [
+ "acapkit-axo",
+ "acapkit-dl",
+ "acapkit-vdo",
+]
+
+[[package]]
 name = "acapkit-glib"
 version = "0.1.0"
 dependencies = [

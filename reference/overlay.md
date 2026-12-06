@@ -600,6 +600,42 @@ Limits to remember:
 - Ways out named but not built: create and paint for a new stream on a helper thread; one worker per
   stream (interstream/docs/poc-results.md:54, :56-57).
 
+### An app's own pixels on every stream, measured with the kit (AXIS P3265-V (ARTPEC-8), AXIS OS 12.11.147, December 2026)
+
+An edge filter over the whole picture, 30 pictures a second, pictures of 1280 x 720 taken with
+`Feed` of `acapkit-vdo`, shown on one 1920 x 1080 stream unless said otherwise. Milliseconds per
+picture, from the camera's pixels to the overlay shown.
+
+| How | ms |
+| --- | --- |
+| GPU, one pass at the size of the stream, 9 texture readings per pixel (`acapkit-gl`) | 88 |
+| GPU, the edges at 1280 x 720 into a texture (4 readings), then one reading per pixel of the stream | 42 |
+| Edges with NEON on the CPU, the GPU only colours and scales (one reading per pixel) | 25 |
+| Edges with NEON, pixels written with NEON into the overlay memory (`Stage::write` of `acapkit-axo`), three threads | 11 |
+| The same with a 1280 x 720 stream beside the 1920 x 1080 one | 17 |
+| Pictures of 1920 x 1080 at 50 a second, Sobel in bytes (means, never wider than a byte), pixels woven with zips instead of the interleaved store, four threads | 7 to 10 |
+
+- The GPU (Vivante GC8000ULVX) is bound by the pixels it fills: about 17 to 19 ms for a
+  1920 x 1080 overlay with the simplest shader, 8.5 ms more for a 1280 x 720 stream beside it,
+  and about 22 ms per million pixels drawn into a texture with 4 readings. Clearing a
+  buffer's padding with every picture fills the buffer once more: `Gl::aim` clears it once per buffer.
+- Giving a one-byte texture to the GPU (`Gl::upload`, waited for): 0.7 ms at 640 x 360, 2.3 ms
+  at 1280 x 720, 6.4 ms at 1920 x 1080.
+- Writing overlay memory from three threads, row by row, front to back, each row made in
+  ordinary memory first: no tearing seen, and the camera's own stream kept its rate.
+- The app's own overlay did not come back in the pictures `Feed` took (asked for with
+  `overlays` off): the edges did not feed on themselves.
+- On the four Cortex-A53 of this chip the arithmetic costs, not the memory: 8 MB are filled in
+  1.2 ms, but a Sobel in sixteen-bit lanes took 10 ms a thread for two million pixels, and the
+  store of four interleaved vectors (`vst4q_u8`) 5.6 ms where zips and four plain stores take 3.
+  Four threads were 1.5 to 2.5 times as fast as one, on a device 54 % busy with its own work.
+- Filling 3840 x 2160 from pictures of 1920 x 1080 (every pixel four times) took 10 to 14 ms in
+  memory of the app. This camera has no such stream: on a real one it is not tried.
+- Not tried: a restart of the video system while a stage and a feed run (the code paths are
+  the ones a closed stream and a refused buffer take, which were tried by changing the size of
+  the pictures and by streams that came and went), other chips, rotated streams, premultiplied
+  against straight alpha on a see-through ground beyond one look at the picture.
+
 ## 14. The camera's own overlay API (microapp `std/overlays`)
 
 Called from inside the app through the VAPIX service account (`vapix-inside-app.md`). These overlays

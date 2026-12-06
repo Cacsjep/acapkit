@@ -1802,7 +1802,7 @@
         {
           "name": "hide",
           "type": "string",
-          "description": "Controls to leave out, separated by spaces: play, stats, source, snapshot, zoom, fullscreen."
+          "description": "Controls to leave out, separated by spaces: play, live (the badge that says Live, Connecting or Stopped), stats, source, snapshot, zoom, fullscreen."
         },
         {
           "name": "no-controls",

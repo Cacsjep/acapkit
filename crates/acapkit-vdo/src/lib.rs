@@ -5,19 +5,25 @@
 //! So whoever wants an overlay at the same place of the picture in every stream needs the list of
 //! streams with their sizes: that is what this crate gives.
 //!
+//! [`Feed`] and [`Capture`] give the pictures themselves, as raw pixels (see `capture.rs`).
+//!
 //! The libraries are opened at run time. On a device without them [`Vdo::open`] says which is
 //! missing and the app goes on without.
+
+mod capture;
+
+pub use capture::{Capture, Error, Feed, Frame, Next, Pixels, Plane, Want, ERROR_INTERFACE_DOWN, ERROR_NO_DATA, ERROR_SILENT};
 
 use acapkit_dl::library;
 use std::ffi::{c_char, c_int, c_uint, c_void, CStr};
 
-type Ptr = *mut c_void;
+pub(crate) type Ptr = *mut c_void;
 
 #[repr(C)]
-struct GError {
-    domain: u32,
-    code: c_int,
-    message: *const c_char,
+pub(crate) struct GError {
+    pub(crate) domain: u32,
+    pub(crate) code: c_int,
+    pub(crate) message: *const c_char,
 }
 
 #[repr(C)]
@@ -47,6 +53,7 @@ library! {
 }
 
 library! {
+    #[allow(dead_code)]
     GLib {
         fn g_error_free(*mut GError);
         fn g_list_free(*mut GList);

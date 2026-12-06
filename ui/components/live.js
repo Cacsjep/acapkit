@@ -103,7 +103,7 @@ export class Live extends Base {
       { name: 'paused', type: 'boolean', description: 'It does not start by itself.' },
       { name: 'fit', type: '"contain" | "cover"', default: 'contain', description: 'Whether the whole picture is shown with bars, or the element is filled and the picture cut.' },
       { name: 'fill', type: 'boolean', description: 'The element fills the height it is given instead of taking the picture\'s shape.' },
-      { name: 'hide', type: 'string', description: 'Controls to leave out, separated by spaces: play, stats, source, snapshot, zoom, fullscreen.' },
+      { name: 'hide', type: 'string', description: 'Controls to leave out, separated by spaces: play, live (the badge that says Live, Connecting or Stopped), stats, source, snapshot, zoom, fullscreen.' },
       { name: 'no-controls', type: 'boolean', description: 'Leaves out the whole bar of controls.' },
       { name: 'bar', type: '"over" | "below"', default: 'over', description: 'Where the controls are: over the lower edge of the picture, shown while the pointer moves, or below it, always there. Use "below" when the user draws on the picture.' },
       { name: 'wheel-zoom', type: 'boolean', description: 'The mouse wheel zooms without Ctrl. For a page that is a video wall; on a page that scrolls, leave it out.' },
@@ -708,7 +708,7 @@ export class Live extends Base {
       const b = root.querySelector(`[data-do="${name}"]`);
       if (name !== 'zoom') b.hidden = this.#off(name);
     }
-    $.live.hidden = this.#off('play');
+    $.live.hidden = this.#off('play') || this.#off('live');
     const play = root.querySelector('[data-do="play"]');
     play.innerHTML = icon(this.#wanted ? 'pause' : 'play');
     play.setAttribute('aria-label', this.#wanted ? 'Stop' : 'Play');

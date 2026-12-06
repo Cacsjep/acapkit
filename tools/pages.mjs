@@ -160,7 +160,7 @@ ${body}
 const GROUPS = [
   ['The app itself', ['acapkit-http', 'acapkit-data', 'acapkit-json', 'acapkit-sys', 'acapkit-assets']],
   ['The camera', ['acapkit-vapix', 'acapkit-event', 'acapkit-param', 'acapkit-datahub', 'acapkit-storage', 'acapkit-vdo']],
-  ['Drawing into the video', ['acapkit-axo', 'acapkit-cairo']],
+  ['Drawing into the video', ['acapkit-axo', 'acapkit-cairo', 'acapkit-gl']],
   ['Underneath', ['acapkit-dl', 'acapkit-glib']],
 ];
 

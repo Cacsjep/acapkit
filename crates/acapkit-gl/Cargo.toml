@@ -1,0 +1,11 @@
+[package]
+name = "acapkit-gl"
+description = "Drawing into the camera's video with its GPU: shaders that paint an area of the picture on every stream, also from the camera's own pictures."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+acapkit-dl.workspace = true
+acapkit-vdo.workspace = true
+acapkit-axo.workspace = true

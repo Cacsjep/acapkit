@@ -13,7 +13,7 @@ ui/components/   camera components with a shadow root
 ui/fake/         fake data: every component, every state
 ui/kit.js        registers everything
 crates/          Rust crates: dl, glib, json, sys, http (routes with user levels), assets, data,
-                 vapix, event, param, storage, vdo, axo, cairo, datahub
+                 vapix, event, param, storage, vdo, axo, cairo, gl, datahub
 examples/events/ the model app: acap.json, Cargo.toml, build.rs, src/main.rs, page/
 examples/hub/    the Device Data Hub on a camera (needs AXIS OS 12.11)
 reference/       what is known about the platform; compatibility.md says what each part needs
@@ -109,6 +109,8 @@ node tools/acap.mjs gallery     serve the gallery on http://localhost:5180
 node tools/acap.mjs docs        write docs/components.json and docs/llms.txt
 node tools/acap.mjs check       scan for outside addresses, inline scripts, em dashes
 node tools/acap.mjs check <app> the same for an app made with the kit (its page/ and sources), and no bare fetch
+node tools/acap.mjs page <app>  an app's page on http://localhost:5181/local/<app>/ui/ with the kit beside it, without the app:
+                                the page answers itself with setFake(), which is how its states are built before a camera is involved
 node tools/acap.mjs uicheck     drive the gallery in a headless browser
 cargo test --workspace          the crates' tests, on this machine
 node tools/acap.mjs build examples/events                      pages, tests, cross-build, package (.eap); also examples/hub
