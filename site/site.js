@@ -30,3 +30,24 @@ if (links.length && scroller) {
   scroller.addEventListener('scroll', mark, { passive: true });
   mark();
 }
+
+// A text to take along: the button beside it copies it and says so for a moment.
+for (const button of document.querySelectorAll('[data-copy]')) {
+  const text = button.closest('.row').querySelector('[data-copy-text]');
+  let back = 0;
+  button.addEventListener('click', async () => {
+    let said = 'Copied';
+    try { await navigator.clipboard.writeText(text.textContent); } catch {
+      // The browser refused: mark the text, so that the usual keys copy it.
+      const range = document.createRange();
+      range.selectNodeContents(text);
+      getSelection().removeAllRanges();
+      getSelection().addRange(range);
+      said = 'Marked: press Ctrl+C';
+    }
+    button.textContent = said;
+    button.classList.add('done');
+    clearTimeout(back);
+    back = setTimeout(() => { button.textContent = 'Copy'; button.classList.remove('done'); }, 2000);
+  });
+}

@@ -32,7 +32,7 @@
       <span>The app's HTTP server with user levels, settings and files, the camera's events, its own API from inside, overlays in the video, the SD card. Small, with few dependencies; the camera's libraries are opened at run time.</span>
       <em>See the crates</em>
     </a>
-    <a class="card" href="guide/#build-and-install">
+    <a class="card" href="guide/#step-6-build-install-check-agent-with-your-camera-env">
       <b>One tool for the whole way</b>
       <span><code>acap.mjs</code> makes a new project, builds the package in a container, installs it on a camera, reads its log, and opens its page in a headless browser to check it.</span>
       <em>Read the guide</em>
@@ -77,7 +77,8 @@
   <pre><code>git clone {{repo}}
 cd acapkit
 node tools/acap.mjs gallery                       look at every component, no camera needed
-node tools/acap.mjs new ../myapp --name myapp --friendly "My App"
+node tools/acap.mjs doctor                        what must be installed, and what is missing
+node tools/acap.mjs new ../myapp --name myapp --friendly "My App" --vendor "Example Ltd" --vendor-id example
 cd ../myapp
 node acapkit/tools/acap.mjs build .               the package for the camera
 node acapkit/tools/acap.mjs deploy . --env camera.env</code></pre>
@@ -90,7 +91,7 @@ node acapkit/tools/acap.mjs deploy . --env camera.env</code></pre>
     <a class="card" href="guide/"><b>I want to build an app</b><span>From nothing to an app on your camera, step by step.</span><em>Guide</em></a>
     <a class="card" href="gallery/"><b>I work on the page</b><span>Every component with its states, and the design it is made of.</span><em>UI</em></a>
     <a class="card" href="crates/"><b>I work on the backend</b><span>The crates, what each is for, and their API.</span><em>Rust</em></a>
-    <a class="card" href="guide/#working-with-an-ai-agent"><b>I work with an AI agent</b><span>The kit describes itself for agents: one text file and one JSON file, generated from the source.</span><em>For agents</em></a>
+    <a class="card" href="guide/#the-short-way-hand-it-to-your-agent"><b>I work with an AI agent</b><span>The kit describes itself for agents: one text file and one JSON file, generated from the source.</span><em>For agents</em></a>
     <a class="card" href="reference/pitfalls.html"><b>Something does not work</b><span>A list of everything that cost time: symptom, cause, fix.</span><em>Pitfalls</em></a>
     <a class="card" href="{{repo}}"><b>I want the source</b><span>Read it, report a problem, or take a part of it. MIT licence.</span><em>GitHub</em></a>
   </div>

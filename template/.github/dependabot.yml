@@ -1,0 +1,18 @@
+# Keeps what the project is built from current. Once a week Dependabot opens a pull request for
+# the GitHub Actions of the workflows and one for the kit (the submodule acapkit/). build.yml
+# builds and tests each of them, so a pull request with a green build can be merged.
+# When a crate from crates.io is added to Cargo.toml, add an entry with "package-ecosystem: cargo".
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ["*"]
+
+  - package-ecosystem: gitsubmodule
+    directory: /
+    schedule:
+      interval: weekly

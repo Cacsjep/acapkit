@@ -1,6 +1,7 @@
 # Publishes the app's website to GitHub Pages: what it is, the download, how to install it, and
 # what each user level can do (read from the app's own route table). Pictures come from site/.
-# Runs on a change of the app and after every successful build of a release tag.
+# Runs on a change of the app and after every successful build of a release tag. A signed package
+# that is added to a release later needs no new run: the page reads the release when it is opened.
 name: pages
 on:
   push:
@@ -28,7 +29,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      # The site offers the package of the latest release, the signed one when the release holds one.
       - run: node acapkit/tools/acap.mjs site .
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
       - uses: actions/upload-pages-artifact@v3
         with:
           path: build/site

@@ -6,6 +6,11 @@ The website, with a guide, every element and component, the crates and the refer
 A new project: `node tools/acap.mjs new <folder> --name <app> --friendly "<Name>" --vendor "<who makes it>" --vendor-id <id>`. It comes with
 the app, tests, instructions for agents, and GitHub workflows for the package, releases and a website.
 
+With an AI agent it is one sentence: "Write an app for my Axis camera (ACAP) that ..., with the
+instructions from https://cacsjep.github.io/acapkit/docs/llms.txt". That file tells the agent the
+whole way: the tools on the machine (`node tools/acap.mjs doctor`), the questions to ask, the
+project, the camera, GitHub with a website, and the signed download.
+
 Everything a camera app (ACAP) is built from, in one place: the design, a library of web
 components, the Rust crates behind them, the tools, and a template for a new app.
 

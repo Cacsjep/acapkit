@@ -5,9 +5,8 @@ import { existsSync } from 'node:fs';
 import { mkdir, writeFile, mkdtemp, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { root, serve } from './lib.mjs';
+import { BROWSERS, root, serve } from './lib.mjs';
 
-const BROWSERS = [process.env.ACAPKIT_BROWSER, 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', 'C:/Program Files/Microsoft/Edge/Application/msedge.exe', 'C:/Program Files/Google/Chrome/Application/chrome.exe', '/usr/bin/chromium', '/usr/bin/google-chrome', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'];
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 export async function run() {
@@ -962,6 +961,11 @@ ${complaints}`); }
     await until(`document.readyState === 'complete' && document.querySelectorAll('#side a').length >= 10 && !!document.querySelector('#side [aria-current]')`, 'the guide');
     const gdead = await ev(`Promise.all([...new Set([...document.querySelectorAll('main a[href]')].map((a) => a.href).filter((h) => h.startsWith(location.origin)).map((h) => h.split('#')[0]))].map((h) => fetch(h.endsWith('/') ? h + 'index.html' : h).then((r) => (r.ok ? '' : h), () => h))).then((l) => l.filter(Boolean).join(', '))`);
     check(gdead === '' && await ev(`document.querySelectorAll('main pre').length >= 6 && document.querySelectorAll('main table').length === 3 && [...document.querySelectorAll('main h2')].some((h) => h.textContent.includes('hand it to your agent')) && [...document.querySelectorAll('main h2')].some((h) => h.textContent.includes('does not work or is missing')) && document.querySelector('.sitenav [aria-current]').textContent === 'Guide' && [...document.querySelectorAll('#side a')].every((a) => !!document.getElementById(a.getAttribute('href').slice(1)))`), 'the guide starts with the agent, has its parts at the left, code and tables, says what to do when the kit lacks something, and has no dead link' + (gdead ? ': ' + gdead : ''));
+    await send('Browser.grantPermissions', { permissions: ['clipboardReadWrite', 'clipboardSanitizedWrite'], origin: `http://127.0.0.1:${port}` }).catch(() => {});
+    check(await ev(`(() => { const t = document.querySelector('.copy [data-copy-text]').textContent; return t.startsWith('Write an app') && t.includes('/docs/llms.txt') && !document.body.textContent.includes('undefined'); })()`), 'the prompt for the agent is one sentence that names llms.txt, and no link lost its words');
+    await click(`document.querySelector('.copy [data-copy]')`);
+    await until(`document.querySelector('.copy [data-copy]').textContent !== 'Copy'`, 'the copy button answers');
+    check(await ev(`(async () => { const b = document.querySelector('.copy [data-copy]'); const t = document.querySelector('.copy [data-copy-text]').textContent; return b.textContent === 'Copied' ? (await navigator.clipboard.readText()) === t : String(getSelection()) === t; })()`), 'the copy button copies the prompt, or marks it when the browser refuses');
     await shot('site-guide');
     await send('Page.navigate', { url: site + 'crates/index.html' });
     await until(`document.readyState === 'complete' && document.querySelectorAll('.crates .row').length >= 13`, 'the crates');

@@ -14,11 +14,10 @@ const slug = (s) => s.toLowerCase().replace(/`/g, '').replace(/[^a-z0-9]+/g, '-'
 // ---------- Markdown, as much of it as the kit's own texts use
 
 /** Text inside a block: code, links, bold, emphasis. `link` rewrites an address. */
-function inline(text, link) {
-  const kept = [];
+function inline(text, link, kept = []) {
   const keep = (html) => `\u0000${kept.push(html) - 1}\u0000`;
   let t = text.replace(/`([^`]+)`/g, (_, code) => keep(`<code>${esc(code)}</code>`));
-  t = t.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (_, words, href) => keep(`<a href="${esc(link(href))}">${inline(words, link).replace(/\u0000(\d+)\u0000/g, (__, n) => kept[n] ?? '')}</a>`));
+  t = t.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (_, words, href) => keep(`<a href="${esc(link(href))}">${inline(words, link, kept)}</a>`));
   t = t.replace(/<(https?:\/\/[^>\s]+)>/g, (_, href) => keep(`<a href="${esc(href)}">${esc(href)}</a>`));
   t = esc(t).replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>').replace(/(^|[\s(])\*([^*\s][^*]*)\*(?=[\s).,;:]|$)/g, '$1<em>$2</em>');
   return t.replace(/\u0000(\d+)\u0000/g, (_, n) => kept[n]);
@@ -54,8 +53,11 @@ export function markdown(text, link = (href) => href) {
     if (!line.trim()) { i++; continue; }
     if (/^\s*```/.test(line)) {
       const body = [];
+      const kind = line.trim().slice(3).trim();
       for (i++; i < lines.length && !/^\s*```/.test(lines[i]); i++) body.push(lines[i]);
       i++;
+      // A fence named "copy" is a text to take along: a strip with the text and a button that copies it.
+      if (kind === 'copy') { out.push(`<div class="group copy"><div class="row"><span class="grow mono" data-copy-text>${esc(body.join(' ').trim())}</span><button class="pill" type="button" data-copy>Copy</button></div></div>`); continue; }
       const cut = Math.min(...body.filter((l) => l.trim()).map((l) => l.match(/^ */)[0].length), 99);
       out.push(`<pre><code>${esc(body.map((l) => l.slice(cut === 99 ? 0 : cut)).join('\n'))}</code></pre>`);
       continue;

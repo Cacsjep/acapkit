@@ -32,6 +32,13 @@
 .lead-text { color: var(--sec); max-width: 64ch; font-size: 17px; line-height: 1.55; }
 .wrap { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 
+/* A text to take along, with its copy button. */
+.copy { margin: 14px 0; }
+.copy .row { align-items: stretch; }
+.copy .grow { padding: 12px 0; font-family: var(--mono); font-size: 13px; line-height: 1.55; letter-spacing: 0; overflow-wrap: anywhere; user-select: all; }
+.copy .pill { transition: color var(--t2) var(--ease); }
+.copy .pill.done { color: var(--accent); }
+
 /* The front page. */
 .hero { padding: 34px 0 10px; }
 .hero h1 { margin: 16px 0 12px; max-width: 18ch; font-size: clamp(32px, 5vw, 48px); line-height: 1.08; letter-spacing: -0.03em; }

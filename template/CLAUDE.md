@@ -27,12 +27,14 @@ Cargo.toml       the version of the app lives here, and only here
 src/main.rs      the routes, each with the lowest user level that may call it
 page/            the pages: index.html, app.js, app.css. The kit's UI is beside them as kit/.
 site/            pictures for the website
-.github/         build.yml (package, release on a tag) and pages.yml (website)
+.github/         build.yml (package, release on a tag), pages.yml (website) and
+                 dependabot.yml (a weekly pull request for the Actions and for the kit)
 ```
 
 ## Commands
 
 ```
+node acapkit/tools/acap.mjs doctor                         what must be installed here, and what is missing
 cargo test                                                 tests on this machine
 cargo run -- --addr 127.0.0.1:__PORT__                         the app on this machine, without pages
 node acapkit/tools/acap.mjs build .                        pages, tests, cross-build, package (build/*.eap)
@@ -197,12 +199,39 @@ in the docs or the reference that is wrong on your device:
 5. If you cannot fix it, open an issue there with the same facts.
 6. Until it is merged, this project's submodule may point to that branch.
 
+## GitHub, once per project
+
+Ask the owner first: should the project go to GitHub, public or private, and should it have a
+website (GitHub Pages; for a private repository that needs a paid GitHub plan)? Nothing is
+pushed without a yes. `node acapkit/tools/acap.mjs doctor` says whether `gh` is there and
+logged in. Then, with the first commit made:
+
+```
+gh repo create <name> --private --source . --remote origin         or --public; it does not push yet
+gh api -X POST "repos/{owner}/{repo}/pages" -f build_type=workflow   the website, published by pages.yml
+gh api -X PUT "repos/{owner}/{repo}/vulnerability-alerts"            alerts for dependencies with a known flaw
+gh api -X PUT "repos/{owner}/{repo}/automated-security-fixes"        pull requests that fix them
+git push -u origin main
+```
+
+`gh` fills in `{owner}/{repo}` itself. Leave the `pages` line out when the owner wants no
+website, and tell the owner the address of the site (`gh api "repos/{owner}/{repo}/pages" --jq .html_url`).
+`.github/dependabot.yml` is already there: a pull request a week for the GitHub Actions and for
+the kit, each built and tested by `build.yml`.
+
 ## Releasing
 
 1. Set the new version in `Cargo.toml`.
 2. Commit, then `git tag v<version>` and push the branch and the tag.
 3. `build.yml` builds the package and makes the release; `pages.yml` then republishes the website
-   with the new download. Once per repository: Settings, Pages, Source "GitHub Actions".
+   with the new download.
+4. Signing. The package of the release is not signed, so a camera takes it only with "Allow
+   unsigned apps" switched on. Only the owner can have it signed: Axis signs packages at
+   https://www.axis.com/support/acap-signing, also for authors who are not Axis partners. Tell the owner after every release: download the `.eap` of the release, have it
+   signed, and add the signed file to the same release (the release's page, "Edit", or
+   `gh release upload v<version> signed_<file>.eap`). The signed file keeps its name with
+   `signed_` in front. The website then offers the signed package and drops the step "Allow
+   unsigned apps"; until then it offers the unsigned one. Nothing else has to be done.
 
 ## Never
 

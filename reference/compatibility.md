@@ -29,7 +29,7 @@ How to read it:
 | Local port | one per app, the third value of `App::new`. Two apps with the same port on one camera: the second does not start |
 | Vendor | `vendor` and `vendorId` in `acap.json` are the author's. `new` asks for them and has no default |
 | Libraries of the device | opened at run time (`acapkit-dl`), never linked. A missing one does not stop the app: the part says why in `api/view/info`, and `ak-status` shows it |
-| Signed package | not made. `deploy` switches "allow unsigned apps" on. On AXIS OS 12 that setting exists; a device that refuses unsigned apps needs a package signed by Axis |
+| Signed package | not made by the kit: Axis signs packages at https://www.axis.com/support/acap-signing, also for open source authors who are not Axis partners (said by the owner, not tried with the kit). `deploy` switches "allow unsigned apps" on. On AXIS OS 12 that setting exists; a device that refuses unsigned apps needs a signed package. A signed file added to a release as `signed_<file>.eap` is the one the app's website offers (the name is read from the owner's other projects; installing a signed package was not tried with the kit) |
 | Web page | served by the app behind the camera's reverse proxy at `/local/<appName>/`; no inline scripts, nothing from another host (`platform.md`) |
 
 ## 2. Crate by crate

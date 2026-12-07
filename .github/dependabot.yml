@@ -1,0 +1,19 @@
+# Keeps what the kit is built from current: once a week one pull request for the GitHub Actions
+# of the workflows and one for the crates from crates.io. build.yml checks each of them.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ["*"]
+
+  - package-ecosystem: cargo
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      crates:
+        patterns: ["*"]

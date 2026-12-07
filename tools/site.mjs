@@ -6,6 +6,7 @@ import { cp, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { root } from './lib.mjs';
+import { offer } from './site/release.js';
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 
@@ -21,11 +22,20 @@ export async function site(dirArg) {
   if (r.status !== 0) throw new Error(`The app could not describe itself:\n${r.stderr}`);
   const d = JSON.parse(r.stdout);
   const repo = process.env.GITHUB_REPOSITORY || '';
+  // The download is the package of the latest release, the signed one when the release holds one.
+  // The page asks again when it is opened (tools/site/site.js), so this is only its first state.
+  let o = { version: '', url: `https://github.com/${repo}/releases/latest`, signed: false };
+  if (repo) {
+    try {
+      const answer = await fetch(`https://api.github.com/repos/${repo}/releases/latest`, { headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'acapkit', ...(process.env.GITHUB_TOKEN ? { Authorization: `Bearer ${process.env.GITHUB_TOKEN}` } : {}) } });
+      if (answer.ok) o = offer(await answer.json(), repo);
+    } catch { /* no network or no release yet: the link leads to the releases */ }
+  }
   const out = join(dir, 'build/site');
   await rm(out, { recursive: true, force: true });
   await mkdir(out, { recursive: true });
   await cp(join(root, 'ui/design'), join(out, 'design'), { recursive: true });
-  await cp(join(root, 'tools/site/site.css'), join(out, 'site.css'));
+  for (const f of ['site.css', 'site.js', 'release.js']) await cp(join(root, 'tools/site', f), join(out, f));
   const shots = existsSync(join(dir, 'site')) ? (await readdir(join(dir, 'site'))).filter((f) => /\.(png|jpg|jpeg|webp)$/i.test(f)).sort() : [];
   for (const f of shots) await cp(join(dir, 'site', f), join(out, f));
   const word = { viewer: 'Viewer', operator: 'Operator', admin: 'Administrator' };
@@ -39,8 +49,9 @@ export async function site(dirArg) {
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="design/kit.css">
   <link rel="stylesheet" href="site.css">
+  <script type="module" src="site.js"></script>
 </head>
-<body>
+<body${repo ? ` data-repo="${esc(repo)}"` : ''}>
   <div class="screen">
     <div class="pane">
       <div class="surface"><div class="scroll pad"><main class="stagger">
@@ -48,7 +59,7 @@ export async function site(dirArg) {
           <h1>${esc(c.friendlyName)}</h1>
           <p class="sec lead-text">${esc(about)}</p>
           <div class="wrap">
-            ${repo ? `<a class="pill primary" href="https://github.com/${esc(repo)}/releases/latest">Download version ${esc(d.version)}</a><a class="pill" href="https://github.com/${esc(repo)}">Source</a>` : `<span class="badge">Version ${esc(d.version)}</span>`}
+            ${repo ? `<a class="pill primary" id="download" href="${esc(o.url)}">Download version ${esc(o.version || d.version)}</a><span class="badge on" id="signed"${o.signed ? '' : ' hidden'}>Signed</span><a class="pill" href="https://github.com/${esc(repo)}">Source</a>` : `<span class="badge">Version ${esc(d.version)}</span>`}
             <span class="badge">AXIS OS ${esc(c.minOs)} and newer</span><span class="badge">aarch64</span>
           </div>
         </header>
@@ -57,7 +68,7 @@ export async function site(dirArg) {
           <div class="cap">Install</div>
           <div class="group">
             <div class="row"><span class="grow">1. Download the .eap file${repo ? ' from the latest release' : ''}.</span></div>
-            <div class="row"><span class="grow">2. In the camera's web page open Apps, switch on "Allow unsigned apps", choose "Add app" and pick the file.</span></div>
+            <div class="row"><span class="grow">2. In the camera's web page open Apps<span id="unsigned"${o.signed ? ' hidden' : ''}>, switch on "Allow unsigned apps"</span>, choose "Add app" and pick the file.</span></div>
             <div class="row"><span class="grow">3. Start the app and press "Open".</span></div>
           </div>
         </section>
@@ -76,7 +87,7 @@ export async function site(dirArg) {
 </html>
 `;
   await writeFile(join(out, 'index.html'), html);
-  console.log(`site: ${join(dir, 'build/site')} (${d.routes.length} routes, ${shots.length} pictures)`);
+  console.log(`site: ${join(dir, 'build/site')} (${d.routes.length} routes, ${shots.length} pictures${repo ? `, the download is ${o.signed ? 'the signed package' : o.url.endsWith('.eap') ? 'the unsigned package' : 'the list of releases'}` : ''})`);
 }
 
 // ---------- a new project

@@ -4,29 +4,25 @@ From nothing to an app that runs on your camera. The kit is written for AI agent
 
 ## The short way: hand it to your agent
 
-Open a terminal agent (Claude Code or another one that can run commands) in an empty folder and give it this:
+Open a terminal agent (Claude Code or another one that can run commands) in an empty folder and give it this one sentence, with your own words in the middle:
 
-```
-Build an app for my Axis camera with acapkit.
-
-1. Clone https://github.com/Cacsjep/acapkit and read its docs/llms.txt first. It says how a
-   project is started and lists every component, crate and rule.
-2. Make the project with "node tools/acap.mjs new", as llms.txt says. Do not set up a build,
-   a manifest or a workflow by hand.
-3. In the new project read CLAUDE.md, then acapkit/reference/pitfalls.md and
-   acapkit/reference/compatibility.md.
-4. The app should: <say here what it should do, and who may do what: viewer, operator, administrator>
-5. Build every state of the page with fake data first, then build the package, install it on
-   the camera with camera.env and check it there with "camcheck".
-6. When something of the kit does not work or is missing, tell me and prepare a pull request
-   to the kit, as its CLAUDE.md says.
+```copy
+Write an app for my Axis camera (ACAP) that <does what, and who may do what>, with the instructions from https://cacsjep.github.io/acapkit/docs/llms.txt
 ```
 
-That is the whole start. The rest of this page is what the agent reads and does, written out so that you can follow it, and the few things only you can do.
+That is the whole start. The file it names tells the agent everything else, in this order:
+
+- It looks whether Git, Node and Docker are on your machine, and tells you what to install when one is missing.
+- It asks you what it cannot know: the name of the app, who makes it, whether there is a camera to try it on, and whether the project should go to GitHub with a website of its own.
+- It makes the project, builds the app, installs it on your camera and checks it there.
+- With your yes it makes the GitHub repository, switches on the website and the weekly updates of what the project is built from.
+- It tells you how the package gets signed, which only you can do.
+
+The rest of this page is what the agent reads and does, written out so that you can follow it, and the few things only you can do.
 
 ## What only you do
 
-- **Install the tools once.** Node 20 or newer, Git, and Docker for building the package. Rust only if the tests should also run on your own machine.
+- **Install the tools once.** Node 20 or newer, Git, and Docker for building the package. Rust only if the tests should also run on your own machine, the GitHub CLI (`gh`) only for GitHub. `node tools/acap.mjs doctor` looks for all of them and says what is missing and how it is installed; the agent runs it and passes that on.
 - **Prepare the camera.** AXIS OS 12 or newer on a 64-bit ARM device (aarch64), an administrator account, and under Apps "Allow unsigned apps" switched on. Some parts need more, such as AXIS OS 12.11 for the Device Data Hub: [compatibility](../reference/compatibility.html) lists it part by part.
 - **Write `camera.env`** in the project, and never commit it. The agent passes the file to the tools and does not open it:
 
@@ -37,7 +33,8 @@ password=<its password>
 ```
 
 - **Say what you want and look at what you get.** The page is in the camera's web interface under Apps, and at `https://<camera>/local/<appname>/ui/`.
-- **Decide what goes out.** A release, a push, a pull request to the kit: the agent prepares them and asks you.
+- **Decide what goes out.** A repository on GitHub, a website, a release, a pull request to the kit: the agent prepares them and asks you.
+- **Have the package signed.** Axis signs packages at [axis.com/support/acap-signing](https://www.axis.com/support/acap-signing), also when you are not an Axis partner; the agent cannot do it for you. See [Releasing](#releasing-you-decide-the-agent-does).
 
 ## What an agent reads, in this order
 
@@ -79,7 +76,7 @@ node tools/acap.mjs new ../myapp --name myapp --friendly "My App" --vendor "Exam
 | `acap.json` | The app's name, vendor and the lowest AXIS OS. The manifest is written from this and from the routes. |
 | `Cargo.toml`, `build.rs` | The Rust package. `build.rs` puts the pages into the binary. |
 | `acapkit/` | The kit, as a submodule: crates, components and tools from one checkout. |
-| `.github/workflows/` | Builds the package on every push, makes a release from a tag, publishes a website. |
+| `.github/` | Workflows that build the package on every push, make a release from a tag and publish a website, and `dependabot.yml` for weekly updates. |
 | `AGENTS.md`, `CLAUDE.md` | Instructions for agents that work in the project. |
 
 ## Step 3: routes and user levels (agent)
@@ -195,10 +192,21 @@ The [gallery](../gallery/) shows each tag with its attributes, methods and event
 
 ## Releasing (you decide, the agent does)
 
-The template brings two GitHub workflows:
+The agent asks whether the project should go to GitHub, public or private, and whether it should have a website. With your yes it makes the repository with `gh`, switches on GitHub Pages and the alerts for dependencies, and pushes. A website for a private repository needs a paid GitHub plan. The template brings what runs there:
 
 - **build** runs on every push: tests, the build in the container, and the package as an artifact. Push a tag `v1.2.0` that equals the version in `Cargo.toml` and it also makes a release that holds the `.eap` file.
-- **pages** publishes a small website for the app: what it is, how to install it, and what each user level can do, read from the app's own route table. Pictures you put into `site/` are shown on it.
+- **pages** publishes a small website for the app: what it is, the download, how to install it, and what each user level can do, read from the app's own route table. Pictures you put into `site/` are shown on it.
+- **dependabot** opens a pull request once a week for the GitHub Actions and for the kit, so the project does not grow old. **build** checks each of them before you merge.
+
+### Signing
+
+A package you build is not signed, and a camera with AXIS OS 12 takes it only with "Allow unsigned apps" switched on. Axis signs packages at [axis.com/support/acap-signing](https://www.axis.com/support/acap-signing). That is open to everyone, also to open source authors who are not Axis partners; the kit cannot do it for you.
+
+1. Download the `.eap` file of the release.
+2. Have it signed at [axis.com/support/acap-signing](https://www.axis.com/support/acap-signing). The signed file comes back with `signed_` in front of its name.
+3. Add that file to the same release: on the release's page with "Edit", or `gh release upload v1.2.0 signed_<file>.eap`.
+
+The website then offers the signed package and leaves out the step about unsigned apps. As long as a release holds no signed file it offers the unsigned one. The page reads the release when it is opened, so nothing has to be built again.
 
 ## Rules of the platform an agent must keep
 

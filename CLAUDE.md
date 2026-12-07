@@ -17,9 +17,10 @@ crates/          Rust crates: dl, glib, json, sys, http (routes with user levels
 examples/events/ the model app: acap.json, Cargo.toml, build.rs, src/main.rs, page/
 examples/hub/    the Device Data Hub on a camera (needs AXIS OS 12.11)
 reference/       what is known about the platform; compatibility.md says what each part needs
-tools/acap.mjs   gallery, docs, check, uicheck, build, deploy, fetch, camcheck, logs
+tools/acap.mjs   doctor, gallery, docs, check, uicheck, build, deploy, fetch, camcheck, logs
 tools/html/      redirect.html and its files, copied into every package
-template/        a new project: app, page, tests, CLAUDE.md, GitHub workflows
+tools/site/      the files of an app's website; release.js picks the signed package of a release
+template/        a new project: app, page, tests, CLAUDE.md, GitHub workflows, dependabot.yml
 .github/         the kit's own workflows: build.yml (checks, example app), pages.yml (website)
 Dockerfile       the build image (Axis SDK and Rust); built once as acapkit-build
 gallery/         the page that shows everything; also the fixtures of the browser check
@@ -66,6 +67,10 @@ a project's `CLAUDE.md` and `reference/` must be able to build an app without gu
   and let `tools/app.mjs` write the entry. Where a part needs a newer AXIS OS, the build must
   stop with a sentence when `minOs` in `acap.json` is too low. Today only the Device Data Hub
   (12.11) is checked this way; add the check with every part that needs one.
+- The first thing an agent reads is the part "You were asked to write an app" at the top of
+  `docs/llms.txt` (written in `tools/acap.mjs`): the whole way from the tools on the machine to
+  the signed download, with every question to ask. The prompt in `site/guide.md` is one sentence
+  that names that file. A new step of the way goes there, not into the prompt.
 - Say what is measured and what is only read. "Measured" names the device and the AXIS OS.
   What was not tried is listed as not tried, never left out.
 
@@ -105,6 +110,7 @@ Model: `ui/components/event-picker.js`.
 ## Commands
 
 ```
+node tools/acap.mjs doctor      what must be installed on this machine (Node, Git, Docker, a browser, Rust, gh) and how
 node tools/acap.mjs gallery     serve the gallery on http://localhost:5180
 node tools/acap.mjs docs        write docs/components.json and docs/llms.txt
 node tools/acap.mjs check       scan for outside addresses, inline scripts, em dashes
@@ -155,8 +161,9 @@ declared as long as it lives. On a PC `Events::open` fails; put the reason into 
 
 `new` writes a project from `template/` and adds the kit as the submodule `acapkit/`. The project
 then has everything the owner's projects have: the app, tests, `CLAUDE.md` for agents,
-`.github/workflows/build.yml` (package on every push, release on a tag `v<version>`) and
-`pages.yml` (the app's website on GitHub Pages). When something every project needs is missing,
+`.github/workflows/build.yml` (package on every push, release on a tag `v<version>`),
+`pages.yml` (the app's website on GitHub Pages, which offers the signed package of the latest
+release when there is one) and `.github/dependabot.yml` (weekly updates of the Actions and the kit). When something every project needs is missing,
 add it to `template/`, not to one project. Words in the template written as `__NAME__`,
 `__FRIENDLY__`, `__ABOUT__`, `__PORT__`, `__VENDOR__`, `__VENDOR_ID__`, `__YEAR__` are filled in.
 

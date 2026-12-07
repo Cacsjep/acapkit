@@ -3,14 +3,28 @@
 Web components and Rust crates for apps on Axis cameras (ACAPs).
 Exact attributes, methods, events and routes of every tag: docs/components.json.
 
+## You were asked to write an app: do this, in this order
+
+The person who asked may never have built software. Do every step yourself, ask where a step says ask, and say in plain words what you did. Never install a program, push, publish or change a camera without a yes.
+
+1. The tools. Run `git --version` and `node --version` (Node 20 or newer). When one is missing, stop and tell the user to install it: Git from https://git-scm.com/downloads, Node (the LTS version) from https://nodejs.org. Then get the kit, `git clone https://github.com/Cacsjep/acapkit`, and run `node acapkit/tools/acap.mjs doctor`. It looks for Node, Git, Docker (installed and running), a browser for the checks, Rust and the GitHub CLI, and says for each missing one what it is for and how it is installed on this machine. Pass those sentences on to the user and run it again afterwards. Docker is needed for the package; Rust and `gh` only for what `doctor` names beside them.
+2. Ask, all in one go, what you do not know yet: what the app should do and who may do what (viewer, operator, administrator); the name of the app; who makes it (`--vendor`, and `--vendor-id`: the id Axis gave a partner, otherwise a short word of the user's own); whether there is a camera to try it on (AXIS OS 12 or newer, aarch64); and whether the project should go to GitHub (private or public), with a website for the app on GitHub Pages. Propose an answer with every question, so that a user who does not know can say yes.
+3. Make the project beside the kit with `node acapkit/tools/acap.mjs new` (the next part), and read its `CLAUDE.md`, then `acapkit/reference/pitfalls.md` and `acapkit/reference/compatibility.md`. From here on the kit is the submodule `acapkit/` inside the project.
+4. Build the app: the routes with their user levels, every state of the page with fake data first, `cargo test` when Rust is there, `node acapkit/tools/acap.mjs check .`, then `build .`.
+5. On the camera. Ask the user to write the file `camera.env` into the project (three lines: `ip=`, `username=`, `password=` of an administrator) and never open, print or commit it. Then `deploy . --env camera.env`, `camcheck . --env camera.env` and `logs . --env camera.env`. Without a camera say plainly that the app was not tried on one.
+6. GitHub, only with the user's yes: the project's `CLAUDE.md`, "GitHub, once per project", has the commands for the repository, the website, the alerts for dependencies and the first push. The project already brings `.github/dependabot.yml` (a weekly pull request for the GitHub Actions and for the kit), `build.yml` and `pages.yml`. Tell the user the address of the repository and of the website.
+7. A release: set the version in `Cargo.toml`, tag `v<version>`, push. `build.yml` makes the release with the package, `pages.yml` the website with the download.
+8. Signing, which only the user can do. Tell them: the package of a release is not signed, so a camera takes it only with "Allow unsigned apps" switched on. Axis signs packages at https://www.axis.com/support/acap-signing, also for authors who are not Axis partners (open source projects too); the signed file comes back with `signed_` in front of its name. Add it to the same release (on the release's page, or `gh release upload v<version> signed_<file>.eap`). The website then offers the signed package by itself and drops the step about unsigned apps; without a signed file it offers the unsigned one.
+9. End with a short account: what works and how it was tried, what was not tried, and what is left for the user (the signing, a yes that is still open).
+
 ## Start a new project
 
 Run `node tools/acap.mjs new <folder> --name <appname> --friendly "<Name>" --vendor "<who makes it>" --vendor-id <id> --about "<one sentence>"` in the kit.
 `--vendor` and `--vendor-id` are the author of the app, never the kit: ask the owner for them. `--port <number>` sets the local port (every app on a camera needs its own; without it one is worked out from the name), `--kit <git address>` another source of the kit.
 It writes a project from template/: the app with routes for three user levels, its page, tests, CLAUDE.md for agents, and two GitHub workflows:
-`build.yml` packages the app on every push and makes a release on a tag v<version>; `pages.yml` publishes the app's website (download, install steps, what each user level can do) to GitHub Pages.
+`build.yml` packages the app on every push and makes a release on a tag v<version>; `pages.yml` publishes the app's website (download, install steps, what each user level can do) to GitHub Pages. The download is the package of the latest release, the signed one (`signed_<file>.eap`) when the release holds one. `.github/dependabot.yml` asks for a weekly pull request for the GitHub Actions and for the kit.
 The kit comes in as the submodule acapkit/. Then: `node acapkit/tools/acap.mjs build .` and `deploy . --env camera.env`.
-Do not set up a build, a manifest, a workflow or a website by hand: the kit has them.
+Do not set up a build, a manifest, a workflow, dependency updates or a website by hand: the kit has them.
 
 ## Inside a route handler
 
