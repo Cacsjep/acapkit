@@ -67,7 +67,7 @@ export async function site(dirArg) {
           <h1>${esc(c.friendlyName)}</h1>
           <p class="sec lead-text">${esc(about)}</p>
           <div class="wrap">
-            ${repo ? `<a class="pill primary" id="download" href="${esc(o.url)}">Download version ${esc(o.version || d.version)}</a><span class="badge on" id="signed"${o.signed ? '' : ' hidden'}>Signed</span><a class="pill" href="https://github.com/${esc(repo)}">Source</a>` : `<span class="badge">Version ${esc(d.version)}</span>`}
+            ${repo ? `<a class="pill primary" id="download" href="${esc(o.url)}">Download version ${esc(o.version || d.version)}</a><a class="pill" href="https://github.com/${esc(repo)}">Source</a><span class="badge on" id="signed"${o.signed ? '' : ' hidden'}>Signed</span>` : `<span class="badge">Version ${esc(d.version)}</span>`}
             <span class="badge">AXIS OS ${esc(c.minOs)} and newer</span><span class="badge">aarch64</span>
           </div>
         </header>
