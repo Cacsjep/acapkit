@@ -61,6 +61,7 @@ The only file the manifest is written from, together with the route table. Keys:
 - `minOs`: the lowest AXIS OS the camera lets the app be installed on. Raise it when a part needs more (reference/compatibility.md).
 - `runMode`: `respawn` (the default: started again when it stops), `once` or `never`.
 - `image`: another build container image. Leave it out.
+- `siteRoutes`: `false` leaves the list of routes and their user levels out of the website. Leave it out to show the list.
 - `resources`: manifest resources the kit has no `App` call for, merged as they are. Prefer an `App` call; add one to the kit when it is missing.
 
 The local port is the third value of `App::new(name, version, port)`. Every app on one camera needs a port of its own: `new` works one out from the name, `--port <number>` sets it.

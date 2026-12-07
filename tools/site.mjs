@@ -39,6 +39,14 @@ export async function site(dirArg) {
   const shots = existsSync(join(dir, 'site')) ? (await readdir(join(dir, 'site'))).filter((f) => /\.(png|jpg|jpeg|webp)$/i.test(f)).sort() : [];
   for (const f of shots) await cp(join(dir, 'site', f), join(out, f));
   const word = { viewer: 'Viewer', operator: 'Operator', admin: 'Administrator' };
+  // The list of routes with their user levels. An app whose users never call it leaves it out: "siteRoutes": false in acap.json.
+  const levels = c.siteRoutes === false ? '' : `<section>
+          <div class="cap">What each user level can do</div>
+          <div class="group">
+            ${d.routes.map((x) => `<div class="row"><span class="grow">${esc(x.about)}<span class="sub mono">${esc(x.method)} ${esc(x.path)}</span></span><span class="badge">${word[x.level] || esc(x.level)}</span></div>`).join('\n            ')}
+          </div>
+          <p class="hint">The camera checks the user. The app never sees a password.</p>
+        </section>`;
   const html = `<!doctype html>
 <html lang="en">
 <head>
@@ -72,13 +80,7 @@ export async function site(dirArg) {
             <div class="row"><span class="grow">3. Start the app and press "Open".</span></div>
           </div>
         </section>
-        <section>
-          <div class="cap">What each user level can do</div>
-          <div class="group">
-            ${d.routes.map((x) => `<div class="row"><span class="grow">${esc(x.about)}<span class="sub mono">${esc(x.method)} ${esc(x.path)}</span></span><span class="badge">${word[x.level] || esc(x.level)}</span></div>`).join('\n            ')}
-          </div>
-          <p class="hint">The camera checks the user. The app never sees a password.</p>
-        </section>
+        ${levels}
       </main></div></div>
       <div class="notch tl"><span class="pill lead">${esc(c.friendlyName)}</span></div>
     </div>
