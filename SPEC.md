@@ -357,7 +357,7 @@ Decisions taken here (say so if one is wrong):
 5. **SDK**: bindings name the SDK version they were written from. Symbols newer than AXIS OS 12.0
    are optional, so an app decides its own minimum.
 6. **Overlays**: one overlay per stream by stream id. `axo_match_camera` is not used.
-7. **Architecture**: aarch64 is built and tested. Nothing may assume 64 bit, so armv7 stays possible.
+7. **Architecture**: aarch64 and armv7hf are built (`"arch"` in `acap.json`, `build --arch`). Nothing may assume 64 bit.
 8. **Logging**: one function that writes a line with a level; the system log shows it.
 
 ## 7. User levels and routes

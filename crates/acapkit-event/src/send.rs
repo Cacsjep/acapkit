@@ -24,7 +24,7 @@
 //! each send carries its own set.
 
 use acapkit_dl::library;
-use acapkit_glib::{main_loop, take_error, take_string, GError};
+use acapkit_glib::{main_loop, on_main_loop, take_error, take_string, GError};
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::ffi::{c_char, c_int, c_uint, c_void, CStr, CString};
 use std::sync::{Arc, Condvar, Mutex};
@@ -57,7 +57,7 @@ library! {
         fn ax_event_handler_undeclare(Ptr, c_uint, Failure) -> c_int;
         fn ax_event_handler_send_event(Ptr, c_uint, Ptr, Failure) -> c_int;
         fn ax_event_handler_subscribe(Ptr, Ptr, *mut c_uint, OnEvent, *mut c_void, Failure) -> c_int;
-        fn ax_event_handler_unsubscribe_and_notify(Ptr, c_uint, Option<OnUnsubscribed>, *mut c_void, Failure) -> c_int;
+        fn ax_event_handler_unsubscribe(Ptr, c_uint, Failure) -> c_int;
         fn ax_event_get_key_value_set(Ptr) -> *const c_void;
         fn ax_event_get_time_stamp2(Ptr) -> Ptr;
         fn ax_event_key_value_set_get_value_type(*const c_void, *const c_char, *const c_char, *mut c_int, Failure) -> c_int;
@@ -65,6 +65,10 @@ library! {
         fn ax_event_key_value_set_get_boolean(*const c_void, *const c_char, *const c_char, *mut c_int, Failure) -> c_int;
         fn ax_event_key_value_set_get_double(*const c_void, *const c_char, *const c_char, *mut f64, Failure) -> c_int;
         fn ax_event_key_value_set_get_string(*const c_void, *const c_char, *const c_char, *mut *mut c_char, Failure) -> c_int;
+    }
+    optional {
+        // Not in AXIS OS 11.11 (measured on a Q1700-LE); in 12.11.
+        fn ax_event_handler_unsubscribe_and_notify(Ptr, c_uint, Option<OnUnsubscribed>, *mut c_void, Failure) -> c_int;
     }
 }
 
@@ -637,9 +641,15 @@ impl Drop for Subscription {
             all.remove(&self.number);
         }
         let inner = &self.shared.events.0;
-        unsafe {
+        if let Some(unsubscribe) = inner.lib.ax_event_handler_unsubscribe_and_notify {
             // Not ax_event_handler_unsubscribe: it blocks on the main loop, which another thread runs.
-            (inner.lib.ax_event_handler_unsubscribe_and_notify)(inner.handler, self.native, Some(on_unsubscribed), std::ptr::null_mut(), std::ptr::null_mut());
+            unsafe { unsubscribe(inner.handler, self.native, Some(on_unsubscribed), std::ptr::null_mut(), std::ptr::null_mut()) };
+        } else {
+            // An older AXIS OS has only the one that waits for the main loop: call it there.
+            let (events, native) = (self.shared.events.clone(), self.native);
+            let _ = on_main_loop(move || unsafe {
+                (events.0.lib.ax_event_handler_unsubscribe)(events.0.handler, native, std::ptr::null_mut());
+            });
         }
     }
 }

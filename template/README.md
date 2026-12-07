@@ -2,7 +2,7 @@
 
 __ABOUT__
 
-An app for Axis cameras (ACAP, aarch64), built with [acapkit](acapkit/).
+An app for Axis cameras (ACAP), built with [acapkit](acapkit/).
 
 ```
 git clone --recurse-submodules <this repository>

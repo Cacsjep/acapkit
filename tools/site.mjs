@@ -77,7 +77,7 @@ export async function site(dirArg) {
           <p class="sec lead-text">${esc(about)}</p>
           <div class="wrap">
             ${repo ? `<a class="pill primary" id="download" href="${esc(o.url)}">Download version ${esc(o.version || d.version)}</a><a class="pill" href="https://github.com/${esc(repo)}">Source</a><span class="badge on" id="signed"${o.signed ? '' : ' hidden'}>Signed</span>` : `<span class="badge">Version ${esc(d.version)}</span>`}
-            <span class="badge">AXIS OS ${esc(c.minOs)} and newer</span><span class="badge">aarch64</span>
+            <span class="badge">AXIS OS ${esc(c.minOs)} and newer</span>${[].concat(c.arch || 'aarch64').map((a) => `<span class="badge">${esc(a)}</span>`).join('')}
           </div>
         </header>
         ${shots.map((f) => (videos.has(f) ? `<video class="shot" src="${esc(videos.get(f))}" controls autoplay muted loop playsinline preload="metadata" aria-label="${esc(said(f))}"></video>` : `<img class="shot" src="${esc(f)}" alt="${esc(said(f))}">`)).join('\n        ')}

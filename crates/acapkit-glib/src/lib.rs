@@ -23,6 +23,7 @@ pub struct Glib {
     pub g_error_free: unsafe extern "C" fn(*mut GError),
     g_main_loop_new: unsafe extern "C" fn(*mut c_void, c_int) -> *mut c_void,
     g_main_loop_run: unsafe extern "C" fn(*mut c_void),
+    g_idle_add: unsafe extern "C" fn(unsafe extern "C" fn(*mut c_void) -> c_int, *mut c_void) -> u32,
     /// The library itself, for packages that need further GLib functions (look them up with `get`).
     pub library: libloading::Library,
 }
@@ -36,6 +37,7 @@ pub fn glib() -> Result<&'static Glib, String> {
             g_error_free: symbol(&library, "g_error_free")?,
             g_main_loop_new: symbol(&library, "g_main_loop_new")?,
             g_main_loop_run: symbol(&library, "g_main_loop_run")?,
+            g_idle_add: symbol(&library, "g_idle_add")?,
             library,
         })
     })
@@ -92,4 +94,18 @@ pub fn main_loop() -> Result<(), String> {
                 .map_err(|e| format!("GLib main loop thread: {e}"))
         })
         .clone()
+}
+
+/// Runs `work` once on the thread of the main loop, soon. For a library call that must come from
+/// that thread (one that waits for the loop itself). It does not wait for `work` to finish.
+pub fn on_main_loop(work: impl FnOnce() + Send + 'static) -> Result<(), String> {
+    unsafe extern "C" fn run(data: *mut c_void) -> c_int {
+        let work = Box::from_raw(data as *mut Box<dyn FnOnce() + Send>);
+        work();
+        0 // G_SOURCE_REMOVE: once
+    }
+    main_loop()?;
+    let work: Box<Box<dyn FnOnce() + Send>> = Box::new(Box::new(work));
+    unsafe { (glib()?.g_idle_add)(run, Box::into_raw(work).cast()) };
+    Ok(())
 }

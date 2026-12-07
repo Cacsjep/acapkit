@@ -1854,7 +1854,7 @@
         {
           "name": "resolution",
           "type": "string",
-          "description": "The size to ask for, such as \"1280x720\". Without it the camera sends its default."
+          "description": "The size to ask for, such as \"1280x720\". Without it the camera sends its default. So it does when the camera refuses the size: a fisheye camera has only square sizes."
         },
         {
           "name": "codec",

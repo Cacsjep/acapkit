@@ -12,8 +12,10 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 export async function run() {
   const exe = BROWSERS.find((p) => p && existsSync(p));
   if (!exe) throw new Error('No browser found. Set ACAPKIT_BROWSER to the path of Edge or Chrome.');
-  const port = 5181, debug = 9391;
-  const server = await serve(port);
+  const debug = 9391;
+  // Any free port: 5181 is also where "page" serves an app, and that may be running.
+  const server = await serve(0);
+  const port = server.address().port;
   const profile = await mkdtemp(join(tmpdir(), 'acapkit-'));
   const out = join(root, 'out/uicheck');
   await mkdir(out, { recursive: true });

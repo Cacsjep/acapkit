@@ -32,7 +32,7 @@ export async function run(dirArg, args) {
   if (!exe) throw new Error('No browser found. Set ACAPKIT_BROWSER.');
   // Nothing that names the camera is printed: not its address, not its serial number (which is
   // also in its host name). Everything this check prints goes through here.
-  const hide = (text) => String(text).replaceAll(cam.ip, '<camera>').replace(/axis-[0-9a-f]{12}/gi, '<camera>').replace(/[0-9A-F]{12}/g, '<serial>');
+  const hide = (text) => String(text).replaceAll(cam.ip, '<camera>').replace(/axis-[0-9a-f]{12}/gi, '<camera>').replace(/[0-9A-F]{12}/g, '<serial>');
   const print = console.log;
   console.log = (...parts) => print(...parts.map(hide));
   const debug = 9392;

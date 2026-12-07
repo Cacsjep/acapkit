@@ -46,7 +46,7 @@ The SDK versions disagree on purpose or by history: 12.11.0 with `compatibleOsVe
 video_acap and interstream, 12.5.0 with `min` 12.0 in microapp and NAVE (see manifest.md). Neither
 side tested the other's setting.
 
-Target architecture of all Rust builds: `aarch64-unknown-linux-gnu` only. armv7hf is built only by
+Target architecture of all Rust builds in the owner's projects: `aarch64-unknown-linux-gnu` only (the kit also builds `armv7-unknown-linux-gnueabihf`, see `compatibility.md`). armv7hf is built only by
 NAVE through goxisbuilder (cameravms/build.ps1:8).
 
 ## 2. The build image

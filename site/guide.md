@@ -23,7 +23,7 @@ The rest of this page is what the agent reads and does, written out so that you 
 ## What only you do
 
 - **Install the tools once.** Node 20 or newer, Git, and Docker for building the package. Rust only if the tests should also run on your own machine, the GitHub CLI (`gh`) only for GitHub. `node tools/acap.mjs doctor` looks for all of them and says what is missing and how it is installed; the agent runs it and passes that on.
-- **Prepare the camera.** AXIS OS 12 or newer on a 64-bit ARM device (aarch64), an administrator account, and under Apps "Allow unsigned apps" switched on. Some parts need more, such as AXIS OS 12.11 for the Device Data Hub: [compatibility](../reference/compatibility.html) lists it part by part.
+- **Prepare the camera.** AXIS OS 12 on a 64-bit ARM device (aarch64) is what everything was tried on; 32-bit ARM devices (armv7hf) and AXIS OS 11.11 work too, with `"arch"` in `acap.json`. An administrator account, and under Apps "Allow unsigned apps" switched on. AXIS OS 13 takes signed apps only. Some parts need more, such as AXIS OS 12.11 for the Device Data Hub: [compatibility](../reference/compatibility.html) lists it part by part.
 - **Write `camera.env`** in the project, and never commit it. The agent passes the file to the tools and does not open it:
 
 ```

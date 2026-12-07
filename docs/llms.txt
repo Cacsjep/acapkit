@@ -652,8 +652,9 @@ Each is added to Cargo.toml as `acapkit-<name> = { path = "acapkit/crates/acapki
 ## What the device and the manifest must have
 
 Read reference/compatibility.md before adding a crate: per crate the library on the device, the manifest entry, the lowest AXIS OS and what was tried on a camera.
-- Packages are aarch64 only. The manifest has schema 2.2.0 and is written by the build from acap.json and the `App`. Never write it by hand.
-- `minOs` in acap.json is the lowest AXIS OS the app installs on. Everything was tried on AXIS OS 12.11 only.
+- A package is made for one architecture: `aarch64` (ARTPEC-8, ARTPEC-9, Ambarella CV25 and CV75) or `armv7hf` (ARTPEC-6, ARTPEC-7, i.MX6). `"arch": ["aarch64", "armv7hf"]` in acap.json makes both; without it only aarch64. Ask the user which devices the app is for; `Architecture` in `/axis-cgi/basicdeviceinfo.cgi` says what a device is. `deploy` sends the package that fits the device.
+- The manifest has schema 2.2.0 and is written by the build from acap.json and the `App`. Never write it by hand.
+- `minOs` in acap.json is the lowest AXIS OS the app is meant for. Everything was tried on AXIS OS 12.11 (aarch64); the example app also on AXIS OS 11.11 (armv7hf), where all but overlays works. AXIS OS 13 takes signed packages only, so `deploy` fails there with an unsigned one.
 - A library of the device is opened at run time. When it is missing the app still starts; put the reason into `App::info(missing)` and `<ak-status>` shows it.
 - The Device Data Hub (`acapkit-datahub`) needs AXIS OS 12.11: reference/datahub.md has the manifest, the topic definition, the topics of the device and every error.
 - Example apps: examples/events (video, events, settings, parameters, files, overlay) and examples/hub (Device Data Hub).

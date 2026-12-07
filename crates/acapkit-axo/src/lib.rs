@@ -53,7 +53,6 @@ library! {
         fn axo_start(Ptr, *mut AxoErr) -> bool;
         fn axo_stop(*mut AxoErr) -> bool;
         fn axo_adjust_overlay(c_int, Ptr, *mut AxoErr) -> bool;
-        fn axo_props_set_z_priority(Ptr, c_int);
         fn axo_create_overlay(Ptr, Ptr, *mut AxoErr) -> c_int;
         fn axo_remove_overlay(c_int, *mut AxoErr) -> bool;
         fn axo_suggest_detailed_format(c_int, c_int, *mut AxoErr) -> Ptr;
@@ -80,6 +79,10 @@ library! {
         fn axo_err_get_message(AxoErr) -> *const c_char;
         fn axo_err_get_code(AxoErr) -> c_int;
         fn axo_err_clear(*mut AxoErr);
+    }
+    optional {
+        // Not in AXIS OS 11.11 (measured on a Q1700-LE); in 12.11.
+        fn axo_props_set_z_priority(Ptr, c_int);
     }
 }
 
@@ -259,8 +262,9 @@ impl Axo {
             // "channel": -1 is the left or top edge of the picture, +1 the right or bottom edge.
             (self.0.axo_props_set_position_reference)(props, c"channel".as_ptr());
             (self.0.axo_props_set_anchor_point)(props, place.anchor.0, place.anchor.1);
-            if place.z != 0 {
-                (self.0.axo_props_set_z_priority)(props, place.z);
+            // Without the function (AXIS OS 11.11) the overlays lie in the order they were made.
+            if let (true, Some(set_z)) = (place.z != 0, self.0.axo_props_set_z_priority) {
+                set_z(props, place.z);
             }
             (self.0.axo_props_set_position)(props, place.x * 2.0 - 1.0, place.y * 2.0 - 1.0);
             (self.0.axo_props_set_nbr_of_buffers)(props, place.buffers.max(1));

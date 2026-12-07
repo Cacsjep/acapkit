@@ -1,4 +1,4 @@
-# Builds the app into a package for the camera (.eap, aarch64) on every push and pull request.
+# Builds the app into a package for the camera (.eap, one per architecture in acap.json) on every push and pull request.
 # A tag "v<version>" also makes a release that holds the package. The tag must be the version
 # in Cargo.toml; the build refuses anything else.
 name: build

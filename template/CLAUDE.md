@@ -38,6 +38,8 @@ node acapkit/tools/acap.mjs doctor                         what must be installe
 cargo test                                                 tests on this machine
 cargo run -- --addr 127.0.0.1:__PORT__                         the app on this machine, without pages
 node acapkit/tools/acap.mjs build .                        pages, tests, cross-build, package (build/*.eap)
+                                                           for aarch64; "arch": ["aarch64", "armv7hf"] in acap.json makes a
+                                                           package for 32-bit ARM devices too (--arch armv7hf: only once)
 node acapkit/tools/acap.mjs deploy . --env camera.env      install and start on the camera
 node acapkit/tools/acap.mjs page .                         the page on this machine at /local/__NAME__/ui/, without the app: answer it with setFake()
 node acapkit/tools/acap.mjs check .                        the pages: nothing inline, nothing from another host, no bare fetch

@@ -14,8 +14,15 @@ import { basename, dirname, join, relative, resolve } from 'node:path';
 import { root, serve } from './lib.mjs';
 
 const BUILDER = 'acapkit-builder';
-const TARGET = 'aarch64-unknown-linux-gnu';
 const IMAGE = 'acapkit-build';
+// What a package can be built for. Each has its own SDK image and its own build container:
+// the SDK of one architecture cannot link for the other.
+const ARCHES = {
+  aarch64: { target: 'aarch64-unknown-linux-gnu', suffix: '' },
+  armv7hf: { target: 'armv7-unknown-linux-gnueabihf', suffix: '-armv7hf' },
+};
+// The container the build steps run in; set per architecture.
+let builder = BUILDER;
 
 async function config(dir) {
   const file = join(dir, 'acap.json');
@@ -24,6 +31,9 @@ async function config(dir) {
   for (const k of ['name', 'friendlyName', 'package', 'vendor', 'vendorId', 'minOs']) if (!c[k]) throw new Error(`${file}: "${k}" is missing`);
   // The image the build runs in. Without a name it is the kit's own, built from the kit's Dockerfile.
   c.image ||= IMAGE;
+  // The architectures a build makes packages for: "arch" in acap.json, one name or a list.
+  c.arch = [].concat(c.arch || 'aarch64');
+  for (const a of c.arch) if (!ARCHES[a]) throw new Error(`${file}: "arch" is "${a}". It can be ${Object.keys(ARCHES).join(' or ')}.`);
   return c;
 }
 
@@ -31,7 +41,7 @@ const docker = (args, opts = {}) => execFileSync('docker', args, { encoding: 'ut
 
 /** Runs a shell script in the builder and shows what it prints. Returns what it printed on stdout. */
 function inBuilder(script, { quiet = false } = {}) {
-  const r = spawnSync('docker', ['exec', '-i', '-w', '/src', BUILDER, 'bash', '-leo', 'pipefail', '-s'], { input: script, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, env: { ...process.env, MSYS_NO_PATHCONV: '1' } });
+  const r = spawnSync('docker', ['exec', '-i', '-w', '/src', builder, 'bash', '-leo', 'pipefail', '-s'], { input: script, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, env: { ...process.env, MSYS_NO_PATHCONV: '1' } });
   if (!quiet && r.stderr) process.stderr.write(r.stderr);
   if (r.status !== 0) throw new Error(`The build step failed (exit ${r.status}).${quiet && r.stderr ? '\n' + r.stderr : ''}`);
   return r.stdout;
@@ -49,21 +59,24 @@ async function projectOf(dir) {
   }
 }
 
-function ensureBuilder(image) {
+/** Makes sure the image and the container of one architecture exist and run. The image of armv7hf is "<image>-armv7hf". */
+function ensureBuilder(base, arch) {
+  const image = base + ARCHES[arch].suffix;
+  builder = BUILDER + ARCHES[arch].suffix;
   const have = spawnSync('docker', ['image', 'inspect', image], { stdio: 'ignore' }).status === 0;
   if (!have) {
-    if (image !== IMAGE) throw new Error(`The build image "${image}" named in acap.json does not exist.`);
-    console.log(`== build image ${IMAGE} (once; this takes some minutes)`);
-    const r = spawnSync('docker', ['build', '-t', IMAGE, '-'], { input: readFileSync(join(root, 'Dockerfile')), stdio: ['pipe', 'inherit', 'inherit'] });
+    if (base !== IMAGE) throw new Error(`The build image "${image}" (from "image" in acap.json, for ${arch}) does not exist.`);
+    console.log(`== build image ${image} (once; this takes some minutes)`);
+    const r = spawnSync('docker', ['build', '-t', image, '--build-arg', `ARCH=${arch}`, '-'], { input: readFileSync(join(root, 'Dockerfile')), stdio: ['pipe', 'inherit', 'inherit'] });
     if (r.status !== 0) throw new Error('The build image could not be built.');
   }
   const all = docker(['ps', '-a', '--format', '{{.Names}}\t{{.Image}}']).split('\n').map((l) => l.split('\t'));
-  const mine = all.find((l) => l[0] === BUILDER);
-  if (mine && mine[1] !== image) { docker(['rm', '-f', BUILDER]); }
+  const mine = all.find((l) => l[0] === builder);
+  if (mine && mine[1] !== image) { docker(['rm', '-f', builder]); }
   if (!mine || mine[1] !== image) {
-    // The target folder and the downloaded crates are kept between builds.
-    docker(['run', '-d', '--name', BUILDER, '-v', 'acapkit-target:/target', '-v', 'acapkit-registry:/opt/rust/cargo/registry', '-e', 'CARGO_TARGET_DIR=/target', image, 'sleep', 'infinity']);
-  } else docker(['start', BUILDER]);
+    // The target folder and the downloaded crates are kept between builds; each architecture has its own target folder.
+    docker(['run', '-d', '--name', builder, '-v', `acapkit-target${ARCHES[arch].suffix}:/target`, '-v', 'acapkit-registry:/opt/rust/cargo/registry', '-e', 'CARGO_TARGET_DIR=/target', image, 'sleep', 'infinity']);
+  } else docker(['start', builder]);
 }
 
 /** The pages of an app: its own page folder, with the kit's UI beside it as kit/. */
@@ -137,48 +150,58 @@ function manifest(c, described) {
   };
 }
 
-export async function build(dirArg) {
+export async function build(dirArg, args = []) {
   const dir = resolve(dirArg || '.');
   const c = await config(dir);
   const project = await projectOf(dir);
-  const rel = relative(project, dir).replaceAll('\\', '/') || '.';
+  // "--arch armv7hf" or "--arch aarch64,armv7hf" builds for those instead of what acap.json says.
+  const arches = args.includes('--arch') ? String(args[args.indexOf('--arch') + 1] || '').split(',') : c.arch;
+  for (const a of arches) if (!ARCHES[a]) throw new Error(`"${a}" is no architecture. Use ${Object.keys(ARCHES).join(' or ')}.`);
   console.log(`== pages of ${c.name}`);
   await assemble(dir);
-
-  console.log('== sources into the build container');
-  ensureBuilder(c.image);
-  docker(['exec', BUILDER, 'bash', '-c', 'rm -rf /src && mkdir -p /src']);
-  execSync(`tar -c --exclude=.git --exclude=target --exclude=out --exclude=node_modules --exclude=build --exclude=camera.env --exclude=camera-users.env --exclude=.env -C "${project}" . | docker exec -i ${BUILDER} tar x -C /src`, { stdio: ['ignore', 'inherit', 'inherit'], env: { ...process.env, MSYS_NO_PATHCONV: '1' } });
-
-  console.log('== tests, and the route table of the app');
-  // Crates are downloaded once and kept in a volume. A project without Cargo.lock gets one, and it is copied back to be committed.
-  const hadLock = existsSync(join(project, 'Cargo.lock'));
-  inBuilder('cargo fetch -q');
-  if (!hadLock) docker(['cp', `${BUILDER}:/src/Cargo.lock`, join(project, 'Cargo.lock')]);
-  inBuilder('cargo test -q --offline --workspace 2>&1 | grep -E "test result|FAILED|error" | sort | uniq -c');
-  const described = JSON.parse(inBuilder(`cargo run -q --offline -p ${c.package} -- --describe`));
-  if (described.name !== c.name) throw new Error(`acap.json says "${c.name}", the app says "${described.name}". They must be the same.`);
-  // On GitHub a release tag must be the version of the app.
-  if (process.env.GITHUB_REF_TYPE === 'tag' && process.env.GITHUB_REF_NAME !== 'v' + described.version) throw new Error(`The tag is ${process.env.GITHUB_REF_NAME}, the version in Cargo.toml is ${described.version}. The tag must be v${described.version}.`);
-  for (const p of described.reverseProxy) console.log(`   ${p.access.padEnd(8)} ${p.apiPath}`);
-
   const out = join(dir, 'build');
   await rm(out, { recursive: true, force: true });
-  await mkdir(join(out, 'stage/html'), { recursive: true });
-  await writeFile(join(out, 'stage/manifest.json'), JSON.stringify(manifest(c, described), null, 2) + '\n');
-  await writeFile(join(out, 'routes.json'), JSON.stringify(described.routes, null, 2) + '\n');
-  for (const f of await readdir(join(root, 'tools/html'))) {
-    const text = (await readFile(join(root, 'tools/html', f), 'utf8')).replaceAll('{{friendlyName}}', c.friendlyName);
-    await writeFile(join(out, 'stage/html', f), text);
-  }
-  await cp(existsSync(join(project, 'LICENSE')) ? join(project, 'LICENSE') : join(root, 'LICENSE'), join(out, 'stage/LICENSE'));
-  docker(['exec', BUILDER, 'rm', '-rf', '/tmp/stage']);
-  docker(['cp', join(out, 'stage'), `${BUILDER}:/tmp/stage`]);
 
-  console.log(`== binary (${TARGET})`);
-  inBuilder(`
-cargo build --release --offline -p ${c.package} --target ${TARGET} --features embed 2>&1 | tail -3
-BIN=/target/${TARGET}/release/${c.package}
+  let described;
+  for (const arch of arches) {
+    const target = ARCHES[arch].target;
+    console.log(`== sources into the build container (${arch})`);
+    ensureBuilder(c.image, arch);
+    docker(['exec', builder, 'bash', '-c', 'rm -rf /src && mkdir -p /src']);
+    execSync(`tar -c --exclude=.git --exclude=target --exclude=out --exclude=node_modules --exclude=build --exclude=camera.env --exclude=camera-users.env --exclude=.env -C "${project}" . | docker exec -i ${builder} tar x -C /src`, { stdio: ['ignore', 'inherit', 'inherit'], env: { ...process.env, MSYS_NO_PATHCONV: '1' } });
+
+    // Crates are downloaded once and kept in a volume. A project without Cargo.lock gets one, and it is copied back to be committed.
+    const hadLock = existsSync(join(project, 'Cargo.lock'));
+    inBuilder('cargo fetch -q');
+    if (!hadLock) docker(['cp', `${builder}:/src/Cargo.lock`, join(project, 'Cargo.lock')]);
+    if (!described) {
+      // The tests run on the build machine, so once is enough for every architecture.
+      console.log('== tests, and the route table of the app');
+      inBuilder('cargo test -q --offline --workspace 2>&1 | grep -E "test result|FAILED|error" | sort | uniq -c');
+      described = JSON.parse(inBuilder(`cargo run -q --offline -p ${c.package} -- --describe`));
+      if (described.name !== c.name) throw new Error(`acap.json says "${c.name}", the app says "${described.name}". They must be the same.`);
+      // On GitHub a release tag must be the version of the app.
+      if (process.env.GITHUB_REF_TYPE === 'tag' && process.env.GITHUB_REF_NAME !== 'v' + described.version) throw new Error(`The tag is ${process.env.GITHUB_REF_NAME}, the version in Cargo.toml is ${described.version}. The tag must be v${described.version}.`);
+      for (const p of described.reverseProxy) console.log(`   ${p.access.padEnd(8)} ${p.apiPath}`);
+      await mkdir(out, { recursive: true });
+      await writeFile(join(out, 'routes.json'), JSON.stringify(described.routes, null, 2) + '\n');
+    }
+
+    await rm(join(out, 'stage'), { recursive: true, force: true });
+    await mkdir(join(out, 'stage/html'), { recursive: true });
+    await writeFile(join(out, 'stage/manifest.json'), JSON.stringify(manifest(c, described), null, 2) + '\n');
+    for (const f of await readdir(join(root, 'tools/html'))) {
+      const text = (await readFile(join(root, 'tools/html', f), 'utf8')).replaceAll('{{friendlyName}}', c.friendlyName);
+      await writeFile(join(out, 'stage/html', f), text);
+    }
+    await cp(existsSync(join(project, 'LICENSE')) ? join(project, 'LICENSE') : join(root, 'LICENSE'), join(out, 'stage/LICENSE'));
+    docker(['exec', builder, 'rm', '-rf', '/tmp/stage']);
+    docker(['cp', join(out, 'stage'), `${builder}:/tmp/stage`]);
+
+    console.log(`== binary (${target})`);
+    inBuilder(`
+cargo build --release --offline -p ${c.package} --target ${target} --features embed 2>&1 | tail -3
+BIN=/target/${target}/release/${c.package}
 echo "== libraries the binary needs (camera libraries are opened at run time, none may be here)" >&2
 NEEDED=$(readelf -d "$BIN" | grep NEEDED || true)
 echo "$NEEDED" >&2
@@ -189,10 +212,11 @@ cd /tmp/stage
 acap-build --build no-build . >/dev/null
 ls -l /tmp/stage/*.eap >&2
 `);
-  const eap = inBuilder('ls /tmp/stage/*.eap', { quiet: true }).trim().split('\n')[0];
-  docker(['cp', `${BUILDER}:${eap}`, join(out, basename(eap))]);
-  await rm(join(out, 'stage'), { recursive: true, force: true });
-  console.log(`Built ${join(dir, 'build', basename(eap))}`);
+    const eap = inBuilder('ls /tmp/stage/*.eap', { quiet: true }).trim().split('\n')[0];
+    docker(['cp', `${builder}:${eap}`, join(out, basename(eap))]);
+    await rm(join(out, 'stage'), { recursive: true, force: true });
+    console.log(`Built ${join(dir, 'build', basename(eap))}`);
+  }
 }
 
 // ---------- the camera
@@ -219,12 +243,23 @@ export function ask(cam, url, extra = [], seconds = 60) {
   return r.stdout.trim();
 }
 
+/** Nothing that names the device is printed: not its address, not its host name, not its serial number (also in the login realm). */
+const unnamed = (cam, text) => String(text).replaceAll(cam.ip, '<camera>').replace(/axis-[0-9a-f]{12}/gi, '<camera>').replace(/[0-9A-F]{12}/g, '<serial>');
+
 export async function deploy(dirArg, args) {
   const dir = resolve(dirArg || '.');
   const c = await config(dir);
   const cam = await camera(dir, args);
-  const eaps = existsSync(join(dir, 'build')) ? (await readdir(join(dir, 'build'))).filter((f) => f.endsWith('.eap')) : [];
-  if (eaps.length !== 1) throw new Error(`Expected one .eap in ${join(dir, 'build')}, found ${eaps.length}. Run "build" first.`);
+  let eaps = existsSync(join(dir, 'build')) ? (await readdir(join(dir, 'build'))).filter((f) => f.endsWith('.eap')) : [];
+  if (!eaps.length) throw new Error(`There is no .eap in ${join(dir, 'build')}. Run "build" first.`);
+  // The device says what it is; the package of its architecture is the one to send.
+  const about = ask(cam, `https://${cam.ip}/axis-cgi/basicdeviceinfo.cgi`, ['-H', 'Content-Type: application/json', '-d', '{"apiVersion":"1.0","method":"getProperties","params":{"propertyList":["Architecture","ProdShortName","Version","Soc"]}}']);
+  let device = {};
+  try { device = JSON.parse(about).data.propertyList; } catch { throw new Error(`The device did not say what it is. Its answer: ${about.slice(0, 200)}`); }
+  console.log(`Device: ${device.ProdShortName}, AXIS OS ${device.Version}, ${device.Soc}, ${device.Architecture}`);
+  eaps = eaps.filter((f) => f.endsWith(`_${device.Architecture}.eap`));
+  if (eaps.length !== 1) throw new Error(`The device is ${device.Architecture}, and ${join(dir, 'build')} has ${eaps.length ? 'more than one' : 'no'} package for it. Run "build ${dirArg || '.'} --arch ${device.Architecture}", or add "${device.Architecture}" to "arch" in acap.json.`);
+  if (!ARCHES[device.Architecture]) throw new Error(`The device is ${device.Architecture}. The kit builds for ${Object.keys(ARCHES).join(' and ')}.`);
   const base = `https://${cam.ip}/axis-cgi/applications`;
   // Few calls on purpose: AXIS OS blocks a client after about five requests to the same address in 30 seconds.
   console.log('Allowing unsigned apps:', ask(cam, `${base}/config.cgi?action=set&name=AllowUnsigned&value=true`));
@@ -233,7 +268,11 @@ export async function deploy(dirArg, args) {
   // Installing can take minutes; cutting it short leaves no app at all.
   const answer = ask(cam, `${base}/upload.cgi`, ['-F', `packfil=@${join(dir, 'build', eaps[0])}`], 600);
   console.log(answer);
-  if (!/^OK/.test(answer)) throw new Error(`The camera refused the package: ${answer}`);
+  if (!/^OK/.test(answer)) {
+    // The numbers of upload.cgi, as Axis documents them.
+    const why = { 1: 'it is not a valid package', 2: 'its signature could not be verified: the device does not take unsigned apps (AXIS OS 13 takes signed ones only; sign the package at https://www.axis.com/support/acap-signing)', 3: 'it is too large or the disk is full', 5: 'it is not made for this device: wrong architecture, or "minOs" in acap.json is newer than the AXIS OS of the device', 10: 'of an error the device does not name' }[Number(/Error: (\d+)/.exec(answer)?.[1])];
+    throw new Error(`The device refused the package (${answer.trim()})${why ? ': ' + why : ''}.`);
+  }
   console.log('Starting:', ask(cam, `${base}/control.cgi?action=start&package=${c.name}`));
   console.log(`Open https://<camera>/local/${c.name}/ui/`);
 }
@@ -245,7 +284,7 @@ export async function logs(dirArg, args) {
   // This address takes no other query: with one more the camera answers 400.
   const text = ask(cam, `https://${cam.ip}/axis-cgi/admin/systemlog.cgi?appname=${c.name}`);
   // The camera's address and its host name (which holds the serial number) are not printed.
-  console.log(text.split('\n').slice(-40).join('\n').replaceAll(cam.ip, '<camera>').replace(/axis-[0-9a-f]{12}/gi, '<camera>'));
+  console.log(unnamed(cam, text.split('\n').slice(-40).join('\n')));
 }
 
 /** Reads one path of the installed app as the camera's admin and prints status, headers and body. */
@@ -254,5 +293,5 @@ export async function fetchPath(dirArg, path, args) {
   const c = await config(dir);
   const cam = await camera(dir, args);
   const sep = path.includes('?') ? '&' : '?';
-  console.log(ask(cam, `https://${cam.ip}/local/${c.name}/${path}${sep}n=${Date.now().toString(36)}`, ['-i']).replace(/\r/g, ''));
+  console.log(unnamed(cam, ask(cam, `https://${cam.ip}/local/${c.name}/${path}${sep}n=${Date.now().toString(36)}`, ['-i']).replace(/\r/g, '')));
 }

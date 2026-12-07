@@ -120,6 +120,8 @@ node tools/acap.mjs page <app>  an app's page on http://localhost:5181/local/<ap
 node tools/acap.mjs uicheck     drive the gallery in a headless browser
 cargo test --workspace          the crates' tests, on this machine
 node tools/acap.mjs build examples/events                      pages, tests, cross-build, package (.eap); also examples/hub
+node tools/acap.mjs build examples/events --arch armv7hf       for 32-bit ARM devices instead (or --arch aarch64,armv7hf);
+                                                               "arch" in acap.json says what a build makes without the flag
 node tools/acap.mjs deploy examples/events --env <camera.env>  install and start on the camera
 node tools/acap.mjs fetch examples/events api/view/info --env <camera.env>   read one path as the camera's admin
 node tools/acap.mjs camcheck examples/events --env <camera.env>  open the page on the camera in a headless browser; it only reads
@@ -210,6 +212,15 @@ add it to `template/`, not to one project. Words in the template written as `__N
 - Live video: `<ak-live>`. It speaks RTSP in the camera's WebSocket itself and decodes in a
   worker; never add a video library. Its worker is a file (`ui/components/live/worker.js`): the
   camera's policy allows no worker made from text.
+- A function that a newer AXIS OS added to a library goes into the `optional { .. }` block of
+  `library!` (`acapkit-dl`), with a fallback: one missing function in the main block makes the
+  whole part "missing" on an older device. AXIS OS 11.11 lacks
+  `ax_event_handler_unsubscribe_and_notify` and the Axoverlay 2 functions (measured).
+- `\b` in a regular expression written through a shell became a real backspace character once
+  (in `camcheck`'s filter for serial numbers, which then hid nothing). Look at what was written.
+- Not every camera has 16:9 sizes: a fisheye has only square ones and answers 400 to
+  `resolution=1280x720`. `<ak-live>` then plays the camera's default; other code that asks for a
+  size must read the list first (`resolutions="camera"`).
 - A check in a headless browser must keep its page in front (`Page.bringToFront`): a hidden page
   gets no animation frames, and a dialog's close event waits for one.
 - A request to the camera is answered with 401 first and 200 after the login round. `get()` and

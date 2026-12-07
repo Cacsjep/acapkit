@@ -97,7 +97,7 @@ export class Live extends Base {
     ],
     attributes: [
       { name: 'channel', type: 'number', default: '1', description: 'Which view of the camera: 1 is the first sensor or view area.' },
-      { name: 'resolution', type: 'string', description: 'The size to ask for, such as "1280x720". Without it the camera sends its default.' },
+      { name: 'resolution', type: 'string', description: 'The size to ask for, such as "1280x720". Without it the camera sends its default. So it does when the camera refuses the size: a fisheye camera has only square sizes.' },
       { name: 'codec', type: '"h264" | "h265"', default: 'h264', description: 'The kind of video to ask for.' },
       { name: 'profile', type: 'string', description: 'The name of a stream profile on the camera. Its settings then count before the others.' },
       { name: 'fps', type: 'number', description: 'Pictures per second to ask for. Without it the camera sends its default.' },
@@ -161,6 +161,7 @@ export class Live extends Base {
   #video = null; // with its player, for the way through Media Source
   #mp4 = null;
   #mseFailed = false; // Media Source was tried and could not play: JPEG pictures from then on
+  #sizeRefused = ''; // the size the camera answered 400 to: it is not asked for again
   #path = ''; // the way in use: worker or mjpeg
   #state = 'stopped';
   #error = '';
@@ -412,7 +413,7 @@ export class Live extends Base {
     }
     const s = this.source;
     const query = new URLSearchParams({ camera: String(s.channel) });
-    if (s.resolution) query.set('resolution', s.resolution);
+    if (s.resolution && s.resolution !== this.#sizeRefused) query.set('resolution', s.resolution);
     if (s.fps) query.set('fps', String(s.fps));
     // Without WebCodecs (a page opened with http) the browser still plays the camera's MP4.
     if (forced === 'mse' || (!forced || forced === 'auto') && !this.#canWorker() && !this.#mseFailed && canMse(s.codec)) {
@@ -553,6 +554,11 @@ export class Live extends Base {
       // The camera can send H.264 to everyone; rather that than no picture.
       this.setAttribute('codec', 'h264');
       return;
+    }
+    if (m.state === 'closed' && /\(400\)/.test(m.error || '') && this.source.resolution && this.source.resolution !== this.#sizeRefused) {
+      // The camera has no such size (measured on a fisheye camera, which has only square ones): its default then.
+      this.#sizeRefused = this.source.resolution;
+      return this.#start();
     }
     if (m.state === 'closed') this.#lost(m.error || 'The stream ended');
     else this.#set(m.state, m.error || '');
