@@ -36,8 +36,17 @@ export async function site(dirArg) {
   await mkdir(out, { recursive: true });
   await cp(join(root, 'ui/design'), join(out, 'design'), { recursive: true });
   for (const f of ['site.css', 'site.js', 'release.js']) await cp(join(root, 'tools/site', f), join(out, f));
-  const shots = existsSync(join(dir, 'site')) ? (await readdir(join(dir, 'site'))).filter((f) => /\.(png|jpg|jpeg|webp)$/i.test(f)).sort() : [];
-  for (const f of shots) await cp(join(dir, 'site', f), join(out, f));
+  // Pictures, and videos: a file "<what it shows>.video" holds the https address of a video that
+  // lies elsewhere (a video is too large for the repository). Both in the order of their names.
+  const shots = existsSync(join(dir, 'site')) ? (await readdir(join(dir, 'site'))).filter((f) => /\.(png|jpg|jpeg|webp|video)$/i.test(f)).sort() : [];
+  const videos = new Map();
+  for (const f of shots) {
+    if (!/\.video$/i.test(f)) { await cp(join(dir, 'site', f), join(out, f)); continue; }
+    const address = (await readFile(join(dir, 'site', f), 'utf8')).trim();
+    if (!/^https:\/\/[^\s"<>]+$/.test(address)) throw new Error(`site/${f}: it must hold one https address of a video and nothing else`);
+    videos.set(f, address);
+  }
+  const said = (f) => `${c.friendlyName}: ${f.replace(/\.[a-z]+$/i, '').replaceAll('-', ' ')}`;
   const word = { viewer: 'Viewer', operator: 'Operator', admin: 'Administrator' };
   // The list of routes with their user levels. An app whose users never call it leaves it out: "siteRoutes": false in acap.json.
   const levels = c.siteRoutes === false ? '' : `<section>
@@ -71,7 +80,7 @@ export async function site(dirArg) {
             <span class="badge">AXIS OS ${esc(c.minOs)} and newer</span><span class="badge">aarch64</span>
           </div>
         </header>
-        ${shots.map((f) => `<img class="shot" src="${esc(f)}" alt="${esc(c.friendlyName)}: ${esc(f.replace(/\.[a-z]+$/i, '').replaceAll('-', ' '))}">`).join('\n        ')}
+        ${shots.map((f) => (videos.has(f) ? `<video class="shot" src="${esc(videos.get(f))}" controls muted loop playsinline preload="metadata" aria-label="${esc(said(f))}"></video>` : `<img class="shot" src="${esc(f)}" alt="${esc(said(f))}">`)).join('\n        ')}
         <section>
           <div class="cap">Install</div>
           <div class="group">
@@ -90,7 +99,7 @@ export async function site(dirArg) {
 </html>
 `;
   await writeFile(join(out, 'index.html'), html);
-  console.log(`site: ${join(dir, 'build/site')} (${d.routes.length} routes, ${shots.length} pictures${repo ? `, the download is ${o.signed ? 'the signed package' : o.url.endsWith('.eap') ? 'the unsigned package' : 'the list of releases'}` : ''})`);
+  console.log(`site: ${join(dir, 'build/site')} (${d.routes.length} routes, ${shots.length - videos.size} pictures${videos.size ? `, ${videos.size} video${videos.size > 1 ? 's' : ''}` : ''}${repo ? `, the download is ${o.signed ? 'the signed package' : o.url.endsWith('.eap') ? 'the unsigned package' : 'the list of releases'}` : ''})`);
 }
 
 // ---------- a new project
