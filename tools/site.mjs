@@ -80,7 +80,7 @@ export async function site(dirArg) {
             <span class="badge">AXIS OS ${esc(c.minOs)} and newer</span><span class="badge">aarch64</span>
           </div>
         </header>
-        ${shots.map((f) => (videos.has(f) ? `<video class="shot" src="${esc(videos.get(f))}" controls muted loop playsinline preload="metadata" aria-label="${esc(said(f))}"></video>` : `<img class="shot" src="${esc(f)}" alt="${esc(said(f))}">`)).join('\n        ')}
+        ${shots.map((f) => (videos.has(f) ? `<video class="shot" src="${esc(videos.get(f))}" controls loop playsinline preload="metadata" aria-label="${esc(said(f))}"></video>` : `<img class="shot" src="${esc(f)}" alt="${esc(said(f))}">`)).join('\n        ')}
         <section>
           <div class="cap">Install</div>
           <div class="group">
