@@ -33,6 +33,7 @@ const NEEDS_OF = {
   'acapkit-axo': '`.overlay()` on the App.',
   'acapkit-gl': '`.overlay()` and `.group("gpu")` on the App.',
   'acapkit-param': '`.param(name, default, type)` on the App for parameters made at install; nothing to read and set.',
+  'acapkit-larod': '`.dlpu()` on the App. The names of the devices differ from chip to chip: reference/larod.md.',
   'acapkit-datahub': 'AXIS OS 12.11 (`"minOs": "12.11"`), and `.data_hub()` or `.data_hub_topic(name, readers)` on the App.',
 };
 
@@ -73,6 +74,7 @@ async function docs() {
   lines.push('## Helpers', '', 'From `ui/kit.js`, besides the tags:', '',
     '- `get(path)`, `send(method, path, data)`: requests to the app. They throw an Error whose message is a sentence for the user.',
     '- `getText(path)`: a text instead of JSON, such as an answer of the camera itself. No changing query is added.',
+    '- `getBytes(path)`: the bytes of something that is no text, such as a file the user brought, as a Uint8Array.',
     '- `watch(path, onEvent, onState)`: a stream of server-sent events that reconnects by itself. Returns a function that stops it.',
     '- `getAllowed(path)`: like `get`, and when this user is refused (401, 403) it reads the same address of a lower level. Answers `{ doc, path, lowered }`. `lower(path)` gives those addresses.',
     '- `setFake(fn)`: answers requests from fake data, for building a page without a camera.',

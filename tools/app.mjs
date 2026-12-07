@@ -110,6 +110,8 @@ function manifest(c, described) {
     resources.linux.user ||= {};
     resources.linux.user.groups = [...new Set([...(resources.linux.user.groups || []), ...described.groups])];
   }
+  // The deep learning processor: asked for, not required, so the app installs on every camera.
+  if (described.dlpu) resources.deepLearningProcessor = { enabled: true, required: false, ...(resources.deepLearningProcessor || {}) };
   if (described.dataHub) {
     // The Device Data Hub came with AXIS OS 12.11 (manifest schema 2.2.0).
     const [major, minor] = String(c.minOs).split('.').map(Number);

@@ -1249,7 +1249,7 @@ choosing the non-variadic function (section 5, step 2).
 | `libOpenCL.so.1` | V (bench) | no | no | none |
 | `libdevice-data-hub-client-c.so.0` | M | no | on library threads | 12.11.0 headers, API from 12.10 |
 | `libcurl.so.4` | M | no | write and header callbacks during perform | none |
-| larod | none | | | |
+| `liblarod.so.1` | none of the four; `acapkit-larod` | no | no | larod 3, headers 12.11.0: `larod.md` |
 
 NAVE (Go) opens none of these. It talks to the camera over HTTP and uses godbus for the one
 D-Bus call (section 5.1).

@@ -68,6 +68,25 @@ export async function getText(path, { signal } = {}) {
     if (hit instanceof Error) throw hit;
     if (hit !== undefined) return typeof hit === 'string' ? hit : JSON.stringify(hit);
   }
+  return (await plain(path, signal)).text();
+}
+
+/**
+ * GET the bytes of something that is no text, such as a file the user brought. Answers a
+ * Uint8Array. The address is asked as it is. Failures are as with `get`.
+ */
+export async function getBytes(path, { signal } = {}) {
+  if (fake) {
+    const hit = await fake('GET', path);
+    if (signal?.aborted) throw new DOMException('Stopped', 'AbortError');
+    if (hit instanceof Error) throw hit;
+    if (hit !== undefined) return hit instanceof Uint8Array ? hit : new Uint8Array(hit);
+  }
+  return new Uint8Array(await (await plain(path, signal)).arrayBuffer());
+}
+
+/** An answer that is read as it is. A failure is an Error with the app's sentence, when it gave one. */
+async function plain(path, signal) {
   let res;
   try {
     res = await fetch(path, { signal, cache: 'no-store' });
@@ -84,7 +103,7 @@ export async function getText(path, { signal } = {}) {
     err.status = res.status;
     throw err;
   }
-  return res.text();
+  return res;
 }
 
 async function ask(method, path, data, signal) {

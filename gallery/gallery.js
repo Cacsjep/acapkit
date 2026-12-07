@@ -45,6 +45,10 @@ const demos = {
     { title: 'With number', html: '<ak-slider label="Brightness" value="60" unit="%"></ak-slider><ak-slider label="Threshold" value="0.3" min="0" max="1" step="0.1"></ak-slider>' },
     { title: 'Without number, disabled', html: '<ak-slider label="Volume" value="30" no-value></ak-slider><ak-slider label="Disabled" value="80" disabled></ak-slider>' },
   ],
+  'ak-crop': [
+    { title: 'With a picture, and round', note: 'Drag the picture, turn the wheel over it or use the slider.', html: '<ak-crop demo label="Sample"></ak-crop><ak-crop demo shape="round" label="Round sample"></ak-crop>' },
+    { title: 'Without a picture, disabled', html: '<ak-crop label="Empty"></ak-crop><ak-crop demo disabled label="Disabled"></ak-crop>' },
+  ],
   'ak-color': [
     { title: 'A colour, with swatches, none', note: 'Drag in the square, or type the hex value.', html: '<ak-color label="Text colour" value="#ffcc00"></ak-color><ak-color label="Marker" value="#e5484d" swatches="#ffffff #000000 #ffcc00 #e5484d #30a46c #0091ff"></ak-color><ak-color label="Background"></ak-color>' },
     { title: 'With opacity', note: 'The value then has four pairs.', html: '<ak-color label="Zone fill" value="#0091ff80" alpha></ak-color>' },

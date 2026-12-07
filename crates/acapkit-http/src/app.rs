@@ -78,6 +78,7 @@ pub struct App {
     groups: Vec<String>,
     params: Vec<(String, String, String)>,
     data_hub: bool,
+    dlpu: bool,
     /// Topic, the apps that may read it.
     data_hub_topics: Vec<(String, Vec<String>)>,
 }
@@ -100,7 +101,7 @@ pub fn document(body: impl Into<Vec<u8>>) -> Answer {
 impl App {
     /// `name` is the app's name in the manifest (`appName`): the part of the address after `/local/`.
     pub fn new(name: &str, version: &str, port: u16) -> App {
-        App { name: name.into(), version: version.into(), port, pages: None, routes: Vec::new(), dbus: Vec::new(), overlay: false, groups: Vec::new(), params: Vec::new(), data_hub: false, data_hub_topics: Vec::new() }
+        App { name: name.into(), version: version.into(), port, pages: None, routes: Vec::new(), dbus: Vec::new(), overlay: false, groups: Vec::new(), params: Vec::new(), data_hub: false, dlpu: false, data_hub_topics: Vec::new() }
     }
 
     /// A D-Bus method of the camera the app calls. The build lists it in the manifest
@@ -149,6 +150,14 @@ impl App {
         assert!(!self.data_hub_topics.iter().any(|(t, _)| t == topic), "the topic {topic} is declared twice");
         self.data_hub = true;
         self.data_hub_topics.push((topic.to_string(), readers.iter().map(|r| r.to_string()).collect()));
+        self
+    }
+
+    /// The app runs a model on the camera's deep learning processor (`acapkit-larod`). The build
+    /// writes it into the manifest (`resources.deepLearningProcessor`, enabled and not required:
+    /// the app is installed on a camera without one too, and says so itself).
+    pub fn dlpu(mut self) -> App {
+        self.dlpu = true;
         self
     }
 
@@ -227,7 +236,7 @@ impl App {
             .collect();
         let params: Vec<String> = self.params.iter().map(|(name, default, kind)| format!("{{\"name\":{},\"default\":{},\"type\":{}}}", json::string(name), json::string(default), json::string(kind))).collect();
         let topics: Vec<String> = self.data_hub_topics.iter().map(|(topic, readers)| format!("{{\"topic\":{},\"readers\":{}}}", json::string(topic), json::strings(readers))).collect();
-        format!("{{\"name\":{},\"version\":{},\"port\":{},\"reverseProxy\":[{}],\"dbus\":{},\"overlay\":{},\"groups\":{},\"params\":[{}],\"dataHub\":{},\"dataHubTopics\":[{}],\"routes\":[{}]}}", json::string(&self.name), json::string(&self.version), self.port, proxy.join(","), json::strings(&self.dbus), self.overlay, json::strings(&self.groups), params.join(","), self.data_hub, topics.join(","), routes.join(","))
+        format!("{{\"name\":{},\"version\":{},\"port\":{},\"reverseProxy\":[{}],\"dbus\":{},\"overlay\":{},\"groups\":{},\"params\":[{}],\"dataHub\":{},\"dlpu\":{},\"dataHubTopics\":[{}],\"routes\":[{}]}}", json::string(&self.name), json::string(&self.version), self.port, proxy.join(","), json::strings(&self.dbus), self.overlay, json::strings(&self.groups), params.join(","), self.data_hub, self.dlpu, topics.join(","), routes.join(","))
     }
 
     /// Answers one request. The camera forwards the full path, so `/local/<app>/` is taken off first.

@@ -976,6 +976,111 @@
       "routes": [],
       "properties": [
         {
+          "name": "zoom",
+          "type": "number",
+          "description": "1 shows the whole picture, 8 is the most."
+        },
+        {
+          "name": "natural",
+          "type": "{ width, height } | null",
+          "readonly": true,
+          "description": "The size of the picture that was loaded."
+        },
+        {
+          "name": "detail",
+          "type": "number",
+          "readonly": true,
+          "description": "Pixels of the picture for one pixel of the result. Below 1 the result is stretched and looks soft."
+        },
+        {
+          "name": "empty",
+          "type": "boolean",
+          "readonly": true,
+          "description": "No picture is loaded."
+        },
+        {
+          "name": "disabled",
+          "type": "boolean",
+          "description": "Whether it can be used."
+        }
+      ],
+      "methods": [
+        {
+          "name": "load(file)",
+          "description": "Shows a picture from a File or Blob and answers its size. Rejects with a sentence when it is not a picture the browser can read."
+        },
+        {
+          "name": "picture(size)",
+          "description": "What the frame shows, as ImageData (red, green, blue, cover for every pixel). null without a picture."
+        },
+        {
+          "name": "clear()",
+          "description": "Takes the picture away."
+        }
+      ],
+      "events": [
+        {
+          "name": "loaded",
+          "detail": "{ width, height }",
+          "description": "A picture was read."
+        },
+        {
+          "name": "change",
+          "detail": "{ zoom, x, y }",
+          "description": "The user moved or zoomed. x and y are the middle of the frame in fractions of the picture."
+        }
+      ],
+      "slots": [],
+      "parts": [],
+      "tag": "ak-crop",
+      "purpose": "A picture in a square frame that the user moves and zooms until the frame shows what is wanted, as for a profile picture. The result is pixels of a fixed size, so an app needs no picture decoder. A picture with clear parts keeps them.",
+      "attributes": [
+        {
+          "name": "size",
+          "type": "number",
+          "default": "256",
+          "description": "The side of the result in pixels."
+        },
+        {
+          "name": "shape",
+          "type": "\"square\" | \"round\"",
+          "default": "square",
+          "description": "How the frame looks. The result is always square."
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "description": "What the picture is, for screen readers."
+        },
+        {
+          "name": "disabled",
+          "type": "boolean",
+          "description": "It cannot be moved or zoomed."
+        },
+        {
+          "name": "demo",
+          "type": "boolean",
+          "description": "Shows a drawn picture, for the gallery and for a page that is tried without files."
+        }
+      ],
+      "states": [
+        "without a picture",
+        "a picture that fills the frame",
+        "zoomed in",
+        "the whole of a wide picture",
+        "round frame",
+        "disabled"
+      ],
+      "keyboard": "Tab reaches the frame, then the zoom. In the frame the arrow keys move the picture, plus and minus zoom.",
+      "example": "<ak-crop size=\"256\" label=\"Your picture\"></ak-crop>"
+    },
+    {
+      "kind": "element",
+      "level": "viewer",
+      "crate": "none",
+      "routes": [],
+      "properties": [
+        {
           "name": "isOpen",
           "type": "boolean",
           "readonly": true,
@@ -1775,13 +1880,13 @@
         {
           "name": "codecs",
           "type": "string",
-          "description": "Codecs the user may choose from, separated by commas, such as \"h264,h265\", or \"camera\": then the camera is asked which it has. Only those the browser can decode are offered."
+          "description": "Codecs the user may choose from, separated by commas, such as \"h264,h265\", or \"camera\": then the camera is asked which it has. One that cannot be played is listed greyed out with the reason (the browser cannot decode it, or the page is not opened with https, which shows JPEG pictures) and cannot be chosen."
         },
         {
           "name": "path",
-          "type": "\"auto\" | \"worker\" | \"mjpeg\"",
+          "type": "\"auto\" | \"worker\" | \"mse\" | \"mjpeg\"",
           "default": "auto",
-          "description": "How the picture is shown. \"worker\" decodes in a worker with WebCodecs and needs HTTPS; \"mjpeg\" works everywhere. \"auto\" takes the best that works and falls back."
+          "description": "How the picture is shown. \"worker\" decodes in a worker with WebCodecs and needs HTTPS; \"mse\" plays the MP4 of the camera with Media Source, also over http; \"mjpeg\" works everywhere. \"auto\" takes the best that works and falls back: worker, then mse, then mjpeg."
         },
         {
           "name": "paused",

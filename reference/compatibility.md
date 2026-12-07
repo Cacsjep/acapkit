@@ -49,6 +49,7 @@ How to read it:
 | `acapkit-gl` | `libEGL.so.1`, `libGLESv2.so.2`, and what `acapkit-axo` and `acapkit-vdo` need | `resources.overlay.enabled: true`, `resources.linux.user.groups`: `gpu` | `.overlay()` and `.group("gpu")` | a GPU with OpenGL ES 3 and `EGL_EXT_image_dma_buf_import`; ARTPEC-8 has one, other chips **not tried** | 12.11, ARTPEC-8 (Vivante GC8000ULVX): `Stage::draw` with one texture, and a canvas |
 | `acapkit-cairo` | `libcairo.so.2` | none | | not known | 12.11 |
 | `acapkit-datahub` | `libdevice-data-hub-client-c.so.0` | `resources.deviceDataHub.enabled: true`; for a topic of its own an `accessControlList` entry | `.data_hub()`, `.data_hub_topic(name, readers)` | **AXIS OS 12.11**, manifest schema 2.2.0; ARTPEC-7, -8, -9, Ambarella CV25, CV75 (Axis) | 12.11 |
+| `acapkit-larod` | `liblarod.so.1` | `resources.deepLearningProcessor`: enabled, not required | `.dlpu()` | larod 3 (device names, not chip numbers); signatures from SDK 12.11.0. A device with a deep learning processor for speed, `cpu-tflite` runs without one | 12.11, ARTPEC-8 (`axis-a8-dlpu-tflite`): a detector of 320 x 320, 8 ms a run when the processor is free. **Not tried**: ARTPEC-9, a device without a deep learning processor |
 
 Notes:
 
@@ -59,6 +60,7 @@ Notes:
 - `acapkit-vapix`: requests go to the device's local address with the service account. What a
   request may do is what the service account may do; no user password is involved.
 - `acapkit-datahub`: every fact, the topics of the device and the errors: `datahub.md`.
+- `acapkit-larod`: device names, what a model must bring, and why a run may wait: `larod.md`.
 
 ## 3. Web components
 

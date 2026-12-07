@@ -274,6 +274,21 @@ Properties: value, date, disabled.
 Methods: open(), close(), focus().
 Events: change, open, close.
 
+### <ak-crop>
+
+A picture in a square frame that the user moves and zooms until the frame shows what is wanted, as for a profile picture. The result is pixels of a fixed size, so an app needs no picture decoder. A picture with clear parts keeps them.
+
+Level: viewer. Crate: none.
+
+```html
+<ak-crop size="256" label="Your picture"></ak-crop>
+```
+
+Attributes: size (number), shape ("square" | "round"), label (string), disabled (boolean), demo (boolean).
+Properties: zoom, natural, detail, empty, disabled.
+Methods: load(file), picture(size), clear().
+Events: loaded, change.
+
 ### <ak-dialog>
 
 Something that must be answered or finished before the page goes on, over everything else.
@@ -482,7 +497,7 @@ Level: viewer. Crate: none.
 <ak-live resolutions="camera" codecs="camera"></ak-live>
 ```
 
-Attributes: channel (number), resolution (string), codec ("h264" | "h265"), profile (string), fps (number), resolutions (string), codecs (string), path ("auto" | "worker" | "mjpeg"), paused (boolean), fit ("contain" | "cover"), fill (boolean), hide (string), no-controls (boolean), bar ("over" | "below"), wheel-zoom (boolean), label (string), socket (string), demo ("playing" | "connecting" | "closed" | "denied" | "unsupported").
+Attributes: channel (number), resolution (string), codec ("h264" | "h265"), profile (string), fps (number), resolutions (string), codecs (string), path ("auto" | "worker" | "mse" | "mjpeg"), paused (boolean), fit ("contain" | "cover"), fill (boolean), hide (string), no-controls (boolean), bar ("over" | "below"), wheel-zoom (boolean), label (string), socket (string), demo ("playing" | "connecting" | "closed" | "denied" | "unsupported").
 Properties: state, source, stats, size, error.
 Methods: play(), stop(), setSource({ channel, resolution, codec, profile, fps }), snapshot(), zoom(factor, x, y), fullscreen(on).
 Events: statechange, sourcechange, stats, resize, snapshot, error.
@@ -598,6 +613,7 @@ From `ui/kit.js`, besides the tags:
 
 - `get(path)`, `send(method, path, data)`: requests to the app. They throw an Error whose message is a sentence for the user.
 - `getText(path)`: a text instead of JSON, such as an answer of the camera itself. No changing query is added.
+- `getBytes(path)`: the bytes of something that is no text, such as a file the user brought, as a Uint8Array.
 - `watch(path, onEvent, onState)`: a stream of server-sent events that reconnects by itself. Returns a function that stops it.
 - `getAllowed(path)`: like `get`, and when this user is refused (401, 403) it reads the same address of a lower level. Answers `{ doc, path, lowered }`. `lower(path)` gives those addresses.
 - `setFake(fn)`: answers requests from fake data, for building a page without a camera.
@@ -625,6 +641,7 @@ Each is added to Cargo.toml as `acapkit-<name> = { path = "acapkit/crates/acapki
 - `acapkit-glib`: The one GLib main loop, and what GLib-based camera libraries hand back.
 - `acapkit-http`: The local HTTP server of a camera app: routes with user levels, pages, no caching.
 - `acapkit-json`: JSON text written by hand.
+- `acapkit-larod`: Larod, the inference service of AXIS OS: a model runs on the camera's deep learning processor, its input and output are plain bytes. Needs: `.dlpu()` on the App. The names of the devices differ from chip to chip: reference/larod.md.
 - `acapkit-param`: The camera's parameters: the app's own and any other of the device, read, set, added, removed, listed and watched. Needs: `.param(name, default, type)` on the App for parameters made at install; nothing to read and set.
 - `acapkit-storage`: The camera's SD card and network share: whether it can be used, the app's folder on it, and how much room there is. Needs: `.group("storage")` on the App.
 - `acapkit-sys`: What the system tells: load, memory, disk space, and the request to stop.

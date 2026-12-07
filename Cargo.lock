@@ -88,6 +88,13 @@ name = "acapkit-json"
 version = "0.1.0"
 
 [[package]]
+name = "acapkit-larod"
+version = "0.1.0"
+dependencies = [
+ "acapkit-dl",
+]
+
+[[package]]
 name = "acapkit-param"
 version = "0.1.0"
 dependencies = [
