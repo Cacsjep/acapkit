@@ -82,7 +82,8 @@ export async function site(dirArg) {
         </section>
         ${levels}
       </main></div></div>
-      <div class="notch tl"><span class="pill lead">${esc(c.friendlyName)}</span></div>
+      <div class="notch tl"><span class="pill lead">${esc(c.friendlyName)}</span></div>${repo ? `
+      <div class="notch tr"><a class="pill small" href="https://github.com/${esc(repo)}">GitHub</a></div>` : ''}
     </div>
   </div>
 </body>
