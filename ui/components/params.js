@@ -100,6 +100,19 @@ export class Params extends Light {
       else if (f.kind === 'choice') { el.options = f.options || []; el.value = v; }
       else el.value = v;
     }
+    this.#show();
+  }
+
+  /** A field that belongs to one choice of another is there only while that is chosen. */
+  #show() {
+    for (const f of this.#fields) {
+      if (f.when) this.querySelector(`[data-key="${CSS.escape(f.key)}"]`).hidden = !(f.when.in || []).includes(String(this.#values[f.when.key]));
+    }
+    // A group of which nothing is left goes with its heading.
+    for (const g of this.querySelectorAll('.group')) {
+      g.hidden = !g.querySelector('.row:not([hidden])');
+      if (g.previousElementSibling?.classList.contains('cap')) g.previousElementSibling.hidden = g.hidden;
+    }
   }
 
   async #save(field, row, value) {
@@ -121,6 +134,7 @@ export class Params extends Light {
       // The app may have put the value onto a step: show what is kept.
       const kept = doc?.values && field.key in doc.values ? doc.values[field.key] : value;
       if (doc?.values) this.#values = doc.values; else this.#values[field.key] = kept;
+      this.#show();
       const el = row.lastElementChild;
       if (kept !== value && field.kind !== 'flag') el.value = kept;
       // A secret is not sent back: the field empties and says whether one is kept.
@@ -141,7 +155,7 @@ export class Params extends Light {
     level: 'admin',
     crate: 'acapkit-data',
     routes: [
-      { method: 'GET', path: 'api/admin/settings', answer: '{ "fields": [ { "key", "label", "kind": "text" | "number" | "flag" | "choice" | "secret", "readonly"?, "set"? (a secret is kept), "hint"?, "group"?, "default", and per kind: "max", "lines"? | "min", "max", "step", "unit"? | "options": [ { "value", "label" } ] } ], "values": { key: value } }. Added by acapkit_data::routes.' },
+      { method: 'GET', path: 'api/admin/settings', answer: '{ "fields": [ { "key", "label", "kind": "text" | "number" | "flag" | "choice" | "secret", "readonly"?, "set"? (a secret is kept), "hint"?, "group"?, "when"? ({ "key", "in": [values as text] }: the field is shown only while that other field has one of these values), "default", and per kind: "max", "lines"? | "min", "max", "step", "unit"? | "options": [ { "value", "label" } ] } ], "values": { key: value } }. Added by acapkit_data::routes.' },
       { method: 'PUT', path: 'api/admin/settings', answer: 'Body: { key: value } with the keys to change. Answers like GET with the values as they are kept now. 422 with { "error": sentence } when a value does not fit; nothing changes then.' },
     ],
     attributes: [

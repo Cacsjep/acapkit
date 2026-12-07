@@ -72,7 +72,8 @@ needs a port of its own: change it there when another app has the same.
   and sends (`stateful(..).declare()`, `set(true)`). More: llms.txt, "Events of the camera";
   a whole app: `acapkit/examples/events`.
 - A setting: add a `Field` to `fields()` in `src/main.rs` (`Field::text`, `number`, `flag`,
-  `choice`, with `.hint()`, `.group()`, `.default()`). The form `<ak-params>` on the page shows it
+  `choice`, with `.hint()`, `.group()`, `.default()`, and `.when("mode", &["night"])` for a field
+  that belongs to one choice of another). The form `<ak-params>` on the page shows it
   without a change to the page, the app checks every change, and the value is kept in
   `localdata/settings.json`. Read it with `settings.text("key")`, `.number(..)`, `.flag(..)`;
   `settings.on_change(..)` tells when the user changed something.

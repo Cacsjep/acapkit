@@ -28,13 +28,15 @@ pub struct Field {
     kind: Kind,
     default: Value,
     read_only: bool,
+    /// The field is shown only while another field has one of these values.
+    when: Option<(String, Vec<String>)>,
 }
 
 impl Field {
     fn new(key: &str, label: &str, kind: Kind, default: Value) -> Field {
         // A dot is for the full path of a camera parameter: root.Brand.ProdShortName.
         assert!(!key.is_empty() && key.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '.'), "the key \"{key}\" may hold letters, digits, _ and . only");
-        Field { key: key.into(), label: label.into(), hint: String::new(), group: String::new(), kind, default, read_only: false }
+        Field { key: key.into(), label: label.into(), hint: String::new(), group: String::new(), kind, default, read_only: false, when: None }
     }
 
     /// A line of text, 200 characters at most unless [`Field::max`] says otherwise.
@@ -105,6 +107,15 @@ impl Field {
             Value::Bool(on) => if *on { "yes" } else { "no" }.to_string(),
             other => other.to_json(),
         }
+    }
+
+    /// Shows the field only while the field `key` has one of `values`: a setting that belongs
+    /// to one choice of another. A flag is "true" or "false", a number as it is written. The
+    /// value is kept and checked all the same; only the form leaves the field out.
+    pub fn when(mut self, key: &str, values: &[&str]) -> Field {
+        assert!(key != self.key && !values.is_empty(), "{}: a field depends on another field and at least one value", self.key);
+        self.when = Some((key.into(), values.iter().map(|v| v.to_string()).collect()));
+        self
     }
 
     /// A sentence under the field.
@@ -245,6 +256,10 @@ impl Field {
         }
         if self.read_only {
             add("readonly", "true".to_string());
+        }
+        if let Some((key, values)) = &self.when {
+            let values: Vec<String> = values.iter().map(|v| json::string(v)).collect();
+            add("when", format!("{{\"key\":{},\"in\":{}}}", json::string(key), json::list(&values)));
         }
         // The default of a secret is not a thing to show.
         add("default", if matches!(self.kind, Kind::Secret { .. }) { json::string("") } else { self.default.to_json() });
@@ -585,6 +600,17 @@ mod tests {
         assert_eq!(list[4].get("options").and_then(Value::as_list).unwrap()[1].to_json(), r#"{"value":"night","label":"Night"}"#);
         assert_eq!(list[5].get("lines").and_then(Value::as_f64), Some(3.0));
         assert_eq!(doc.get("values").unwrap().get("name").and_then(Value::as_str), Some("Door"));
+    }
+
+    #[test]
+    fn a_field_can_belong_to_one_choice_of_another() {
+        let field = Field::number("gain", "Gain", 0.0, 10.0).when("mode", &["night", "dusk"]);
+        assert_eq!(field.to_json(), r#"{"key":"gain","label":"Gain","kind":"number","min":0,"max":10,"step":1,"when":{"key":"mode","in":["night","dusk"]},"default":0}"#);
+        // It is kept and checked whatever the other field says.
+        let s = Settings::new(vec![Field::choice("mode", "Mode", &[("day", "Day"), ("night", "Night")]), field]);
+        assert!(s.set(&[("gain", Value::Number(4.0))]).is_ok());
+        assert!(s.set(&[("gain", Value::Number(40.0))]).is_err());
+        assert_eq!(s.number("gain"), 4.0);
     }
 
     #[test]
