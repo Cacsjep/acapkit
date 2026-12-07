@@ -103,10 +103,15 @@ export class Params extends Light {
     this.#show();
   }
 
-  /** A field that belongs to one choice of another is there only while that is chosen. */
+  /**
+   * A field that belongs to one choice of another is there only while that is chosen, and
+   * while the other is there itself: so a field can hang on a field that hangs on a third.
+   */
   #show() {
+    const by = new Map(this.#fields.map((f) => [f.key, f]));
+    const shown = (f, depth = 0) => !f.when || ((f.when.in || []).includes(String(this.#values[f.when.key])) && (depth > 8 || !by.has(f.when.key) || shown(by.get(f.when.key), depth + 1)));
     for (const f of this.#fields) {
-      if (f.when) this.querySelector(`[data-key="${CSS.escape(f.key)}"]`).hidden = !(f.when.in || []).includes(String(this.#values[f.when.key]));
+      if (f.when) this.querySelector(`[data-key="${CSS.escape(f.key)}"]`).hidden = !shown(f);
     }
     // A group of which nothing is left goes with its heading.
     for (const g of this.querySelectorAll('.group')) {

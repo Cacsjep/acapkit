@@ -497,7 +497,7 @@ Level: viewer. Crate: none.
 <ak-live resolutions="camera" codecs="camera"></ak-live>
 ```
 
-Attributes: channel (number), resolution (string), codec ("h264" | "h265"), profile (string), fps (number), resolutions (string), codecs (string), path ("auto" | "worker" | "mjpeg"), paused (boolean), fit ("contain" | "cover"), fill (boolean), hide (string), no-controls (boolean), bar ("over" | "below"), wheel-zoom (boolean), label (string), socket (string), demo ("playing" | "connecting" | "closed" | "denied" | "unsupported").
+Attributes: channel (number), resolution (string), codec ("h264" | "h265"), profile (string), fps (number), resolutions (string), codecs (string), path ("auto" | "worker" | "mse" | "mjpeg"), paused (boolean), fit ("contain" | "cover"), fill (boolean), hide (string), no-controls (boolean), bar ("over" | "below"), wheel-zoom (boolean), label (string), socket (string), demo ("playing" | "connecting" | "closed" | "denied" | "unsupported").
 Properties: state, source, stats, size, error.
 Methods: play(), stop(), setSource({ channel, resolution, codec, profile, fps }), snapshot(), zoom(factor, x, y), fullscreen(on).
 Events: statechange, sourcechange, stats, resize, snapshot, error.

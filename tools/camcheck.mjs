@@ -39,7 +39,7 @@ export async function run(dirArg, args) {
   const profile = await mkdtemp(join(tmpdir(), 'acapkit-cam-'));
   const out = join(root, 'out/camcheck');
   await mkdir(out, { recursive: true });
-  const browser = spawn(exe, ['--headless=new', '--disable-gpu', '--ignore-certificate-errors', '--no-first-run', '--no-default-browser-check', '--disable-extensions', '--disable-component-extensions-with-background-pages', '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding', `--remote-debugging-port=${debug}`, `--user-data-dir=${profile}`, '--window-size=1100,900', 'about:blank'], { stdio: 'ignore' });
+  const browser = spawn(exe, ['--headless=new', ...(args.includes('--gpu') ? [] : ['--disable-gpu']), '--ignore-certificate-errors', '--no-first-run', '--no-default-browser-check', '--disable-extensions', '--disable-component-extensions-with-background-pages', '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding', `--remote-debugging-port=${debug}`, `--user-data-dir=${profile}`, '--window-size=1100,900', 'about:blank'], { stdio: 'ignore' });
   let ws;
   for (let i = 0; i < 60 && !ws; i++) {
     await sleep(200);
@@ -74,7 +74,7 @@ export async function run(dirArg, args) {
     // The page must count as visible: a hidden page gets no animation frames, and the live picture stops in a hidden tab.
     await send('Page.bringToFront');
     await send('Emulation.setFocusEmulationEnabled', { enabled: true });
-    await send('Page.navigate', { url: `https://${cam.ip}/local/${app.name}/ui/?n=${Date.now().toString(36)}` });
+    await send('Page.navigate', { url: `${args.includes('--http') ? 'http' : 'https'}://${cam.ip}/local/${app.name}/ui/?n=${Date.now().toString(36)}` });
     await sleep(5000);
     console.log('title: ' + (await ev('document.title')));
     console.log('page text:\n' + (await ev(`document.querySelector('main')?.innerText || document.body.innerText`)).split('\n').filter(Boolean).map((l) => '  ' + l).join('\n'));
