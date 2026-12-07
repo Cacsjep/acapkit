@@ -33,6 +33,7 @@ const NEEDS_OF = {
   'acapkit-axo': '`.overlay()` on the App.',
   'acapkit-gl': '`.overlay()` and `.group("gpu")` on the App.',
   'acapkit-param': '`.param(name, default, type)` on the App for parameters made at install; nothing to read and set.',
+  'acapkit-larod': '`.dlpu()` on the App. The names of the devices differ from chip to chip: reference/larod.md.',
   'acapkit-datahub': 'AXIS OS 12.11 (`"minOs": "12.11"`), and `.data_hub()` or `.data_hub_topic(name, readers)` on the App.',
 };
 

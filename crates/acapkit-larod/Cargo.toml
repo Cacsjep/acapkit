@@ -1,0 +1,9 @@
+[package]
+name = "acapkit-larod"
+description = "Larod, the inference service of AXIS OS: a model runs on the camera's deep learning processor, its input and output are plain bytes."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+acapkit-dl.workspace = true

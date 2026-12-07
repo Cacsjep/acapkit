@@ -972,7 +972,7 @@ ${complaints}`); }
     check(await ev(`document.querySelectorAll('.crates').length === 4 && !document.body.textContent.includes('{{')`), 'the Rust page lists every crate in four groups');
     await shot('site-rust');
     await send('Page.navigate', { url: site + 'reference/pitfalls.html' });
-    await until(`document.readyState === 'complete' && document.querySelectorAll('#side a').length === 15`, 'the reference');
+    await until(`document.readyState === 'complete' && document.querySelectorAll('#side a').length === 16`, 'the reference');
     const rdead = await ev(`Promise.all([...new Set([...document.querySelectorAll('a[href]')].map((a) => a.getAttribute('href')).filter((h) => !h.includes(':') && !h.startsWith('#') && !h.startsWith('.')).map((h) => h.split('#')[0]))].map((h) => fetch(h).then((r) => (r.ok ? '' : h), () => h))).then((l) => l.filter(Boolean).join(', '))`);
     check(rdead === '' && await ev(`document.querySelector('#side [aria-current]').textContent.length > 3 && !!document.querySelector('main h1') && document.querySelectorAll('main table, main li').length > 5`), 'a reference page is drawn from its text, with the other pages at the left' + (rdead ? ': dead ' + rdead : ''));
     await shot('site-reference');

@@ -625,6 +625,7 @@ Each is added to Cargo.toml as `acapkit-<name> = { path = "acapkit/crates/acapki
 - `acapkit-glib`: The one GLib main loop, and what GLib-based camera libraries hand back.
 - `acapkit-http`: The local HTTP server of a camera app: routes with user levels, pages, no caching.
 - `acapkit-json`: JSON text written by hand.
+- `acapkit-larod`: Larod, the inference service of AXIS OS: a model runs on the camera's deep learning processor, its input and output are plain bytes. Needs: `.dlpu()` on the App. The names of the devices differ from chip to chip: reference/larod.md.
 - `acapkit-param`: The camera's parameters: the app's own and any other of the device, read, set, added, removed, listed and watched. Needs: `.param(name, default, type)` on the App for parameters made at install; nothing to read and set.
 - `acapkit-storage`: The camera's SD card and network share: whether it can be used, the app's folder on it, and how much room there is. Needs: `.group("storage")` on the App.
 - `acapkit-sys`: What the system tells: load, memory, disk space, and the request to stop.

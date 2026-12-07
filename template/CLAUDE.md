@@ -147,6 +147,14 @@ needs a port of its own: change it there when another app has the same.
   is always a JSON object. On a PC use `Hub::stand_in(..)` when `connect` fails and put the
   reason into `info`. Topics of the device, definitions and errors:
   `acapkit/reference/datahub.md`; a whole app: `acapkit/examples/hub`.
+- A model on the camera's deep learning processor (larod): `acapkit-larod`. `.dlpu()` on the
+  `App`, then on a thread of its own `let larod = Larod::connect()?; let device =
+  larod.first_of(&["axis-a8-dlpu-tflite", "a9-dlpu-tflite", "cpu-tflite"])?; let mut model =
+  larod.load(&device, "name", include_bytes!("../model/model.tflite"))?;`, and for every picture
+  `model.input(0).copy_from_slice(&bytes); model.run()?; let out = model.output(0);`. What the
+  bytes mean (scale, zero point, the order of the outputs) belongs to the model; a model is
+  made for a chip and may count wrongly on another without an error. The processor is shared
+  with the device's own analytics, so a run may wait. All of it: `acapkit/reference/larod.md`.
 - The app's log on a page: `<ak-log app="__NAME__">`. The app writes with `eprintln!`; only an
   administrator may read it.
 - Live video: `<ak-live resolutions="camera" codecs="camera">` asks the camera which sizes and
