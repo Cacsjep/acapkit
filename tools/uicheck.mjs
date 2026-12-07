@@ -290,7 +290,7 @@ ${complaints}`); }
 
     console.log('Elements');
     await ev(`location.hash = '#elements'`);
-    await until(`document.querySelectorAll('.element').length === 25 && document.querySelector('ak-seg.ak-ready')`, 'the elements page');
+    await until(`document.querySelectorAll('.element').length === 26 && document.querySelector('ak-seg.ak-ready')`, 'the elements page');
     const Q = (sel) => `document.querySelector(${JSON.stringify(sel)})`;
     const A = (sel) => `[...document.querySelectorAll(${JSON.stringify(sel)})]`;
     const E = (tag) => `#el-${tag}`;
@@ -354,6 +354,8 @@ ${complaints}`); }
     await click(`${num(2)}.querySelector('[data-step="1"]')`);
     check(await ev(`${num(2)}.value === 0`), 'the first step from nothing gives the smallest number');
 
+    const crop = `${E('ak-crop')} ak-crop`;
+    check(await ev(`(() => { const all = ${A(crop)}; const c = all[0]; const p = c.picture(64); const first = c.zoom; c.zoom = 3; const far = c.picture(64); return !c.empty && p.width === 64 && p.data.length === 64 * 64 * 4 && p.data[3] === 255 && Math.abs(first - 1.6) < 0.01 && c.zoom === 3 && c.querySelector('ak-slider').value === 3 && far.data.join() !== p.data.join() && c.natural.width === 640 && all[2].empty && all[2].picture() === null && !all[2].querySelector('.ak-cre').hidden && all[0].querySelector('.ak-cre').hidden && getComputedStyle(all[1].querySelector('.ak-crf')).borderRadius === '50%'; })()`), 'a crop frame starts filled, zooms, gives its pixels, and says when it is empty');
     const slider = `${E('ak-slider')} ak-slider`;
     await ev(`${Q(slider + ' input')}.focus()`);
     await key('ArrowRight');

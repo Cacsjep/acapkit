@@ -75,7 +75,7 @@ needs a port of its own: change it there when another app has the same.
   a whole app: `acapkit/examples/events`.
 - A setting: add a `Field` to `fields()` in `src/main.rs` (`Field::text`, `number`, `flag`,
   `choice`, with `.hint()`, `.group()`, `.default()`, and `.when("mode", &["night"])` for a field
-  that belongs to one choice of another). The form `<ak-params>` on the page shows it
+  that belongs to one choice of another; it also goes when that other field is hidden). The form `<ak-params>` on the page shows it
   without a change to the page, the app checks every change, and the value is kept in
   `localdata/settings.json`. Read it with `settings.text("key")`, `.number(..)`, `.flag(..)`;
   `settings.on_change(..)` tells when the user changed something.
@@ -163,7 +163,7 @@ needs a port of its own: change it there when another app has the same.
 - A page: plain HTML, CSS and modules in `page/`. Paths are relative: `../api/view/...`.
 - Every control comes from the kit. Read `acapkit/docs/llms.txt` first: it lists each tag with an
   example (`<ak-switch>`, `<ak-select>`, `<ak-field>`, `<ak-number>`, `<ak-slider>`, `<ak-seg>`,
-  `<ak-tabs>`, `<ak-menu>`, `<ak-dialog>`, `<ak-empty>`, `<ak-banner>`, `<ak-event-picker>`,
+  `<ak-tabs>`, `<ak-menu>`, `<ak-crop>`, `<ak-dialog>`, `<ak-empty>`, `<ak-banner>`, `<ak-event-picker>`,
   `<ak-ptz>` ...)
   and the helpers of `./kit/kit.js` (`get`, `send`, `watch`, `toast`, `confirmDialog`, `data-tip`,
   `data-confirm`). Exact attributes and events: `acapkit/docs/components.json`. Do not build a

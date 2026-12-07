@@ -111,7 +111,8 @@ impl Field {
 
     /// Shows the field only while the field `key` has one of `values`: a setting that belongs
     /// to one choice of another. A flag is "true" or "false", a number as it is written. The
-    /// value is kept and checked all the same; only the form leaves the field out.
+    /// value is kept and checked all the same; only the form leaves the field out. When the
+    /// field `key` is left out itself, this one is too: a field can hang on one that hangs on a third.
     pub fn when(mut self, key: &str, values: &[&str]) -> Field {
         assert!(key != self.key && !values.is_empty(), "{}: a field depends on another field and at least one value", self.key);
         self.when = Some((key.into(), values.iter().map(|v| v.to_string()).collect()));
