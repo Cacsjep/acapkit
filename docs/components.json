@@ -2234,7 +2234,7 @@
         {
           "method": "GET",
           "path": "api/admin/settings",
-          "answer": "{ \"fields\": [ { \"key\", \"label\", \"kind\": \"text\" | \"number\" | \"flag\" | \"choice\" | \"secret\", \"readonly\"?, \"set\"? (a secret is kept), \"hint\"?, \"group\"?, \"default\", and per kind: \"max\", \"lines\"? | \"min\", \"max\", \"step\", \"unit\"? | \"options\": [ { \"value\", \"label\" } ] } ], \"values\": { key: value } }. Added by acapkit_data::routes."
+          "answer": "{ \"fields\": [ { \"key\", \"label\", \"kind\": \"text\" | \"number\" | \"flag\" | \"choice\" | \"secret\", \"readonly\"?, \"set\"? (a secret is kept), \"hint\"?, \"group\"?, \"when\"? ({ \"key\", \"in\": [values as text] }: the field is shown only while that other field has one of these values), \"default\", and per kind: \"max\", \"lines\"? | \"min\", \"max\", \"step\", \"unit\"? | \"options\": [ { \"value\", \"label\" } ] } ], \"values\": { key: value } }. Added by acapkit_data::routes."
         },
         {
           "method": "PUT",
