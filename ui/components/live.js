@@ -6,6 +6,7 @@ import { Base, define, esc, fire, sheet } from '../core/dom.js';
 import { icon } from '../core/icons.js';
 import { openPopup } from '../core/popup.js';
 import { DEMO_PROPS, PROPS_PATH, imageProps } from './live/props.js';
+import { Mp4Player, canMse } from './live/mse.js';
 
 const styles = sheet(`
   :host { display: block; position: relative; color: #fff; font: 13px/1.3 var(--font); letter-spacing: -0.01em; }
@@ -28,7 +29,7 @@ const styles = sheet(`
   :host([bar='below']) .frame:not(:fullscreen) .bar { top: 100%; bottom: auto; padding: 10px 0 0; background: none; opacity: 1; transform: none; pointer-events: auto; }
   :host([bar='below']) .frame:not(:fullscreen).idle { cursor: auto; }
   .pic.moving { transition: transform var(--t2) var(--ease-out); }
-  .pic > canvas, .pic > img { position: absolute; inset: 0; width: 100%; height: 100%; display: block; object-fit: fill; user-select: none; -webkit-user-drag: none; }
+  .pic > canvas, .pic > img, .pic > video { position: absolute; inset: 0; width: 100%; height: 100%; display: block; object-fit: fill; user-select: none; -webkit-user-drag: none; }
   .over { position: absolute; inset: 0; }
   .frame.zoomed { cursor: grab; }
   .frame.zoomed.panning { cursor: grabbing; }
@@ -72,6 +73,9 @@ const styles = sheet(`
   .opt { width: 100%; min-height: var(--ctl-s); box-sizing: border-box; padding: 4px 10px; border-radius: 10px; display: flex; align-items: center; gap: 10px; text-align: left; }
   .opt:hover, .opt:focus-visible { background: rgba(255, 255, 255, 0.12); outline: 0; }
   .opt span { flex: 1; }
+  .opt small { display: block; font-size: 0.85em; opacity: 0.75; }
+  .opt:disabled { opacity: 0.55; cursor: default; background: none; }
+  .opt.now:disabled { opacity: 1; }
   .opt svg { color: var(--accent); visibility: hidden; }
   .opt[aria-checked='true'] svg { visibility: visible; }
 `);
@@ -98,8 +102,8 @@ export class Live extends Base {
       { name: 'profile', type: 'string', description: 'The name of a stream profile on the camera. Its settings then count before the others.' },
       { name: 'fps', type: 'number', description: 'Pictures per second to ask for. Without it the camera sends its default.' },
       { name: 'resolutions', type: 'string', description: 'Sizes the user may choose from, separated by commas, or "camera": then the camera is asked which sizes the channel has. Without it the source button offers no sizes.' },
-      { name: 'codecs', type: 'string', description: 'Codecs the user may choose from, separated by commas, such as "h264,h265", or "camera": then the camera is asked which it has. Only those the browser can decode are offered.' },
-      { name: 'path', type: '"auto" | "worker" | "mjpeg"', default: 'auto', description: 'How the picture is shown. "worker" decodes in a worker with WebCodecs and needs HTTPS; "mjpeg" works everywhere. "auto" takes the best that works and falls back.' },
+      { name: 'codecs', type: 'string', description: 'Codecs the user may choose from, separated by commas, such as "h264,h265", or "camera": then the camera is asked which it has. One that cannot be played is listed greyed out with the reason (the browser cannot decode it, or the page is not opened with https, which shows JPEG pictures) and cannot be chosen.' },
+      { name: 'path', type: '"auto" | "worker" | "mse" | "mjpeg"', default: 'auto', description: 'How the picture is shown. "worker" decodes in a worker with WebCodecs and needs HTTPS; "mse" plays the MP4 of the camera with Media Source, also over http; "mjpeg" works everywhere. "auto" takes the best that works and falls back: worker, then mse, then mjpeg.' },
       { name: 'paused', type: 'boolean', description: 'It does not start by itself.' },
       { name: 'fit', type: '"contain" | "cover"', default: 'contain', description: 'Whether the whole picture is shown with bars, or the element is filled and the picture cut.' },
       { name: 'fill', type: 'boolean', description: 'The element fills the height it is given instead of taking the picture\'s shape.' },
@@ -154,6 +158,9 @@ export class Live extends Base {
   #worker = null;
   #canvas = null;
   #img = null;
+  #video = null; // with its player, for the way through Media Source
+  #mp4 = null;
+  #mseFailed = false; // Media Source was tried and could not play: JPEG pictures from then on
   #path = ''; // the way in use: worker or mjpeg
   #state = 'stopped';
   #error = '';
@@ -172,6 +179,7 @@ export class Live extends Base {
   #shots = new Map();
   #shotId = 0;
   #codecsOk = null; // the offered codecs this browser can decode
+  #codecsNo = []; // those it cannot: shown, so that nobody looks for them, but not to choose
   #cam = null; // what the camera said about its sizes and codecs, once asked
   #camFor = ''; // the channel that answer is for
 
@@ -287,6 +295,13 @@ export class Live extends Base {
   }
 
   snapshot() {
+    if (this.#path === 'mse' && this.#video?.videoWidth) {
+      const c = document.createElement('canvas');
+      c.width = this.#video.videoWidth;
+      c.height = this.#video.videoHeight;
+      c.getContext('2d').drawImage(this.#video, 0, 0);
+      return new Promise((ok, fail) => c.toBlob((b) => (b ? ok(b) : fail(new Error('The picture could not be saved'))), 'image/jpeg', 0.92));
+    }
     if (this.#path === 'mjpeg' && this.#img?.naturalWidth) {
       const c = document.createElement('canvas');
       c.width = this.#img.naturalWidth;
@@ -356,14 +371,18 @@ export class Live extends Base {
     const offered = this.getAttribute('codecs') === 'camera' ? this.#cam?.codecs || [] : list(this.getAttribute('codecs')).map((c) => c.toLowerCase());
     const sample = { h264: 'avc1.640028', h265: 'hev1.1.6.L120.B0' };
     const ok = [];
+    const no = [];
     for (const c of offered) {
       if (!sample[c]) continue;
       if (c === 'h264' || this.hasAttribute('demo')) { ok.push(c); continue; }
       try {
-        if (globalThis.VideoDecoder && (await VideoDecoder.isConfigSupported({ codec: sample[c] })).supported) ok.push(c);
-      } catch { /* not this one */ }
+        // Over http there is no WebCodecs, and Media Source is what plays.
+        if (this.#canWorker() ? (await VideoDecoder.isConfigSupported({ codec: sample[c] })).supported : canMse(c)) ok.push(c);
+        else no.push(c);
+      } catch { no.push(c); }
     }
     this.#codecsOk = ok;
+    this.#codecsNo = no;
     this.#paintBar();
   }
 
@@ -395,6 +414,16 @@ export class Live extends Base {
     const query = new URLSearchParams({ camera: String(s.channel) });
     if (s.resolution) query.set('resolution', s.resolution);
     if (s.fps) query.set('fps', String(s.fps));
+    // Without WebCodecs (a page opened with http) the browser still plays the camera's MP4.
+    if (forced === 'mse' || (!forced || forced === 'auto') && !this.#canWorker() && !this.#mseFailed && canMse(s.codec)) {
+      this.#useVideo();
+      if (s.profile) query.set('streamprofile', s.profile);
+      query.set('videocodec', s.codec);
+      query.set('container', 'mp4');
+      query.set('audio', '0');
+      this.#mp4.start(`/axis-cgi/media.cgi?${query}&n=${Date.now().toString(36)}`);
+      return undefined;
+    }
     if (forced === 'mjpeg' || (forced !== 'worker' && !this.#canWorker())) {
       this.#path = 'mjpeg';
       this.#useImg();
@@ -416,6 +445,7 @@ export class Live extends Base {
     clearTimeout(this.#retry);
     this.#worker?.postMessage({ do: 'stop' });
     if (this.#img) this.#img.removeAttribute('src');
+    this.#mp4?.stop();
     this.#stats = null;
     if (show || this.#state !== 'stopped') this.#set('stopped');
   }
@@ -440,6 +470,7 @@ export class Live extends Base {
   #useCanvas() {
     this.#path = 'worker';
     if (this.#img) { this.#img.remove(); this.#img = null; }
+    this.#dropVideo();
     if (this.#worker) return;
     this.#canvas = document.createElement('canvas');
     this.#canvas.width = 16;
@@ -452,8 +483,40 @@ export class Live extends Base {
     this.#worker.postMessage({ canvas: off }, [off]);
   }
 
+  #dropVideo() {
+    this.#mp4?.stop();
+    this.#video?.remove();
+    this.#video = this.#mp4 = null;
+  }
+
+  #useVideo() {
+    this.#path = 'mse';
+    if (this.#video) return;
+    this.#worker?.postMessage({ do: 'stop' });
+    if (this.#canvas) this.#canvas.hidden = true;
+    if (this.#img) { this.#img.remove(); this.#img = null; }
+    const video = (this.#video = document.createElement('video'));
+    video.disablePictureInPicture = true;
+    this.#mp4 = new Mp4Player(video, {
+      size: (w, h) => this.#sized(w, h),
+      playing: () => { this.#tries = 0; this.#set('playing'); },
+      stats: (st) => { this.#stats = { path: 'mse', codec: this.source.codec.toUpperCase(), ...st, reconnects: this.#reconnects }; fire(this, 'stats', this.#stats); this.#paintStats(); },
+      lost: (why) => {
+        // What never played here will not play on a second try: JPEG pictures then, or H.264.
+        if (!this.#pic.width && this.getAttribute('path') !== 'mse') {
+          if (this.source.codec !== 'h264') return this.setAttribute('codec', 'h264');
+          this.#mseFailed = true;
+          return this.#start();
+        }
+        return this.#lost(why);
+      },
+    });
+    this.#$.pic.prepend(video);
+  }
+
   #useImg() {
     if (this.#img) return;
+    this.#dropVideo();
     this.#worker?.postMessage({ do: 'stop' });
     if (this.#canvas) this.#canvas.hidden = true;
     const img = (this.#img = document.createElement('img'));
@@ -616,7 +679,7 @@ export class Live extends Base {
 
   #key(e) {
     if (e.target.closest('.menu')) {
-      const all = [...this.#$.menu.querySelectorAll('.opt')];
+      const all = [...this.#$.menu.querySelectorAll('.opt:not(:disabled)')];
       const at = all.indexOf(e.target);
       if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); all[(at + (e.key === 'ArrowDown' ? 1 : all.length - 1)) % all.length]?.focus(); }
       return;
@@ -655,9 +718,17 @@ export class Live extends Base {
     const s = this.source;
     const sizes = this.#sizes();
     const codecs = this.#codecsOk || [];
+    const name = (c) => c.toUpperCase().replace('H26', 'H.26');
+    // A codec the camera has and this browser cannot decode is named, with the reason.
     const row = (set, value, label, on) => `<button class="opt" type="button" role="menuitemradio" aria-checked="${on}" data-set="${set}" data-value="${esc(value)}"><span>${esc(label)}</span>${icon('check')}</button>`;
+    const why = globalThis.isSecureContext ? 'This browser cannot play it' : 'Needs this page opened with https';
+    const off = (c, on) => `<button class="opt${on ? ' now' : ''}" type="button" role="menuitemradio" aria-checked="${on}" disabled><span>${esc(c)}${on ? '' : `<small>${why}</small>`}</span>${icon('check')}</button>`;
+    // Shown as JPEG pictures, the video codecs of the camera cannot be chosen: said with the reason.
+    const jpeg = this.#path === 'mjpeg';
+    const dead = jpeg ? [...(this.#codecsOk || []), ...this.#codecsNo].map((c) => off(name(c), false)) : this.#codecsNo.map((c) => off(name(c), false));
+    const live = jpeg ? (dead.length ? [off('Motion JPEG', true)] : []) : codecs.map((c) => row('codec', c, name(c), c === s.codec));
     this.#$.menu.innerHTML = (sizes.length ? `<h4>Resolution</h4>${sizes.map((r) => row('resolution', r, r.replace('x', ' x '), r === s.resolution)).join('')}` : '')
-      + (codecs.length > 1 ? `<h4>Codec</h4>${codecs.map((c) => row('codec', c, c.toUpperCase().replace('H26', 'H.26'), c === s.codec)).join('')}` : '');
+      + (live.length + dead.length > 1 ? `<h4>Codec</h4>${live.join('')}${dead.join('')}` : '');
     this.#$.menu.classList.add('ak-pop');
     this.#shut = openPopup(this.#$.menu, button, { side: 'top', align: 'end', onClose: () => this.#closeMenu() });
     button.setAttribute('aria-expanded', 'true');
@@ -718,8 +789,8 @@ export class Live extends Base {
     fs.setAttribute('aria-label', full ? 'Leave full screen' : 'Full screen');
     if (!document.fullscreenEnabled) fs.hidden = true;
     // The source button is there only when there is something to choose.
-    const choices = this.#sizes().length + ((this.#codecsOk || []).length > 1 ? 1 : 0);
-    if (!choices || this.#path === 'mjpeg' && !this.#sizes().length) root.querySelector('[data-do="source"]').hidden = true;
+    const choices = this.#sizes().length + ((this.#codecsOk || []).length + this.#codecsNo.length > 1 ? 1 : 0);
+    if (!choices) root.querySelector('[data-do="source"]').hidden = true;
     root.querySelector('[data-do="snapshot"]').disabled = !this.#pic.width;
   }
 
@@ -727,7 +798,9 @@ export class Live extends Base {
     const $ = this.#$;
     if ($.stats.hidden) return;
     const s = this.#stats;
-    const rows = !s ? [['State', this.#state]] : s.path === 'mjpeg'
+    const rows = !s ? [['State', this.#state]] : s.path === 'mse'
+      ? [['Path', 'Media Source'], ['Codec', s.codec], ['Resolution', `${s.width} x ${s.height}`], ['Pictures', `${s.fps.toFixed(1)} /s`], ['Bitrate', `${s.kbps} kbit/s`], ['Delay in the browser', `${s.delayMs} ms`], ['Dropped', s.dropped], ['Reconnects', s.reconnects]]
+      : s.path === 'mjpeg'
       ? [['Path', 'MJPEG'], ['Resolution', `${s.width} x ${s.height}`], ['Reconnects', s.reconnects]]
       : [['Path', 'Worker, WebCodecs'], ['Codec', s.codec], ['Resolution', `${s.width} x ${s.height}`], ['Pictures', `${s.fps.toFixed(1)} /s`], ['Bitrate', `${s.kbps} kbit/s`], ['Delay in the browser', `${s.delayMs} ms`], ['Decoding', `${s.decodeMs} ms`], ['Waiting to decode', s.queue], ['Dropped', s.dropped], ['Reconnects', s.reconnects]];
     $.stats.innerHTML = rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('');
