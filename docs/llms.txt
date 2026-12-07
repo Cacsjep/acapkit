@@ -274,6 +274,21 @@ Properties: value, date, disabled.
 Methods: open(), close(), focus().
 Events: change, open, close.
 
+### <ak-crop>
+
+A picture in a square frame that the user moves and zooms until the frame shows what is wanted, as for a profile picture. The result is pixels of a fixed size, so an app needs no picture decoder. A picture with clear parts keeps them.
+
+Level: viewer. Crate: none.
+
+```html
+<ak-crop size="256" label="Your picture"></ak-crop>
+```
+
+Attributes: size (number), shape ("square" | "round"), label (string), disabled (boolean), demo (boolean).
+Properties: zoom, natural, detail, empty, disabled.
+Methods: load(file), picture(size), clear().
+Events: loaded, change.
+
 ### <ak-dialog>
 
 Something that must be answered or finished before the page goes on, over everything else.
