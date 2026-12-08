@@ -97,7 +97,9 @@ pub enum Pixels {
 pub struct Want {
     /// The video channel (view area), 1 for the first.
     pub channel: u32,
-    /// The size asked for. The camera may give another one: read it from the [`Capture`].
+    /// The size asked for. A size the channel does not give for raw pictures is brought to the
+    /// nearest one it gives, in the same shape (see [`fit`]): read the real one from the
+    /// [`Capture`].
     pub width: u32,
     pub height: u32,
     /// Pictures a second.
@@ -130,6 +132,22 @@ impl Want {
         self.overlays = on;
         self
     }
+}
+
+/// The size to ask the video system for, from the size an app wants and the smallest and largest
+/// raw picture of the channel (`Vdo::raw_sizes`). Measured on a P3265-V (AXIS OS 12.11): any even
+/// size between the two is given as asked, whatever its shape; a larger one, or an odd one, is
+/// refused with "Invalid argument", a smaller one with "Invalid height". So the wanted size is
+/// made smaller or larger in its own shape until it fits, and then made even.
+pub fn fit(want: (u32, u32), min: (u32, u32), max: (u32, u32)) -> (u32, u32) {
+    let (mut w, mut h) = (want.0.max(1) as f64, want.1.max(1) as f64);
+    let down = (max.0 as f64 / w).min(max.1 as f64 / h).min(1.0);
+    (w, h) = (w * down, h * down);
+    let up = (min.0 as f64 / w).max(min.1 as f64 / h).max(1.0);
+    (w, h) = (w * up, h * up);
+    // A shape the channel cannot hold at all (very wide or very tall) ends at its borders.
+    let even = |v: f64, most: u32| ((v.round() as u32).min(most).max(2)) & !1;
+    (even(w, max.0), even(h, max.1))
 }
 
 /// The started stream. It is stopped and released when the capture and every picture of it are gone.
@@ -283,6 +301,13 @@ impl Capture {
     pub fn start(want: &Want) -> Result<Capture, Error> {
         let missing = |message: String| Error { code: 0, message, expected: false };
         let (lib, glib, gobject) = (Lib::open("libvdostream.so.1").map_err(missing)?, GLib::open("libglib-2.0.so.0").map_err(missing)?, GObject::open("libgobject-2.0.so.0").map_err(missing)?);
+        // What the channel gives for raw pictures decides the size. Where it cannot be asked
+        // the size goes out as wanted, and the video system says what it thinks of it.
+        let (width, height) = match crate::Vdo::open().and_then(|vdo| vdo.raw_sizes(want.channel)) {
+            Ok((min, max)) => fit((want.width, want.height), min, max),
+            Err(_) => (want.width, want.height),
+        };
+        let want = &Want { width, height, ..*want };
         unsafe {
             let settings = (lib.vdo_map_new)();
             (lib.vdo_map_set_uint32)(settings, c"format".as_ptr(), VDO_FORMAT_YUV);

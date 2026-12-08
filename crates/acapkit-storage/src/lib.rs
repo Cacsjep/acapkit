@@ -20,12 +20,14 @@
 //! work and do not keep it: after a card was taken out, the old path leads nowhere.
 
 use acapkit_dl::{library, symbol};
-use acapkit_glib::{glib, main_loop, take_error, take_string, GError};
+use acapkit_glib::{glib, main_loop, on_main_loop, take_error, take_string, GError};
 use acapkit_http::{document, App, Level};
 use acapkit_json as json;
 use std::ffi::{c_char, c_int, c_uint, c_void, CStr, CString};
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Mutex, MutexGuard, OnceLock};
+use std::time::{Duration, Instant};
 
 type Ptr = *mut c_void;
 
@@ -50,6 +52,7 @@ library! {
     Lib {
         fn ax_storage_list(*mut *mut GError) -> *mut GList;
         fn ax_storage_subscribe(*mut c_char, Changed, Ptr, *mut *mut GError) -> c_uint;
+        fn ax_storage_unsubscribe(c_uint, *mut *mut GError) -> c_int;
         fn ax_storage_setup_async(*mut c_char, SetUp, Ptr, *mut *mut GError) -> c_int;
         fn ax_storage_release_async(Ptr, Released, Ptr, *mut *mut GError) -> c_int;
         fn ax_storage_get_path(Ptr, *mut *mut GError) -> *mut c_char;
@@ -125,6 +128,10 @@ struct Inner {
     /// The library's handle of the set-up storage (a pointer), 0 when there is none.
     handle: usize,
     full: bool,
+    /// The number of the subscription to the storage's changes, 0 when there is none.
+    subscription: c_uint,
+    /// The app is ending: nothing is set up any more.
+    ending: bool,
 }
 
 struct Slot {
@@ -166,20 +173,88 @@ impl Slot {
     }
 }
 
+/// Every storage that is watched.
+static WATCHED: Mutex<Vec<&'static Slot>> = Mutex::new(Vec::new());
+/// Storages that are being given back at the end and have not answered yet.
+static LEAVING: AtomicUsize = AtomicUsize::new(0);
+
+/// Gives every set-up storage back to the device and ends the subscriptions, as an app must
+/// before it ends, and waits up to `wait` for the device to answer. Folders handed out before
+/// are of no use afterwards. `acapkit_sys::stop::then` calls it by itself; an app that ends
+/// another way calls it first.
+pub fn give_back(wait: Duration) {
+    let Ok(native) = native() else { return };
+    let watched: Vec<&'static Slot> = WATCHED.lock().unwrap_or_else(|e| e.into_inner()).clone();
+    for slot in watched {
+        LEAVING.fetch_add(1, Ordering::SeqCst);
+        // The library is called on the main loop's thread only.
+        let asked = on_main_loop(move || unsafe {
+            let (held, subscription) = {
+                let mut inner = slot.inner();
+                inner.ending = true;
+                (std::mem::take(&mut inner.handle), std::mem::take(&mut inner.subscription))
+            };
+            // Give back first; the subscription ends when the device has answered
+            // (`on_last_release`), which gets its number as its data.
+            if held != 0 {
+                slot.set(State::Leaving);
+                let mut error = std::ptr::null_mut();
+                if (native.lib.ax_storage_release_async)(held as Ptr, on_last_release, subscription as usize as Ptr, &mut error) != 0 {
+                    return;
+                }
+                eprintln!("storage: the {} could not be given back: {}", slot.name(), take_error(error).1);
+            }
+            unsubscribe(native, subscription);
+            LEAVING.fetch_sub(1, Ordering::SeqCst);
+        });
+        if asked.is_err() {
+            LEAVING.fetch_sub(1, Ordering::SeqCst);
+        }
+    }
+    let until = Instant::now() + wait;
+    while LEAVING.load(Ordering::SeqCst) > 0 && Instant::now() < until {
+        std::thread::sleep(Duration::from_millis(20));
+    }
+}
+
+unsafe fn unsubscribe(native: &Native, subscription: c_uint) {
+    if subscription != 0 {
+        let mut error = std::ptr::null_mut();
+        if (native.lib.ax_storage_unsubscribe)(subscription, &mut error) == 0 {
+            take_error(error);
+        }
+    }
+}
+
+unsafe extern "C" fn on_last_release(data: Ptr, error: *mut GError) {
+    if !error.is_null() {
+        eprintln!("storage: giving a storage back failed: {}", take_error(error).1);
+    } else {
+        eprintln!("storage: given back to the device before the app ends");
+    }
+    if let Ok(native) = native() {
+        unsubscribe(native, data as usize as c_uint);
+    }
+    LEAVING.fetch_sub(1, Ordering::SeqCst);
+}
+
 /// One storage of the camera, watched for the life of the app. Cheap to copy.
 #[derive(Clone, Copy)]
 pub struct Storage(&'static Slot);
 
 fn slot(id: &str, state: State) -> &'static Slot {
-    Box::leak(Box::new(Slot { id: id.to_string(), c_id: CString::new(id.replace('\0', "")).unwrap_or_default(), inner: Mutex::new(Inner { state, handle: 0, full: false }), listeners: Mutex::new(Vec::new()) }))
+    Box::leak(Box::new(Slot { id: id.to_string(), c_id: CString::new(id.replace('\0', "")).unwrap_or_default(), inner: Mutex::new(Inner { state, handle: 0, full: false, subscription: 0, ending: false }), listeners: Mutex::new(Vec::new()) }))
 }
 
 impl Storage {
     /// Starts watching a storage: [`SD_CARD`] or [`SHARE`]. Returns at once; the state is
     /// `Looking` until the device has answered. Watching the same storage twice gives the same one.
     pub fn watch(id: &str) -> Storage {
-        static WATCHED: Mutex<Vec<&'static Slot>> = Mutex::new(Vec::new());
         let mut watched = WATCHED.lock().unwrap_or_else(|e| e.into_inner());
+        if watched.is_empty() {
+            // When the app is stopped, updated or removed, what it holds is given back first.
+            acapkit_sys::stop::before(|| give_back(Duration::from_secs(3)));
+        }
         if let Some(slot) = watched.iter().find(|s| s.id == id) {
             return Storage(slot);
         }
@@ -307,10 +382,12 @@ unsafe extern "C" fn start(data: Ptr) -> c_int {
         return 0;
     }
     let mut error = std::ptr::null_mut();
-    if (native.lib.ax_storage_subscribe)(slot.c_id.as_ptr() as *mut c_char, on_change, data, &mut error) == 0 {
+    let subscription = (native.lib.ax_storage_subscribe)(slot.c_id.as_ptr() as *mut c_char, on_change, data, &mut error);
+    if subscription == 0 {
         slot.set(State::Unsupported(format!("The {} cannot be watched: {}", slot.name(), take_error(error).1)));
         return 0;
     }
+    slot.inner().subscription = subscription;
     look(native, slot);
     0 // do not run this job again
 }
@@ -355,7 +432,7 @@ unsafe fn look(native: &Native, slot: &Slot) {
     {
         let mut inner = slot.inner();
         inner.full = full;
-        if matches!(inner.state, State::Ready(_) | State::Preparing) {
+        if inner.ending || matches!(inner.state, State::Ready(_) | State::Preparing) {
             return;
         }
     }
@@ -400,6 +477,14 @@ unsafe extern "C" fn on_setup(storage: Ptr, data: Ptr, error: *mut GError) {
         }
     };
     match folder {
+        Ok(_) if slot.inner().ending => {
+            // Set up while the app was already ending: given straight back.
+            let mut error = std::ptr::null_mut();
+            if (native.lib.ax_storage_release_async)(storage, on_release, std::ptr::null_mut(), &mut error) == 0 {
+                take_error(error);
+            }
+            return;
+        }
         Ok(folder) => {
             slot.inner().handle = storage as usize;
             slot.set(State::Ready(folder));

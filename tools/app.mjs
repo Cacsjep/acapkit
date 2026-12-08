@@ -205,6 +205,8 @@ export async function build(dirArg, args = []) {
     // AXIS OS 11.11 ran binaries that ask for 2.34 (measured); the build image is AXIS OS 12.11.
     const [osMajor, osMinor] = String(c.minOs).split('.').map(Number);
     const beforeSdkOs = osMajor < 12 || (osMajor === 12 && (osMinor || 0) < 11);
+    // The notices of what else is inside the binary, appended to the package's LICENSE.
+    const notices = (await readFile(join(root, 'tools/notices.sh'), 'utf8')).replace(/\r/g, '');
     console.log(`== binary (${target})`);
     inBuilder(`
 cargo build --release --offline -p ${c.package} --target ${target} --features embed 2>&1 | tail -3
@@ -217,6 +219,9 @@ GLIBC=$(readelf -V "$BIN" | grep -o 'GLIBC_[0-9.]*' | sort -uV | tail -1)
 echo "== newest C library version the binary asks for: $GLIBC" >&2
 if [ ${beforeSdkOs ? 1 : 0} = 1 ] && [ "$(printf '%s\\n' GLIBC_2.34 "$GLIBC" | sort -V | tail -1)" != GLIBC_2.34 ]; then echo "error: the binary asks for $GLIBC and minOs in acap.json is ${c.minOs}. AXIS OS 11.11 is known to run binaries up to GLIBC_2.34 only; on an older C library the app does not start. A dependency with C code brought the newer version in: remove it, or set minOs to 12.11, the AXIS OS of the build image." >&2; exit 1; fi
 cp "$BIN" /tmp/stage/${c.name}
+PKG=${c.package}
+TARGET=${target}
+${notices}
 cd /tmp/stage
 . /opt/axis/acapsdk/environment-setup* >/dev/null
 acap-build --build no-build . >/dev/null

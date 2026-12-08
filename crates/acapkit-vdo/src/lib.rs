@@ -12,7 +12,7 @@
 
 mod capture;
 
-pub use capture::{Capture, Error, Feed, Frame, Next, Pixels, Plane, Want, ERROR_INTERFACE_DOWN, ERROR_NO_DATA, ERROR_SILENT};
+pub use capture::{fit, Capture, Error, Feed, Frame, Next, Pixels, Plane, Want, ERROR_INTERFACE_DOWN, ERROR_NO_DATA, ERROR_SILENT};
 
 use acapkit_dl::library;
 use std::ffi::{c_char, c_int, c_uint, c_void, CStr};
@@ -50,6 +50,10 @@ library! {
         fn vdo_map_get_string(Ptr, *const c_char, *mut usize, *const c_char) -> *const c_char;
         fn vdo_channel_get(c_uint, *mut *mut GError) -> Ptr;
         fn vdo_channel_get_resolutions(Ptr, Ptr, *mut *mut GError) -> *mut ResolutionSet;
+        fn vdo_channel_get_info(Ptr, *mut *mut GError) -> Ptr;
+        fn vdo_map_new() -> Ptr;
+        fn vdo_map_set_uint32(Ptr, *const c_char, u32);
+        fn vdo_map_set_string(Ptr, *const c_char, *const c_char);
     }
 }
 
@@ -184,6 +188,55 @@ impl Vdo {
         }
     }
 
+    /// The smallest and the largest raw picture (YUV: NV12, Y800) a video channel gives. Raw
+    /// pictures are scaled, so any size between the two can be asked for. The largest is what
+    /// Axis recommends for the device and may be smaller than the largest encoded stream.
+    pub fn raw_sizes(&self, channel: u32) -> Result<((u32, u32), (u32, u32)), String> {
+        unsafe {
+            let mut error: *mut GError = std::ptr::null_mut();
+            let handle = (self.vdo.vdo_channel_get)(channel, &mut error);
+            if handle.is_null() {
+                return Err(self.take(error));
+            }
+            let filter = (self.vdo.vdo_map_new)();
+            // VDO_FORMAT_YUV
+            (self.vdo.vdo_map_set_uint32)(filter, c"format".as_ptr(), 3);
+            (self.vdo.vdo_map_set_string)(filter, c"select".as_ptr(), c"minmax".as_ptr());
+            let set = (self.vdo.vdo_channel_get_resolutions)(handle, filter, &mut error);
+            (self.gobject.g_object_unref)(filter);
+            (self.gobject.g_object_unref)(handle);
+            if set.is_null() {
+                return Err(self.take(error));
+            }
+            let list: Vec<(u32, u32)> = std::slice::from_raw_parts((*set).resolutions.as_ptr(), (*set).count).iter().map(|[w, h]| (*w, *h)).collect();
+            (self.glib.g_free)(set as Ptr);
+            match list[..] {
+                [min, max, ..] => Ok((min, max)),
+                [only] => Ok((only, only)),
+                [] => Err("The video channel lists no size for raw pictures".into()),
+            }
+        }
+    }
+
+    /// How far the picture of a video channel is turned: 0, 90, 180 or 270 degrees.
+    pub fn rotation(&self, channel: u32) -> Result<u32, String> {
+        unsafe {
+            let mut error: *mut GError = std::ptr::null_mut();
+            let handle = (self.vdo.vdo_channel_get)(channel, &mut error);
+            if handle.is_null() {
+                return Err(self.take(error));
+            }
+            let info = (self.vdo.vdo_channel_get_info)(handle, &mut error);
+            (self.gobject.g_object_unref)(handle);
+            if info.is_null() {
+                return Err(self.take(error));
+            }
+            let rotation = (self.vdo.vdo_map_get_uint32)(info, c"rotation".as_ptr(), 0);
+            (self.gobject.g_object_unref)(info);
+            Ok(rotation)
+        }
+    }
+
     /// The largest picture of a video channel: the camera's own resolution. A channel that does
     /// not exist offers no sizes, which is said as an error.
     pub fn picture(&self, channel: u32) -> Result<(u32, u32), String> {
@@ -194,6 +247,20 @@ impl Vdo {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_wanted_size_is_brought_into_what_the_channel_gives() {
+        let (min, max) = ((160, 90), (1920, 1080));
+        assert_eq!(fit((640, 360), min, max), (640, 360));
+        assert_eq!(fit((1000, 1000), min, max), (1000, 1000));
+        assert_eq!(fit((3840, 2160), min, max), (1920, 1080));
+        assert_eq!(fit((5000, 3000), min, max), (1800, 1080));
+        assert_eq!(fit((64, 36), min, max), (160, 90));
+        assert_eq!(fit((641, 361), min, max), (640, 360));
+        // A fisheye has square pictures only.
+        assert_eq!(fit((1280, 720), (160, 160), (2016, 2016)), (1280, 720));
+        assert_eq!(fit((0, 0), min, max), (160, 160));
+    }
 
     #[test]
     fn says_which_library_is_missing_on_a_pc() {

@@ -17,6 +17,8 @@ what the kit lacks goes to the kit as a pull request (see the end of this file).
 - `acapkit/reference/compatibility.md`: what each crate and component needs from the device:
   the library, the manifest entry, the lowest AXIS OS, and what was tried. Read it before
   adding a crate, and raise `minOs` in `acap.json` when a part needs a newer AXIS OS.
+- Keep `acapkit_sys::stop::listen()` and `stop::then(..)` in `main`: when the camera stops the
+  app, parts of the kit give back what they hold (a storage) before the app's own clean-up.
 - `acapkit/reference/versions.md`: what each AXIS OS from 11.11 to 13 has and lacks, which chip
   has which library, the rules of AXIS OS 13 (signed packages, the Developer Mode app, the
   vendor id) and what Axis offers that the kit has no crate for. Read it before telling the

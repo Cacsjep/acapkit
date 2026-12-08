@@ -158,9 +158,18 @@ pub fn space(_folder: &std::path::Path) -> Option<(u64, u64)> {
 /// The request to stop. The camera sends SIGTERM when the app is stopped, updated or removed.
 pub mod stop {
     use std::sync::atomic::{AtomicBool, Ordering};
+    use std::sync::Mutex;
     use std::time::Duration;
 
     static ASKED: AtomicBool = AtomicBool::new(false);
+    /// What parts of the kit do before the app ends, such as giving a storage back.
+    static BEFORE: Mutex<Vec<Box<dyn FnOnce() + Send>>> = Mutex::new(Vec::new());
+
+    /// Adds work that [`then`] does before the app's own clean-up, in the order it was added.
+    /// For crates of the kit that hold something of the device; an app uses `then`.
+    pub fn before(work: impl FnOnce() + Send + 'static) {
+        BEFORE.lock().unwrap_or_else(|e| e.into_inner()).push(Box::new(work));
+    }
 
     #[cfg(unix)]
     extern "C" fn on_signal(_signal: i32) {
@@ -197,6 +206,10 @@ pub mod stop {
         let _ = std::thread::Builder::new().name("stop".into()).spawn(move || {
             while !asked() {
                 std::thread::sleep(Duration::from_millis(100));
+            }
+            let before = std::mem::take(&mut *BEFORE.lock().unwrap_or_else(|e| e.into_inner()));
+            for work in before {
+                work();
             }
             clean_up();
             std::process::exit(0);

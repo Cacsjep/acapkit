@@ -74,7 +74,7 @@ that takes unsigned packages, a radar.
 | `acapkit-event` | `libaxevent.so.1`, `libglib-2.0.so.0` | none for declaring, sending and subscribing. Listing the camera's events goes through `acapkit-vapix` and needs its entry | `.dbus(acapkit_vapix::DBUS_METHOD)` for the list | AXIS OS 11.11 (measured; older not tried) | 12.11, 11.11 |
 | `acapkit-param` | `libaxparameter.so.1` | none to use it. `acapPackageConf.configuration.paramConfig` to have parameters made at install | `.param(name, default, type)` | AXIS OS 11.9 (Axis: Native SDK 1.13; 11.11 measured) | 12.11, 11.11 |
 | `acapkit-storage` | `libaxstorage.so.1`, `libglib-2.0.so.0` | `resources.linux.user.groups`: `storage` | `.group("storage")` | Native SDK 1.11 (Axis). Chips (Axis): ARTPEC-7, -8, -9, CV25, CV75, i.MX 6SoloX | 12.11, SD card. Network share **not tried** |
-| `acapkit-vdo` | `libvdostream.so.1`, `libglib-2.0.so.0`, `libgobject-2.0.so.0` | none was needed on 12.11 (measured). Axis's examples ask for the group `video` for raw pictures since SDK 12.10, and its notes say "some VDO functions require" it: add `.group("video")` when a device refuses, and say so here. On AXIS OS 13 **not tried** | `.group("video")` | Native SDK 1.0 (Axis). Chips (Axis): ARTPEC-7, -8, -9, CV25, CV75 | 12.11. `Capture` and `Feed` (the camera's pictures as pixels): NV12 at 640 x 360, 1280 x 720 and 1920 x 1080, 30 a second, brightness plane only; `Feed` opening the stream again after its size changed. **Not tried**: the colour plane, `Pixels::Grey`, a restart of the video system itself |
+| `acapkit-vdo` | `libvdostream.so.1`, `libglib-2.0.so.0`, `libgobject-2.0.so.0` | none was needed on 12.11 (measured). Axis's examples ask for the group `video` for raw pictures since SDK 12.10, and its notes say "some VDO functions require" it: add `.group("video")` when a device refuses, and say so here. On AXIS OS 13 **not tried** | `.group("video")` | Native SDK 1.0 (Axis). Chips (Axis): ARTPEC-7, -8, -9, CV25, CV75 | 12.11. `Capture` and `Feed` (the camera's pictures as pixels): NV12 at 640 x 360, 1280 x 720 and 1920 x 1080, 30 a second, brightness plane only; `Feed` opening the stream again after its size changed; sizes outside what the channel gives (see the notes). **Not tried**: a camera turned by 90 or 270 degrees, the colour plane, `Pixels::Grey`, a restart of the video system itself |
 | `acapkit-axo` | `libaxoverlay2.so.2` | `resources.overlay.enabled: true` | `.overlay()` | Axoverlay 2: signatures from SDK 12.11.0. AXIS OS 11.11 does not have these functions (measured): the part reports "missing" there. Axis documents Axoverlay 2 from AXIS OS 12.10 on, for ARTPEC-7, -8 and -9 only: an Ambarella device (CV25, CV75) has no overlay library and gets "missing" too (read, **not tried**). `Layers` and `Stage` draw only for streams that take overlays | 12.11. `Stage::write` (an app's own pixels on every stream): the whole picture and an area, on 1920 x 1080 and 1280 x 720 streams at once |
 | `acapkit-gl` | `libEGL.so.1`, `libGLESv2.so.2`, and what `acapkit-axo` and `acapkit-vdo` need | `resources.overlay.enabled: true`, `resources.linux.user.groups`: `gpu` | `.overlay()` and `.group("gpu")` | a GPU with OpenGL ES 3 and `EGL_EXT_image_dma_buf_import`; ARTPEC-8 has one, other chips **not tried**. Axis lists OpenGL ES for ARTPEC-7, -8, -9, not for Ambarella chips, and not for ARTPEC-9 PTZ models that need the GPU themselves | 12.11, ARTPEC-8 (Vivante GC8000ULVX): `Stage::draw` with one texture, and a canvas |
 | `acapkit-cairo` | `libcairo.so.2` | none | | Native SDK 1.0; listed for ARTPEC-7, -8, -9 only (Axis) | 12.11 |
@@ -97,9 +97,23 @@ Notes:
 - `acapkit-param`: Axis names the groups `admin`, `operator` and `viewer` as the way to read
   system parameters with the library (`.group("operator")`). **Not tried**; the kit reads them
   through `param.cgi`.
-- `acapkit-storage`: an app that is stopped while it holds a storage does not give it back first
-  (Axis's example releases and unsubscribes at the end). What the device then does was **not
-  tried**.
+- `acapkit-storage`: when the app is stopped, updated or removed, `acapkit_sys::stop::then` first
+  gives every set-up storage back and ends the subscription, as Axis's example does. Measured on
+  the P3265-V with its SD card: the device unmounts the app's area and answers within 20 ms, and
+  the card is ready again after the next start. An app must call `stop::listen()` and
+  `stop::then(..)` for this (the template does). The order matters: the subscription is ended
+  after the device answered; ended before, the answer never comes.
+- `acapkit-vdo`: `Capture` brings the wanted size into what the channel gives for raw pictures
+  (`Vdo::raw_sizes`, `fit`). Measured on the P3265-V: the channel says 160 x 90 to 1920 x 1080;
+  any even size between is given as asked, also another shape (1000 x 1000, 360 x 640); 3840 x
+  2160 and 641 x 361 were refused with "Invalid argument" and 64 x 36 with "Invalid height 36
+  (min 64)" before, and give 1920 x 1080, 640 x 360 and 160 x 90 now. A camera turned by 90 or
+  270 degrees was **not tried** (`Vdo::rotation` says how far it is turned; the dev camera says
+  180).
+- The package's `LICENSE` is the project's licence, and `build` appends the licence files of
+  every crate inside the binary and a notice for Rust's own library (`tools/notices.sh`).
+  Measured: the example's package names `cfg-if`, `libloading` and Rust's library. In a project
+  the kit's crates are listed with the kit's licence.
 
 ## 3. Web components
 

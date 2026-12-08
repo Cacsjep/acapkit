@@ -814,8 +814,10 @@ entry says so: treat each as a known report and try it. Short names of the sourc
   the list for raw formats ends at what Axis recommends, below the largest encoded size. With the
   picture rotated by 90 or 270 degrees the video system still reports the unrotated width and
   height.
-- Fix: read the channel's sizes before asking, for the format that is wanted. `Capture` sends the
-  size as given and reads back what it got; on a rotated camera its sizes were **not tried**.
+- Fix: `Capture` reads the smallest and largest raw picture of the channel and brings the wanted
+  size between them, in its own shape and with even sides (measured on the P3265-V, where any
+  even size from 160 x 90 to 1920 x 1080 is given as asked). On a camera turned by 90 or 270
+  degrees its sizes were **not tried**.
 - Source: NE#461, NE#182, NE D#451, NE#378, Axis's example `vdo-larod/app/channel_util.c`.
 
 ### 11.9 Overlays that silently do not show
@@ -878,14 +880,24 @@ entry says so: treat each as a known report and try it. Short names of the sourc
   analysis, is listed like any other.
 - Fix: `Vdo::streams` says for each stream whether it takes overlays, and `acapkit-axo` draws
   only for those (since December 2026). Measured on the P3265-V: the streams of viewers still
-  get their overlays. That a stream asked for with "off" is reported back as such was **not
-  tried**: the example app makes no such stream. Axis's example follows streams through the events of stream 0 with the filter "overlay".
+  get their overlays, and a stream that `Capture` made is listed with overlays off. The same
+  list showed a stream of channel 0 (160 x 90) that the camera makes for itself. Axis's example follows streams through the events of stream 0 with the filter "overlay".
 - Source: Axis's example `axoverlay2/app/axoverlay2.c`.
+
+### 11.18 Giving a storage back: the order
+- Symptom: `ax_storage_release_async` answers "Releasing storage is already in progress", or its
+  callback never comes.
+- Cause: the subscription was ended (`ax_storage_unsubscribe`) before the release, or right
+  after it and before the device answered.
+- Fix: release, wait for the callback, then unsubscribe. `acapkit-storage` does this when the
+  app stops. Measured on the P3265-V.
+- Source: the kit's own measurement, December 2026.
 
 ### 11.17 Licences of what is inside the binary
 - Symptom: none technical.
 - Cause: the binary holds the code of other crates (`libloading`, `flate2`, Rust's own library),
   whose licences ask for their notice in every copy.
-- Fix: open. The package's `LICENSE` holds the project's licence only; Axis's Rust bindings write
-  the notices of all crates into the package with `cargo-about`.
+- Fix: `build` appends the licence files of every crate inside the binary, and a notice for
+  Rust's library, to the package's `LICENSE` (`tools/notices.sh`). A crate without a licence
+  file gets a warning in the build and its licence by name.
 - Source: RS#270.
