@@ -134,15 +134,54 @@ Everything the crate calls exists since 10.7. A function from a later row belong
 `optional { .. }` block of `library!`. Whether the library is still `liblarod.so.1` on AXIS OS 13
 is not said by the docs and was **not tried**.
 
+## Pictures for a model
+
+A model wants its own size and RGB; the camera gives NV12 in the size of a stream. Larod does
+the step between on a device for pictures. `Larod::convert(device, from, to)` makes it (it is a
+"model" without a file, described by sizes and formats), and it is used like a model: picture
+into `input(0)`, `run`, result in `output(0)`. `Model::crop(x, y, width, height)` picks the part
+of the incoming picture that is taken, and can be set anew before every run.
+
+Measured on the P3265-V (ARTPEC-8, AXIS OS 12.11.147), NV12 1280 x 720 to RGB 320 x 320, with a
+made picture (left half bright, right half dark) whose pixels came out right on each device, and
+the crop of the left half too:
+
+| Device | Made in | One run |
+|---|---|---|
+| `cpu-proc` | 1 ms | about 6 ms |
+| `axis-a8-gpu-proc` | 5 s | about 60 ms |
+| `axis-a8-dlpu-proc` | 8 s | about 80 ms |
+| `axis-ace-proc` | refused: "Input width is not equal to output width". It converts without changing the size |
+
+So on this camera `cpu-proc` is the one to use, and it exists on every chip. It wants even
+widths, heights and pitches. The other chips' devices are read from Axis's pages and **not
+tried**: `a9-gpu-proc` (ARTPEC-9), `ambarella-cvflow-proc` (CV25, pitch a multiple of 32, gives
+planar RGB), `cv75-dlpu-proc` (CV75, pitch a multiple of 128).
+
+The whole way, measured on the same camera: a picture of `Capture` (1280 x 720, pitch 1280)
+copied into the converter 1.5 ms, converted 7.3 ms, copied into the model's input 0.3 ms. Give
+`Image::nv12(..).pitch(capture.pitch)` when the pitch is more than the width.
+
+```rust
+let capture = Capture::start(&Want::channel(1).size(1280, 720))?;
+let mut shrink = larod.convert("cpu-proc", Image::nv12(capture.width, capture.height).pitch(capture.pitch), Image::rgb(320, 320))?;
+let mut model = larod.load(&device, "name", MODEL)?;
+// for every picture:
+let frame = capture.newest(Duration::from_secs(1))?.ok_or("no picture")?;
+shrink.input(0)[..frame.data().len()].copy_from_slice(frame.data());
+shrink.run()?;
+model.input(0).copy_from_slice(shrink.output(0));
+model.run()?;
+```
+
 ## Not in the crate
 
-Asynchronous jobs (priorities work only for those), job parameters (such as a crop for a
-pre-processing model), the pre-processing devices (`cpu-proc` exists on every chip: crop, scale,
-convert), memory the app brings itself (a picture of the video system as an input without a
-copy: `vdo_buffer_get_fd`, `larodSetTensorFd`, `larodTrackTensor`), the type and layout of a
-tensor, a model from a file on disk, and helpers for what comes out (boxes of SSD or YOLO models,
-labels). Until they exist, an app turns NV12 into RGB and scales in Rust on the CPU. When an app
-needs one of them, add it to the crate, not to the app.
+Asynchronous jobs (priorities work only for those), memory the app brings itself (a picture of
+the video system as an input without a copy: `vdo_buffer_get_fd`, `larodSetTensorFd`,
+`larodTrackTensor`; the two copies it would save cost under 2 ms a picture, measured above), the
+type and layout of a tensor, a model from a file on disk, and helpers for what comes out (boxes
+of SSD or YOLO models, labels). When an app needs one of them, add it to the crate, not to the
+app.
 
 Whether the file descriptor of a tensor (`larodGetTensorFd`) is the app's to close is not said by
 larod.h. Axis's example `vdo-larod` closes it; the crate does not, and leaves the memory to

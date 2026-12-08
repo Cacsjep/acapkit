@@ -18,6 +18,23 @@
 //! names and take another kind of model file (`reference/larod.md` has the table), so an app
 //! for several chips brings one model per chip and picks by the device it found.
 //!
+//! Larod also turns a picture into what a model takes: another size, RGB from NV12, a part of
+//! it. That is a "model" of its own, made with [`Larod::convert`] on a device such as `cpu-proc`:
+//!
+//! ```no_run
+//! use acapkit_larod::{Image, Larod};
+//! # fn main() -> Result<(), String> {
+//! # let larod = Larod::connect()?;
+//! # let nv12: Vec<u8> = Vec::new();
+//! let mut shrink = larod.convert("cpu-proc", Image::nv12(1280, 720), Image::rgb(320, 320))?;
+//! shrink.crop(280, 0, 720, 720)?;            // the square in the middle, optional
+//! shrink.input(0)[..nv12.len()].copy_from_slice(&nv12);
+//! shrink.run()?;
+//! let rgb = shrink.output(0);                // 320 x 320 x 3 bytes, for the model's input
+//! # let _ = rgb; Ok(())
+//! # }
+//! ```
+//!
 //! Larod says nothing about what the bytes mean: the order of the outputs, their scale and zero
 //! point belong to the model and come with it. What a tensor is called and how large it is,
 //! `Model::inputs()` and `Model::outputs()` tell.
@@ -148,10 +165,39 @@ impl Larod {
     /// Loads a model onto a device. `name` is what the service calls it in its own log. The
     /// memory of every input and output is made by the service and mapped here.
     pub fn load(&self, device: &str, name: &str, model: &[u8]) -> Result<Model, String> {
+        let file = memory::file(model)?;
+        self.load_from(device, name, file.0, null_mut())
+    }
+
+    /// Something that turns one picture into another on a device for pictures, such as
+    /// `cpu-proc` (every chip has it): another size, another format, or both. The result is used
+    /// like a model: write the picture into `input(0)`, `run`, read `output(0)`. [`Model::crop`]
+    /// picks the part of the picture that is taken.
+    ///
+    /// `cpu-proc` wants even widths, heights and pitches. The devices of a chip (`devices()`
+    /// lists them, their names end in `-proc`) are faster and take fewer formats; which takes
+    /// what is in `reference/larod.md`.
+    pub fn convert(&self, device: &str, from: Image, to: Image) -> Result<Model, String> {
+        let c = &self.connection;
+        let map = Map::new(c.lib)?;
+        map.text(c"image.input.format", from.format.name())?;
+        map.pair(c"image.input.size", from.width, from.height)?;
+        if let Some(pitch) = from.pitch {
+            map.number(c"image.input.row-pitch", pitch)?;
+        }
+        map.text(c"image.output.format", to.format.name())?;
+        map.pair(c"image.output.size", to.width, to.height)?;
+        if let Some(pitch) = to.pitch {
+            map.number(c"image.output.row-pitch", pitch)?;
+        }
+        // No file: the description is the model.
+        self.load_from(device, "convert", -1, map.map)
+    }
+
+    fn load_from(&self, device: &str, name: &str, file: c_int, params: Ptr) -> Result<Model, String> {
         let c = &self.connection;
         let device_name = CString::new(device).map_err(|_| "The name of the device holds a zero byte".to_string())?;
         let model_name = CString::new(name).map_err(|_| "The name of the model holds a zero byte".to_string())?;
-        let file = memory::file(model)?;
         let alone = c.alone();
         unsafe {
             let mut error = null_mut();
@@ -161,7 +207,7 @@ impl Larod {
             }
             let mut tries = 0;
             let handle = loop {
-                let handle = (c.lib.larodLoadModel)(c.conn, file.0, dev, sys::ACCESS_PRIVATE, model_name.as_ptr(), null_mut(), &mut error);
+                let handle = (c.lib.larodLoadModel)(c.conn, file, dev, sys::ACCESS_PRIVATE, model_name.as_ptr(), params, &mut error);
                 if !handle.is_null() {
                     break handle;
                 }
@@ -172,7 +218,7 @@ impl Larod {
             // From here on, dropping `model` gives back whatever was made so far. The drop takes
             // the connection itself, so it is given up before every return.
             drop(alone);
-            let mut model = Model { connection: c.clone(), model: handle, request: null_mut(), ins: null_mut(), outs: null_mut(), counts: (0, 0), inputs: Vec::new(), outputs: Vec::new() };
+            let mut model = Model { connection: c.clone(), model: handle, request: null_mut(), params: None, ins: null_mut(), outs: null_mut(), counts: (0, 0), inputs: Vec::new(), outputs: Vec::new() };
             let mut count = 0usize;
             let alone = c.alone();
             model.ins = (c.lib.larodAllocModelInputs)(c.conn, handle, sys::FD_READWRITE_MAP, &mut count, null_mut(), &mut error);
@@ -200,6 +246,113 @@ impl Larod {
             }
             Ok(model)
         }
+    }
+}
+
+/// How the pixels of a picture lie in memory, for [`Larod::convert`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Format {
+    /// Brightness, then one row of (cb, cr) pairs for every two rows: what `acapkit-vdo` gives.
+    Nv12,
+    /// Red, green, blue for every pixel, pixel after pixel: what a `.tflite` model takes.
+    Rgb,
+    /// All red, then all green, then all blue: what a model on an Ambarella chip takes.
+    RgbPlanar,
+}
+
+impl Format {
+    fn name(self) -> &'static CStr {
+        match self {
+            Format::Nv12 => c"nv12",
+            Format::Rgb => c"rgb-interleaved",
+            Format::RgbPlanar => c"rgb-planar",
+        }
+    }
+}
+
+/// A picture as [`Larod::convert`] takes or gives it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Image {
+    pub format: Format,
+    pub width: u32,
+    pub height: u32,
+    /// Bytes from one row to the next, when that is more than the row itself needs.
+    pub pitch: Option<u32>,
+}
+
+impl Image {
+    pub fn nv12(width: u32, height: u32) -> Image {
+        Image { format: Format::Nv12, width, height, pitch: None }
+    }
+    pub fn rgb(width: u32, height: u32) -> Image {
+        Image { format: Format::Rgb, width, height, pitch: None }
+    }
+    pub fn rgb_planar(width: u32, height: u32) -> Image {
+        Image { format: Format::RgbPlanar, width, height, pitch: None }
+    }
+    /// Bytes from one row to the next, as `Capture::pitch` says for a picture of the camera.
+    pub fn pitch(mut self, bytes: u32) -> Image {
+        self.pitch = Some(bytes);
+        self
+    }
+}
+
+/// A `larodMap`: names with values, destroyed when dropped.
+struct Map {
+    lib: &'static Lib,
+    map: Ptr,
+}
+
+// Only ever used by the thread that holds the model it belongs to.
+unsafe impl Send for Map {}
+
+impl Map {
+    fn new(lib: &'static Lib) -> Result<Map, String> {
+        unsafe {
+            let mut error = null_mut();
+            let map = (lib.larodCreateMap)(&mut error);
+            if map.is_null() {
+                return Err(said(lib, &mut error, "make a list of settings"));
+            }
+            Ok(Map { lib, map })
+        }
+    }
+
+    fn done(&self, ok: bool, mut error: *mut sys::Error, key: &CStr) -> Result<(), String> {
+        if ok {
+            return Ok(());
+        }
+        Err(unsafe { said(self.lib, &mut error, &format!("take the setting {}", key.to_string_lossy())) })
+    }
+
+    fn text(&self, key: &CStr, value: &CStr) -> Result<(), String> {
+        let mut error = null_mut();
+        let ok = unsafe { (self.lib.larodMapSetStr)(self.map, key.as_ptr(), value.as_ptr(), &mut error) };
+        self.done(ok, error, key)
+    }
+
+    fn number(&self, key: &CStr, value: u32) -> Result<(), String> {
+        let mut error = null_mut();
+        let ok = unsafe { (self.lib.larodMapSetInt)(self.map, key.as_ptr(), value as i64, &mut error) };
+        self.done(ok, error, key)
+    }
+
+    fn pair(&self, key: &CStr, a: u32, b: u32) -> Result<(), String> {
+        let mut error = null_mut();
+        let ok = unsafe { (self.lib.larodMapSetIntArr2)(self.map, key.as_ptr(), a as i64, b as i64, &mut error) };
+        self.done(ok, error, key)
+    }
+
+    fn four(&self, key: &CStr, v: [u32; 4]) -> Result<(), String> {
+        let mut error = null_mut();
+        let ok = unsafe { (self.lib.larodMapSetIntArr4)(self.map, key.as_ptr(), v[0] as i64, v[1] as i64, v[2] as i64, v[3] as i64, &mut error) };
+        self.done(ok, error, key)
+    }
+}
+
+impl Drop for Map {
+    fn drop(&mut self) {
+        unsafe { (self.lib.larodDestroyMap)(&mut self.map) };
     }
 }
 
@@ -267,6 +420,8 @@ pub struct Model {
     connection: Arc<Connection>,
     model: Ptr,
     request: Ptr,
+    /// The settings of the runs (a crop), kept as long as the request may read them.
+    params: Option<Map>,
     ins: *mut Ptr,
     outs: *mut Ptr,
     /// How many tensors the two lists hold, also when not all of them could be mapped.
@@ -302,6 +457,25 @@ impl Model {
         unsafe { std::slice::from_raw_parts(t.at, t.len) }
     }
 
+    /// For a model made by [`Larod::convert`]: the part of the incoming picture that is taken,
+    /// in its pixels, from the next `run` on. Without it the whole picture is taken. It can be
+    /// set anew before every run, which is how a model looks at one thing in a large picture.
+    pub fn crop(&mut self, x: u32, y: u32, width: u32, height: u32) -> Result<(), String> {
+        let c = &self.connection;
+        let map = Map::new(c.lib)?;
+        map.four(c"image.input.crop", [x, y, width, height])?;
+        let _alone = c.alone();
+        unsafe {
+            let mut error = null_mut();
+            if !(c.lib.larodSetJobRequestParams)(self.request, map.map, &mut error) {
+                return Err(said(c.lib, &mut error, "take the part of the picture"));
+            }
+        }
+        // The header does not say whether the request copies the list: it lives as long as the request.
+        self.params = Some(map);
+        Ok(())
+    }
+
     /// Runs the model once and waits for it. The first run after loading takes longer. When the
     /// processor has no power just now, the run is tried again for up to five seconds.
     pub fn run(&mut self) -> Result<(), String> {
@@ -328,6 +502,7 @@ impl Drop for Model {
             if !self.request.is_null() {
                 (c.lib.larodDestroyJobRequest)(&mut self.request);
             }
+            self.params = None;
             // The mappings go before the tensors that own the memory.
             self.inputs.clear();
             self.outputs.clear();

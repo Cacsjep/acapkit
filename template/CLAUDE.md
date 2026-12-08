@@ -159,7 +159,10 @@ needs a port of its own: change it there when another app has the same.
   `App`, then on a thread of its own `let larod = Larod::connect()?; let device =
   larod.first_of(&["axis-a8-dlpu-tflite", "a9-dlpu-tflite", "cpu-tflite"])?; let mut model =
   larod.load(&device, "name", include_bytes!("../model/model.tflite"))?;`, and for every picture
-  `model.input(0).copy_from_slice(&bytes); model.run()?; let out = model.output(0);`. What the
+  `model.input(0).copy_from_slice(&bytes); model.run()?; let out = model.output(0);`. A
+  picture of the camera (`acapkit-vdo`, NV12) becomes the model's input with
+  `larod.convert("cpu-proc", Image::nv12(w, h).pitch(pitch), Image::rgb(320, 320))?`, used like a
+  model, with `.crop(x, y, w, h)` for a part of the picture: never convert or scale in Rust. What the
   bytes mean (scale, zero point, the order of the outputs) belongs to the model; a model is
   made for a chip and may count wrongly on another without an error. These names are the
   ARTPEC-8 and ARTPEC-9 ones: an Ambarella chip (CV25, CV75) takes another model file (`.bin`)

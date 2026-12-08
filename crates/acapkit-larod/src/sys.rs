@@ -56,5 +56,12 @@ library! {
         fn larodCreateJobRequest(Ptr, *mut Ptr, usize, *mut Ptr, usize, Ptr, Err) -> Ptr;
         fn larodDestroyJobRequest(*mut Ptr);
         fn larodRunJob(Ptr, Ptr, Err) -> bool;
+        fn larodSetJobRequestParams(Ptr, Ptr, Err) -> bool;
+        fn larodCreateMap(Err) -> Ptr;
+        fn larodDestroyMap(*mut Ptr);
+        fn larodMapSetStr(Ptr, Str, Str, Err) -> bool;
+        fn larodMapSetInt(Ptr, Str, i64, Err) -> bool;
+        fn larodMapSetIntArr2(Ptr, Str, i64, i64, Err) -> bool;
+        fn larodMapSetIntArr4(Ptr, Str, i64, i64, i64, i64, Err) -> bool;
     }
 }
