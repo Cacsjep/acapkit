@@ -14,6 +14,10 @@
 //! # }
 //! ```
 //!
+//! The names in the list are those of ARTPEC-8, ARTPEC-9 and the CPU. Other chips have other
+//! names and take another kind of model file (`reference/larod.md` has the table), so an app
+//! for several chips brings one model per chip and picks by the device it found.
+//!
 //! Larod says nothing about what the bytes mean: the order of the outputs, their scale and zero
 //! point belong to the model and come with it. What a tensor is called and how large it is,
 //! `Model::inputs()` and `Model::outputs()` tell.
@@ -25,12 +29,26 @@ mod sys;
 
 use std::ffi::{c_int, c_void, CStr, CString};
 use std::ptr::null_mut;
-use std::sync::{Arc, OnceLock};
+use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
+use std::time::Duration;
 use sys::{Lib, Ptr};
 
 fn lib() -> Result<&'static Lib, String> {
     static LIB: OnceLock<Result<Lib, String>> = OnceLock::new();
     LIB.get_or_init(|| Lib::open(sys::FILE)).as_ref().map_err(Clone::clone)
+}
+
+/// Whether the error larod left says that the processor has no power just now. The service
+/// switches a processor off when nothing uses it, and says so since AXIS OS 11.4: the call is
+/// then made again a little later. Such an error is cleared here.
+unsafe fn no_power(lib: &Lib, error: &mut *mut sys::Error, tries: &mut u32) -> bool {
+    if error.is_null() || (**error).code != sys::POWER_NOT_AVAILABLE || *tries >= 20 {
+        return false;
+    }
+    (lib.larodClearError)(error);
+    *tries += 1;
+    std::thread::sleep(Duration::from_millis(250));
+    true
 }
 
 /// Takes the error larod left, as a sentence, and gives its memory back.
@@ -47,11 +65,20 @@ unsafe fn said(lib: &Lib, error: &mut *mut sys::Error, doing: &str) -> String {
 struct Connection {
     lib: &'static Lib,
     conn: Ptr,
+    /// Held during every call that takes the connection.
+    busy: Mutex<()>,
 }
 
-// The connection is a handle of the library, which says its calls may come from any thread.
+// larod.h says "This library is not thread safe": a connection is shared by the models loaded
+// through it, which may live on several threads, so every call with it waits for `busy`.
 unsafe impl Send for Connection {}
 unsafe impl Sync for Connection {}
+
+impl Connection {
+    fn alone(&self) -> MutexGuard<'_, ()> {
+        self.busy.lock().unwrap_or_else(|e| e.into_inner())
+    }
+}
 
 impl Drop for Connection {
     fn drop(&mut self) {
@@ -66,9 +93,8 @@ impl Drop for Connection {
 
 /// A connection to the inference service.
 ///
-/// The service counts every model a connection ever loaded, also the ones dropped since: only a
-/// new connection gives those places back. An app that loads models again and again connects
-/// again from time to time.
+/// Models loaded through one connection run one after the other, also from several threads:
+/// the library allows one call at a time. Connect once more for a model that must not wait.
 #[derive(Clone)]
 pub struct Larod {
     connection: Arc<Connection>,
@@ -83,7 +109,7 @@ impl Larod {
             if !(lib.larodConnect)(&mut conn, &mut error) {
                 return Err(said(lib, &mut error, "be reached"));
             }
-            Ok(Larod { connection: Arc::new(Connection { lib, conn }) })
+            Ok(Larod { connection: Arc::new(Connection { lib, conn, busy: Mutex::new(()) }) })
         }
     }
 
@@ -91,6 +117,7 @@ impl Larod {
     /// (the deep learning processor of ARTPEC-8), `a9-dlpu-tflite` (of ARTPEC-9) and `cpu-tflite`.
     pub fn devices(&self) -> Result<Vec<String>, String> {
         let c = &self.connection;
+        let _alone = c.alone();
         unsafe {
             let mut count = 0usize;
             let mut error = null_mut();
@@ -125,20 +152,31 @@ impl Larod {
         let device_name = CString::new(device).map_err(|_| "The name of the device holds a zero byte".to_string())?;
         let model_name = CString::new(name).map_err(|_| "The name of the model holds a zero byte".to_string())?;
         let file = memory::file(model)?;
+        let alone = c.alone();
         unsafe {
             let mut error = null_mut();
             let dev = (c.lib.larodGetDevice)(c.conn, device_name.as_ptr(), 0, &mut error);
             if dev.is_null() {
                 return Err(said(c.lib, &mut error, &format!("find the device {device}")));
             }
-            let handle = (c.lib.larodLoadModel)(c.conn, file.0, dev, sys::ACCESS_PRIVATE, model_name.as_ptr(), null_mut(), &mut error);
-            if handle.is_null() {
-                return Err(said(c.lib, &mut error, &format!("load the model onto {device}")));
-            }
-            // From here on, dropping `model` gives back whatever was made so far.
+            let mut tries = 0;
+            let handle = loop {
+                let handle = (c.lib.larodLoadModel)(c.conn, file.0, dev, sys::ACCESS_PRIVATE, model_name.as_ptr(), null_mut(), &mut error);
+                if !handle.is_null() {
+                    break handle;
+                }
+                if !no_power(c.lib, &mut error, &mut tries) {
+                    return Err(said(c.lib, &mut error, &format!("load the model onto {device}")));
+                }
+            };
+            // From here on, dropping `model` gives back whatever was made so far. The drop takes
+            // the connection itself, so it is given up before every return.
+            drop(alone);
             let mut model = Model { connection: c.clone(), model: handle, request: null_mut(), ins: null_mut(), outs: null_mut(), counts: (0, 0), inputs: Vec::new(), outputs: Vec::new() };
             let mut count = 0usize;
+            let alone = c.alone();
             model.ins = (c.lib.larodAllocModelInputs)(c.conn, handle, sys::FD_READWRITE_MAP, &mut count, null_mut(), &mut error);
+            drop(alone);
             if model.ins.is_null() {
                 return Err(said(c.lib, &mut error, "make the inputs of the model"));
             }
@@ -146,7 +184,9 @@ impl Larod {
             for i in 0..count {
                 model.inputs.push(Tensor::map(c.lib, *model.ins.add(i), "input", i)?);
             }
+            let alone = c.alone();
             model.outs = (c.lib.larodAllocModelOutputs)(c.conn, handle, sys::FD_READWRITE_MAP, &mut count, null_mut(), &mut error);
+            drop(alone);
             if model.outs.is_null() {
                 return Err(said(c.lib, &mut error, "make the outputs of the model"));
             }
@@ -262,13 +302,18 @@ impl Model {
         unsafe { std::slice::from_raw_parts(t.at, t.len) }
     }
 
-    /// Runs the model once and waits for it. The first run after loading takes longer.
+    /// Runs the model once and waits for it. The first run after loading takes longer. When the
+    /// processor has no power just now, the run is tried again for up to five seconds.
     pub fn run(&mut self) -> Result<(), String> {
         let c = &self.connection;
+        let _alone = c.alone();
         unsafe {
             let mut error = null_mut();
-            if !(c.lib.larodRunJob)(c.conn, self.request, &mut error) {
-                return Err(said(c.lib, &mut error, "run the model"));
+            let mut tries = 0;
+            while !(c.lib.larodRunJob)(c.conn, self.request, &mut error) {
+                if !no_power(c.lib, &mut error, &mut tries) {
+                    return Err(said(c.lib, &mut error, "run the model"));
+                }
             }
         }
         Ok(())
@@ -278,6 +323,7 @@ impl Model {
 impl Drop for Model {
     fn drop(&mut self) {
         let c = &self.connection;
+        let _alone = c.alone();
         unsafe {
             if !self.request.is_null() {
                 (c.lib.larodDestroyJobRequest)(&mut self.request);
@@ -292,6 +338,11 @@ impl Drop for Model {
                 }
             }
             if !self.model.is_null() {
+                // Destroying frees the handle here only; the service keeps the model, and its
+                // place among the 64 of a device, until it is deleted there.
+                if !(c.lib.larodDeleteModel)(c.conn, self.model, &mut error) {
+                    (c.lib.larodClearError)(&mut error);
+                }
                 (c.lib.larodDestroyModel)(&mut self.model);
             }
         }
@@ -306,9 +357,11 @@ mod memory {
     extern "C" {
         fn memfd_create(name: *const std::ffi::c_char, flags: u32) -> c_int;
         fn write(fd: c_int, data: *const c_void, count: usize) -> isize;
-        fn lseek(fd: c_int, offset: i64, whence: c_int) -> i64;
+        // The two with "64" take an offset of 64 bits on every chip. The plain ones take 32
+        // bits on 32-bit ARM, where a 64-bit argument lands in other registers.
+        fn lseek64(fd: c_int, offset: i64, whence: c_int) -> i64;
         fn close(fd: c_int) -> c_int;
-        fn mmap(at: *mut c_void, len: usize, protection: c_int, flags: c_int, fd: c_int, offset: i64) -> *mut c_void;
+        fn mmap64(at: *mut c_void, len: usize, protection: c_int, flags: c_int, fd: c_int, offset: i64) -> *mut c_void;
         fn munmap(at: *mut c_void, len: usize) -> c_int;
     }
 
@@ -337,14 +390,14 @@ mod memory {
                 }
                 done += n as usize;
             }
-            lseek(fd, 0, 0);
+            lseek64(fd, 0, 0);
             Ok(file)
         }
     }
 
     pub fn map(fd: c_int, len: usize) -> Result<*mut u8, String> {
         // PROT_READ | PROT_WRITE, MAP_SHARED
-        let at = unsafe { mmap(null_mut(), len, 1 | 2, 1, fd, 0) };
+        let at = unsafe { mmap64(null_mut(), len, 1 | 2, 1, fd, 0) };
         if at as isize == -1 {
             return Err(std::io::Error::last_os_error().to_string());
         }

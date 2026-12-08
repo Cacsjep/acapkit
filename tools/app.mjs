@@ -29,10 +29,12 @@ async function config(dir) {
   if (!existsSync(file)) throw new Error(`${file} is missing. An app folder needs acap.json.`);
   const c = JSON.parse(await readFile(file, 'utf8'));
   for (const k of ['name', 'friendlyName', 'package', 'vendor', 'vendorId', 'minOs']) if (!c[k]) throw new Error(`${file}: "${k}" is missing`);
+  if (String(c.name).includes('_')) console.warn(`warning: ${file}: the name "${c.name}" has a "_". The camera turns it into a dot in param.cgi, and its settings dialog for the app shows only "Oops". A new app should have a name of lower-case letters and digits.`);
   // The image the build runs in. Without a name it is the kit's own, built from the kit's Dockerfile.
   c.image ||= IMAGE;
   // The architectures a build makes packages for: "arch" in acap.json, one name or a list.
   c.arch = [].concat(c.arch || 'aarch64');
+  if (!/^[A-Fa-f0-9]{10}$/.test(String(c.vendorId))) console.warn(`warning: ${file}: "vendorId" is "${c.vendorId}". Manifest schema 2 wants ten hexadecimal digits, the id Axis gives out (ACAP Service Portal, or with the signing service): the SDK's packaging or the signing may refuse this one.`);
   for (const a of c.arch) if (!ARCHES[a]) throw new Error(`${file}: "arch" is "${a}". It can be ${Object.keys(ARCHES).join(' or ')}.`);
   return c;
 }
@@ -198,6 +200,11 @@ export async function build(dirArg, args = []) {
     docker(['exec', builder, 'rm', '-rf', '/tmp/stage']);
     docker(['cp', join(out, 'stage'), `${builder}:/tmp/stage`]);
 
+    // The C library of a device is the one of its AXIS OS. A binary that asks for a newer version of
+    // a function ("version GLIBC_2.38 not found" in the system log) does not start there at all.
+    // AXIS OS 11.11 ran binaries that ask for 2.34 (measured); the build image is AXIS OS 12.11.
+    const [osMajor, osMinor] = String(c.minOs).split('.').map(Number);
+    const beforeSdkOs = osMajor < 12 || (osMajor === 12 && (osMinor || 0) < 11);
     console.log(`== binary (${target})`);
     inBuilder(`
 cargo build --release --offline -p ${c.package} --target ${target} --features embed 2>&1 | tail -3
@@ -206,6 +213,9 @@ echo "== libraries the binary needs (camera libraries are opened at run time, no
 NEEDED=$(readelf -d "$BIN" | grep NEEDED || true)
 echo "$NEEDED" >&2
 if echo "$NEEDED" | grep -qvE 'lib(c|m|dl|pthread|rt|gcc_s)\\.so|ld-linux'; then echo "error: the binary is linked against a library that not every device has" >&2; exit 1; fi
+GLIBC=$(readelf -V "$BIN" | grep -o 'GLIBC_[0-9.]*' | sort -uV | tail -1)
+echo "== newest C library version the binary asks for: $GLIBC" >&2
+if [ ${beforeSdkOs ? 1 : 0} = 1 ] && [ "$(printf '%s\\n' GLIBC_2.34 "$GLIBC" | sort -V | tail -1)" != GLIBC_2.34 ]; then echo "error: the binary asks for $GLIBC and minOs in acap.json is ${c.minOs}. AXIS OS 11.11 is known to run binaries up to GLIBC_2.34 only; on an older C library the app does not start. A dependency with C code brought the newer version in: remove it, or set minOs to 12.11, the AXIS OS of the build image." >&2; exit 1; fi
 cp "$BIN" /tmp/stage/${c.name}
 cd /tmp/stage
 . /opt/axis/acapsdk/environment-setup* >/dev/null
@@ -270,7 +280,7 @@ export async function deploy(dirArg, args) {
   console.log(answer);
   if (!/^OK/.test(answer)) {
     // The numbers of upload.cgi, as Axis documents them.
-    const why = { 1: 'it is not a valid package', 2: 'its signature could not be verified: the device does not take unsigned apps (AXIS OS 13 takes signed ones only; sign the package at https://www.axis.com/support/acap-signing)', 3: 'it is too large or the disk is full', 5: 'it is not made for this device: wrong architecture, or "minOs" in acap.json is newer than the AXIS OS of the device', 10: 'of an error the device does not name' }[Number(/Error: (\d+)/.exec(answer)?.[1])];
+    const why = { 1: 'it is not a valid package', 2: 'its signature could not be verified: the device does not take unsigned apps. AXIS OS 13 has no "Allow unsigned apps": it takes a signed package (https://www.axis.com/support/acap-signing), or an unsigned one after the Developer Mode app for this very device was installed (https://www.axis.com/support/developer-mode-acap), and then only with the same "vendorId" as that app', 3: 'it is too large or the disk is full', 5: 'it is not made for this device: wrong architecture, or "minOs" in acap.json is newer than the AXIS OS of the device', 10: 'of an error the device does not name' }[Number(/Error: (\d+)/.exec(answer)?.[1])];
     throw new Error(`The device refused the package (${answer.trim()})${why ? ': ' + why : ''}.`);
   }
   console.log('Starting:', ask(cam, `${base}/control.cgi?action=start&package=${c.name}`));

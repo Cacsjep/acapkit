@@ -738,3 +738,154 @@ Details and code are in `ui-patterns.md`.
   list what was not tested.
 - Source: interstream/SPEC.md:28-29, interstream/docs/poc-results.md:66-70,
   video_acap/docs/poc-results.md:44-52.
+
+## 11. Read in Axis's issue trackers and examples
+
+Read in December 2026 in the issues and discussions of Axis's public repositories and in the
+sources of `acap-native-sdk-examples`. Nothing in this part was measured by the kit unless the
+entry says so: treat each as a known report and try it. Short names of the sources: NE =
+`AxisCommunications/acap-native-sdk-examples`, NS = `acap-native-sdk`, CV =
+`acap-computer-vision-sdk-examples`, RS = `acap-rs`, A3 = `acap3-examples`; `#n` is an issue,
+`D#n` a discussion.
+
+### 11.1 An app built with a newer SDK does not start on an older AXIS OS
+- Symptom: the app installs and never runs. The system log: `/usr/lib/libc.so.6: version
+  'GLIBC_2.38' not found`, or the same for `libm`, `libstdc++` (`GLIBCXX_3.4.30`).
+- Cause: the C library of a device is the one of its AXIS OS, and the SDK links against the one of
+  its own AXIS OS. Axis's rule: an app runs on the AXIS OS of its SDK or later.
+- Fix: the kit builds with SDK 12.11 and still runs on 11.11, because a Rust binary that links
+  only the C library asks for old versions of its functions (measured: `examples/events` asks for
+  at most `GLIBC_2.34`, and AXIS OS 11.11.245 runs it). A crate with C code (a bundled sqlite,
+  zstd, ring) can ask for more. `build` prints the newest version the binary asks for and stops
+  when it is above 2.34 while `minOs` is below 12.11.
+- Source: NE D#59, NS#23, NE#97, NE#194, NE#272, NE#275.
+
+### 11.2 An underscore in the app's name
+- Symptom: `param.cgi?action=update` answers `# Error: Error setting 'root.Foo.bar.X'` for an app
+  named `Foo_bar`; the camera's settings dialog for the app shows only "Oops".
+- Cause: an old part of the device turns the underscore into a dot. Axis will not change it.
+- Fix: `new` takes lower-case letters and digits only; `build` warns about a name with `_`. A
+  parameter name with `_` could not be changed in the camera's own settings dialog on older
+  11.11 builds (fixed in 12.0 and in the latest 11.11).
+- Source: A3#61, NE D#224, NE#332.
+
+### 11.3 Several event handlers in one app
+- Symptom: every declaration gets the number 1; events are mixed up.
+- Cause: more than one `AXEventHandler` was made.
+- Fix: `Events::open` makes the handler once per app and gives it to every later call.
+- Source: A3#201, A3 D#172.
+
+### 11.4 A key of the type ReferenceToken is a number on older AXIS OS
+- Symptom: `AXEventErrorIncompatibleValue`, "The value found is not of the expected type", for
+  keys such as `InputToken`, `RelayToken`, `Token`, `Source`.
+- Cause: before AXIS OS 12.6 the device holds these as int although the event list calls them
+  text.
+- Fix: reading asks the value's real type first (`acapkit-event` does). A filter with a chosen
+  value for such a key sends text: on 11.11 and 12.0 to 12.5 it may match nothing. **Not tried.**
+  Filter without the value and compare after reading.
+- Source: NE#329.
+
+### 11.5 `ax_parameter_get` leaks for a parameter that does not exist
+- Symptom: memory grows slowly.
+- Cause: a bug in the library below AXIS OS 12.7.
+- Fix: do not ask in a loop for a name that may be missing.
+- Source: NS#76, NE D#394.
+
+### 11.6 The app's user may not read a system parameter
+- Symptom: `Authorization failure: client with UID=999 is not allowed to get parameter.`
+- Cause: the parameter is readable by operators, and the app's user is in no such group.
+- Fix: the reported fix is the group `operator` (`.group("operator")` on the `App`). **Not
+  tried** with the kit, which reads such values through `param.cgi` (`Params::through`).
+- Source: NE D#389.
+
+### 11.7 A rule of the camera does not react to an app's event
+- Symptom: the event shows in the list, a rule with it as condition never fires.
+- Cause (found by a user, not confirmed by Axis): every topic key needs the namespace `tnsaxis`
+  or `tns1`, no value may be NULL, and at least one value must change from one event to the next.
+- Fix: the kit sets namespaces and nice names. A stateless event without data keys sends nothing
+  that changes: give it a counter (`.data("count", "Count", 0)`) when a rule should react to it.
+  A rule on a kit event was **not tried**.
+- Source: NE D#377, NE D#226, NE#368.
+
+### 11.8 The video system gives another size than asked, or none
+- Symptom: `Unable to find a suitable buffer for 1280x720 NV12` (CV25), `Create stream failed:
+  Invalid argument` (a size above the sensor), a picture with swapped or sheared sides.
+- Cause: raw pictures (YUV, RGB) exist only in the sizes the channel lists for that format, and
+  the list for raw formats ends at what Axis recommends, below the largest encoded size. With the
+  picture rotated by 90 or 270 degrees the video system still reports the unrotated width and
+  height.
+- Fix: read the channel's sizes before asking, for the format that is wanted. `Capture` sends the
+  size as given and reads back what it got; on a rotated camera its sizes were **not tried**.
+- Source: NE#461, NE#182, NE D#451, NE#378, Axis's example `vdo-larod/app/channel_util.c`.
+
+### 11.9 Overlays that silently do not show
+- Symptom: every call succeeds and nothing is in the picture.
+- Cause: a device that warns "Not enough power, product requires PoE class 4 or higher" hides app
+  overlays. One capture mode of one camera (5 MP 4:3 with WDR) failed with
+  `com.axis.Overlay2.Error.Internal`.
+- Fix: none in code; look at the device's own warnings first.
+- Source: NE#13, A3#114, A3#220.
+
+### 11.10 Chips without the overlay library
+- Symptom: `libaxoverlay.so.1: cannot open shared object file`.
+- Cause: Axoverlay and Axoverlay 2 exist on ARTPEC-7, -8 and -9 only. Ambarella chips (S5L, CV25,
+  CV75) have the Bounding Box API instead (`libbbox`, group `video`), which the kit has no crate
+  for.
+- Fix: `acapkit-axo` reports "missing" there and the app runs without overlays.
+- Source: A3#221, NE D#372, Axis's API table.
+
+### 11.11 The log leaves repeated lines out
+- Symptom: `Last message '...' repeated 6 times, suppressed by syslog-ng`.
+- Cause: the log service drops lines that repeat.
+- Fix: a check that counts log lines must make every line different.
+- Source: NE#111.
+
+### 11.12 Why an install was refused
+- Symptom: the camera's page says only "Unable to install".
+- Cause: the reason is in the system log, for example `acapctl error 80: Invalid application
+  manifest`. Limits that were reported: 100 MB per upload before AXIS OS 11.1, about 90 MB of
+  flash for apps on some models, no install onto the SD card.
+- Fix: after a refused `deploy` read the device's log. Never add `embeddedSdkVersion` to a
+  manifest: an ARTPEC-6 device with 11.11 then refuses the package ("require at least version
+  3.0").
+- Source: NE#210, NE#327, NE#48, NE#60.
+
+### 11.13 What an app's user cannot do
+- Symptom: `permission denied` for a port below 1024, for `iptables`, for a socket in `/var/run`;
+  `mkdir: read-only file system` outside the app's folder.
+- Cause: since AXIS OS 12.0 no app runs as root; the app's user has no extra rights, and the
+  root file system is read-only. `/tmp` does not survive a restart.
+- Fix: keep data in `localdata` (`acapkit-data`), listen on a high port behind the camera's proxy.
+- Source: NE D#145, NE D#179, CV#206, A3#75.
+
+### 11.14 A 32-bit build for the wrong kind of ARM
+- Symptom: SIGILL (illegal instruction) on an i.MX6 device.
+- Cause: a Rust target with NEON or thumb makes C code assume a floating point unit the chip does
+  not have.
+- Fix: the kit builds `armv7-unknown-linux-gnueabihf`. Do not change the target.
+- Source: RS#251.
+
+### 11.15 An event that arrives while its subscription ends
+- Symptom: memory grows in an app that subscribes and unsubscribes often.
+- Cause: the callback owns every event it is given (`ax_event_free`), also one that comes after
+  the app stopped listening.
+- Fix: `acapkit-event` frees it (since December 2026).
+- Source: Axis's example `axevent/subscribe_to_event`.
+
+### 11.16 Overlays drawn for streams nobody sees them in
+- Symptom: more overlays than viewers; the device's limit of overlays is reached early.
+- Cause: a stream asked for with `"overlays": "off"`, such as the app's own pictures for
+  analysis, is listed like any other.
+- Fix: `Vdo::streams` says for each stream whether it takes overlays, and `acapkit-axo` draws
+  only for those (since December 2026). Measured on the P3265-V: the streams of viewers still
+  get their overlays. That a stream asked for with "off" is reported back as such was **not
+  tried**: the example app makes no such stream. Axis's example follows streams through the events of stream 0 with the filter "overlay".
+- Source: Axis's example `axoverlay2/app/axoverlay2.c`.
+
+### 11.17 Licences of what is inside the binary
+- Symptom: none technical.
+- Cause: the binary holds the code of other crates (`libloading`, `flate2`, Rust's own library),
+  whose licences ask for their notice in every copy.
+- Fix: open. The package's `LICENSE` holds the project's licence only; Axis's Rust bindings write
+  the notices of all crates into the package with `cargo-about`.
+- Source: RS#270.

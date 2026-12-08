@@ -23,7 +23,7 @@ The rest of this page is what the agent reads and does, written out so that you 
 ## What only you do
 
 - **Install the tools once.** Node 20 or newer, Git, and Docker for building the package. Rust only if the tests should also run on your own machine, the GitHub CLI (`gh`) only for GitHub. `node tools/acap.mjs doctor` looks for all of them and says what is missing and how it is installed; the agent runs it and passes that on.
-- **Prepare the camera.** AXIS OS 12 on a 64-bit ARM device (aarch64) is what everything was tried on; 32-bit ARM devices (armv7hf) and AXIS OS 11.11 work too, with `"arch"` in `acap.json`. An administrator account, and under Apps "Allow unsigned apps" switched on. AXIS OS 13 takes signed apps only. Some parts need more, such as AXIS OS 12.11 for the Device Data Hub: [compatibility](../reference/compatibility.html) lists it part by part.
+- **Prepare the camera.** AXIS OS 12 on a 64-bit ARM device (aarch64) is what everything was tried on; 32-bit ARM devices (armv7hf) and AXIS OS 11.11 work too, with `"arch"` in `acap.json`. An administrator account, and under Apps "Allow unsigned apps" switched on. AXIS OS 13 has no such switch: it takes signed apps, or unsigned ones after you installed the [Developer Mode app](https://www.axis.com/support/developer-mode-acap) Axis makes for that one device. Nothing of the kit was tried on AXIS OS 13 yet. Some parts need more, such as AXIS OS 12.11 for the Device Data Hub: [compatibility](../reference/compatibility.html) lists it part by part.
 - **Write `camera.env`** in the project, and never commit it. The agent passes the file to the tools and does not open it:
 
 ```
@@ -62,10 +62,10 @@ This opens the gallery on `http://localhost:5180`: every element and component i
 ## Step 2: make the project (agent)
 
 ```
-node tools/acap.mjs new ../myapp --name myapp --friendly "My App" --vendor "Example Ltd" --vendor-id example --about "What it does, in a sentence."
+node tools/acap.mjs new ../myapp --name myapp --friendly "My App" --vendor "Example Ltd" --vendor-id 0a1b2c3d4e --about "What it does, in a sentence."
 ```
 
-`--vendor` and `--vendor-id` say who makes the app: your name or company as the camera shows it, and a short id (the one Axis gave you as a partner, otherwise a word of your own that you keep for all your apps). The kit has no default for them, so no app goes out under someone else's name. Every app on a camera listens on a local port of its own: the tool works one out from the name and prints it, `--port <number>` sets it.
+`--vendor` and `--vendor-id` say who makes the app: your name or company as the camera shows it, and an id of ten hexadecimal digits. Axis gives it out: to partners in the ACAP Service Portal, to everyone else together with the signing. Until you have one, any ten such digits work on AXIS OS 11 and 12; put the real one into `acap.json` before you have a package signed. The kit has no default for them, so no app goes out under someone else's name. Every app on a camera listens on a local port of its own: the tool works one out from the name and prints it, `--port <number>` sets it.
 
 `--name` is the app's name on the camera: small letters, digits and `_`. The new folder is a Git repository with the kit inside it as the submodule `acapkit/`, and it is a complete app:
 

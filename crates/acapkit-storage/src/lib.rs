@@ -388,7 +388,13 @@ unsafe extern "C" fn on_setup(storage: Ptr, data: Ptr, error: *mut GError) {
         let mut error = std::ptr::null_mut();
         let path = (native.lib.ax_storage_get_path)(storage, &mut error);
         if path.is_null() {
-            Err(take_error(error).1)
+            let why = take_error(error).1;
+            // Set up, but of no use without its folder: given back, or the device waits for it.
+            let mut error = std::ptr::null_mut();
+            if (native.lib.ax_storage_release_async)(storage, on_release, std::ptr::null_mut(), &mut error) == 0 {
+                take_error(error);
+            }
+            Err(why)
         } else {
             Ok(PathBuf::from(take_string(path)))
         }

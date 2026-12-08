@@ -27,7 +27,7 @@ use acapkit_dl::library;
 use acapkit_glib::{main_loop, on_main_loop, take_error, take_string, GError};
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::ffi::{c_char, c_int, c_uint, c_void, CStr, CString};
-use std::sync::{Arc, Condvar, Mutex};
+use std::sync::{Arc, Condvar, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
 type Ptr = *mut c_void;
@@ -136,7 +136,7 @@ struct Inner {
     dates: Dates,
     handler: Ptr,
     /// One call into the library at a time.
-    turn: Mutex<()>,
+    turn: &'static Mutex<()>,
     app: String,
     app_nice: String,
 }
@@ -217,11 +217,12 @@ impl Events {
         main_loop()?;
         let lib = AxEvent::open("libaxevent.so.1")?;
         let dates = Dates::open("libglib-2.0.so.0")?;
-        let handler = unsafe { (lib.ax_event_handler_new)() };
+        let handler = *HANDLER.get_or_init(|| unsafe { (lib.ax_event_handler_new)() } as usize) as Ptr;
         if handler.is_null() {
             return Err("ax_event_handler_new gave no handler".into());
         }
-        Ok(Events(Arc::new(Inner { lib, dates, handler, turn: Mutex::new(()), app: app.into(), app_nice: nice.into() })))
+        let _ = FREE.set(lib.ax_event_free);
+        Ok(Events(Arc::new(Inner { lib, dates, handler, turn: &TURN, app: app.into(), app_nice: nice.into() })))
     }
 
     /// An event with a state, on or off. Its state key is the boolean `active`, off at the start.
@@ -465,12 +466,25 @@ struct Shared {
 
 /// The subscriptions by our own number. A callback gets a number, never a pointer.
 static SUBSCRIPTIONS: Mutex<Option<HashMap<usize, Arc<Shared>>>> = Mutex::new(None);
+/// `ax_event_free`, for an event that arrives when its subscription is no longer in the table.
+static FREE: OnceLock<unsafe extern "C" fn(Ptr)> = OnceLock::new();
+/// The one event handler of the app. The library gives every handler its own numbers, so with
+/// two of them every declaration has the number 1: it is made once and never freed.
+static HANDLER: OnceLock<usize> = OnceLock::new();
+/// One call with the handler at a time, whichever `Events` it comes from.
+static TURN: Mutex<()> = Mutex::new(());
 /// The most events that wait in one subscription; the oldest goes when a new one comes.
 const QUEUE: usize = 256;
 
 unsafe extern "C" fn on_event(_subscription: c_uint, event: Ptr, user_data: *mut c_void) {
     let shared = SUBSCRIPTIONS.lock().unwrap().as_ref().and_then(|all| all.get(&(user_data as usize)).cloned());
-    let Some(shared) = shared else { return };
+    let Some(shared) = shared else {
+        // The subscription is just ending. The receiver of the callback frees the event all the same.
+        if let Some(free) = FREE.get() {
+            free(event);
+        }
+        return;
+    };
     let inner = &shared.events.0;
     let copy = read(inner, event, &shared.keys);
     // The receiver of the callback frees the event.

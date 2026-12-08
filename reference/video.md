@@ -457,6 +457,8 @@ streams of one camera have different sizes (vdo.rs:4-6).
 Callers keep only streams of channel 1: "Streams of video channel 1; channel 0 are streams the
 camera makes for itself." (video_acap/src/bin/videooverlay/player.rs:254-255,
 interstream/crates/acap/src/render.rs:197-198)
+Axis's header vdo-stream.h puts it differently: channel 0 is the overview (the whole sensor),
+1, 2, .. are the view areas, and the separate key "input" counts sensors.
 
 ### 2.2 The camera's own resolution
 

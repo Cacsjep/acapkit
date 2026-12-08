@@ -125,12 +125,16 @@ export async function create(folderArg, args) {
   const folder = resolve(folderArg);
   if (existsSync(folder) && (await readdir(folder)).length) throw new Error(`${folder} is not empty.`);
   const name = flag(args, 'name', '');
-  if (!/^[a-z][a-z0-9_]{1,25}$/.test(name)) throw new Error('--name is the app\'s name on the camera: lower-case letters, digits and "_", starting with a letter, at most 26 signs.');
+  // No "_": the camera turns it into a dot in its own parameter pages (param.cgi then answers
+  // "Error setting 'root.Foo.bar...'"), and its settings dialog shows only "Oops".
+  if (!/^[a-z][a-z0-9]{1,25}$/.test(name)) throw new Error('--name is the app\'s name on the camera: lower-case letters and digits, starting with a letter, at most 26 signs. No "_" and no "-": the camera\'s own parameter pages break on them.');
   // Who makes the app is the author's to say: an app must not go out under someone else's name.
   const vendor = flag(args, 'vendor', '');
   const vendorId = flag(args, 'vendor-id', '');
   if (!vendor) throw new Error('--vendor is missing: who makes the app, as the camera shows it beside the app. A name or an address, such as --vendor "Example Ltd".');
-  if (!/^[A-Za-z0-9_-]{2,40}$/.test(vendorId)) throw new Error('--vendor-id is missing: the id of the maker in the package (manifest field vendorId), letters, digits, "-" and "_". Use the one Axis gave you as a partner; without one, a short word of your own, the same for all your apps.');
+  // Manifest schema 2 takes ten hexadecimal digits only (^[A-Fa-f0-9]{10}$), and the signing
+  // service and the Developer Mode app of AXIS OS 13 compare it with the id Axis gave.
+  if (!/^[A-Fa-f0-9]{10}$/.test(vendorId)) throw new Error('--vendor-id is missing or not an id: it is ten hexadecimal digits (0-9, a-f), such as 0a1b2c3d4e. Axis gives it out: to partners in the ACAP Service Portal, to everyone else with the signing service (https://www.axis.com/support/acap-signing). Until the user has one, any ten such digits build and install on AXIS OS 11 and 12; change "vendorId" in acap.json before the first package is signed.');
   // Every app on a camera listens on a local port of its own. Without --port it is worked out
   // from the name, so two apps rarely meet; say --port when they do.
   const port = flag(args, 'port', String(2800 + [...name].reduce((sum, ch) => (sum * 31 + ch.charCodeAt(0)) % 1000, 7)));

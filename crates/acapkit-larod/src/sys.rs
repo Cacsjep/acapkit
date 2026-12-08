@@ -30,6 +30,8 @@ pub struct Dims {
 pub const ACCESS_PRIVATE: c_int = 1;
 /// `LAROD_FD_PROP_READWRITE | LAROD_FD_PROP_MAP`: memory that is read, written and mapped.
 pub const FD_READWRITE_MAP: u32 = 1 | 2;
+/// `LAROD_ERROR_POWER_NOT_AVAILABLE` (larod 3.2, AXIS OS 11.4): try again a little later.
+pub const POWER_NOT_AVAILABLE: c_int = -15;
 /// `LAROD_INVALID_FD`
 pub const INVALID_FD: c_int = c_int::MIN;
 
@@ -42,6 +44,7 @@ library! {
         fn larodGetDevice(Ptr, Str, u32, Err) -> Ptr;
         fn larodGetDeviceName(Ptr, Err) -> Str;
         fn larodLoadModel(Ptr, c_int, Ptr, c_int, Str, Ptr, Err) -> Ptr;
+        fn larodDeleteModel(Ptr, Ptr, Err) -> bool;
         fn larodDestroyModel(*mut Ptr);
         fn larodAllocModelInputs(Ptr, Ptr, u32, *mut usize, Ptr, Err) -> *mut Ptr;
         fn larodAllocModelOutputs(Ptr, Ptr, u32, *mut usize, Ptr, Err) -> *mut Ptr;

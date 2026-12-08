@@ -287,7 +287,7 @@ impl Worker {
         match self.vdo.streams() {
             Ok(all) => {
                 self.silent = 0;
-                self.streams = all.into_iter().filter(|s| s.channel == self.channel).collect();
+                self.streams = all.into_iter().filter(|s| s.channel == self.channel && s.overlays).collect();
                 None
             }
             Err(why) => {
@@ -361,11 +361,11 @@ mod tests {
     #[test]
     fn a_layer_has_the_same_share_of_every_stream() {
         let layer = Layer::at(0.1, 0.1).size(0.25, 0.1);
-        assert_eq!(pixels(&layer, &Stream { id: 1, width: 1920, height: 1080, channel: 1 }), (480, 108));
-        assert_eq!(pixels(&layer, &Stream { id: 2, width: 640, height: 360, channel: 1 }), (160, 36));
+        assert_eq!(pixels(&layer, &Stream { id: 1, width: 1920, height: 1080, channel: 1, overlays: true }), (480, 108));
+        assert_eq!(pixels(&layer, &Stream { id: 2, width: 640, height: 360, channel: 1, overlays: true }), (160, 36));
         // Never nothing and never more than the stream.
-        assert_eq!(pixels(&Layer::at(0.0, 0.0).size(0.0, 0.0001), &Stream { id: 3, width: 160, height: 90, channel: 1 }), (1, 1));
-        assert_eq!(pixels(&Layer::at(0.0, 0.0).size(3.0, 1.0), &Stream { id: 3, width: 160, height: 90, channel: 1 }), (160, 90));
+        assert_eq!(pixels(&Layer::at(0.0, 0.0).size(0.0, 0.0001), &Stream { id: 3, width: 160, height: 90, channel: 1, overlays: true }), (1, 1));
+        assert_eq!(pixels(&Layer::at(0.0, 0.0).size(3.0, 1.0), &Stream { id: 3, width: 160, height: 90, channel: 1, overlays: true }), (160, 90));
     }
 
     #[test]

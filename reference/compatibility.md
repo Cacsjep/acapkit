@@ -20,10 +20,13 @@ How to read it:
 | --- | --- |
 | Architecture | `aarch64` (64-bit ARM) and `armv7hf` (32-bit ARM). `"arch"` in `acap.json` names what `build` makes: one name or a list, `aarch64` when it is left out. `build <app> --arch armv7hf` (or `--arch aarch64,armv7hf`) builds something else once. One package per architecture, `*_aarch64.eap` and `*_armv7hf.eap`; `deploy` asks the device what it is and sends the one that fits. Each architecture has its own build image (`acapkit-build`, `acapkit-build-armv7hf`), made on the first build. Which a device is: `Architecture` in `basicdeviceinfo.cgi`. ARTPEC-6, ARTPEC-7 and i.MX6 devices are `armv7hf`; ARTPEC-8, ARTPEC-9 and Ambarella CV25 and CV75 are `aarch64` |
 | Manifest schema | `2.2.0`, written by the build. Axis ties schema 2.0.0 to AXIS OS 12.10 and 2.2.0 to 12.11 |
-| `compatibleOsVersions` | `[{ "min": <minOs from acap.json>, "max": "99" }]`. The device refuses to install the app on an OS below `min` |
+| `compatibleOsVersions` | `[{ "min": <minOs from acap.json>, "max": "99" }]`. A device refuses to install the app on an OS below `min` only from AXIS OS 12.10 on (Axis); an older one does not look at the field. Axis's own examples write `"max": "13"`; whether the signing service minds `"99"` was **not tried** |
 | Lowest `minOs` the kit's own apps use | `12.0` (`examples/events`, the template). Measured: AXIS OS 11.11.245 installs and runs a package with a schema 2.2.0 manifest, and it did so although the package said `min` 12.0. So `min` did not stop the install there; do not count on it to keep an app off an older device. AXIS OS before 11.11 is **not tried** |
 | `examples/hub` | `minOs` 12.11, because of the Device Data Hub |
-| AXIS OS 13 | Measured on an M2048-LE with 13.0.122: an unsigned package is refused (`upload.cgi` answers `Error: 2`), and "allow unsigned apps" cannot be switched on (`config.cgi` answers "gdbus call failed"). So nothing of the kit ran there: a signed package is needed and was **not tried**. Axis: AXIS OS 13 requires a schema 2 manifest (the kit has it) and no longer has the Message Broker |
+| AXIS OS 13 | Measured on an M2048-LE with 13.0.122: an unsigned package is refused (`upload.cgi` answers `Error: 2`), and "allow unsigned apps" cannot be switched on (`config.cgi` answers "gdbus call failed"). So nothing of the kit ran there: a signed package is needed and was **not tried**. Axis: AXIS OS 13 has no "allow unsigned apps" any more. It takes a signed package, or an unsigned one when the Developer Mode app Axis makes for that one device is installed and the `vendorId` is the same (**not tried**). It requires a schema 2 manifest (the kit has it) and no longer has the Message Broker. All of it: `versions.md`, part 3 |
+| `vendorId` | ten hexadecimal digits, given out by Axis (manifest schema 2). `new` takes nothing else, `build` warns about another |
+| App name | lower-case letters and digits. `new` refuses `_`, `build` warns: the camera's own parameter pages break on it (`pitfalls.md` 11.2) |
+| C library | `build` prints the newest version of the C library the binary asks for and stops above `GLIBC_2.34` while `minOs` is below 12.11. Measured: the examples ask for 2.34 on both architectures, and AXIS OS 11.11.245 runs that (`pitfalls.md` 11.1) |
 | Linked libraries | only `libc`, `libm`, `libdl`, `libpthread`, `librt`, `libgcc_s` (and the loader). `build` reads the binary and stops when it needs any other |
 | Pages in the binary | `build` compiles with the feature `embed`: the pages are part of the binary. Every app has that feature in its `Cargo.toml` (`embed = []`, from the template); `cargo run` on a PC serves no pages |
 | Where cargo runs | `build`: in the kit's container (Docker). `cargo test`, `site`: on this machine |
@@ -63,20 +66,20 @@ that takes unsigned packages, a radar.
 
 | Crate | Library on the device | Manifest entry | The kit writes it with | Needs at least | Tried on |
 | --- | --- | --- | --- | --- | --- |
-| `acapkit-http` | none | `acapPackageConf.configuration.reverseProxy`, one entry per user level; `settingPage` | the route table itself (`.get`, `.post`, ..) | reverse proxy in the manifest: AXIS OS 11.11 (measured; older not tried) | 12.11, 11.11 |
+| `acapkit-http` | none | `acapPackageConf.configuration.reverseProxy`, one entry per user level; `settingPage` | the route table itself (`.get`, `.post`, ..) | reverse proxy in the manifest: AXIS OS 11.8 (Axis; 11.11 measured) | 12.11, 11.11 |
 | `acapkit-data` | none | none. Files go to `localdata/` of the app | | any | 12.11, 11.11 |
 | `acapkit-json`, `acapkit-sys`, `acapkit-assets`, `acapkit-dl` | none | none | | any | 12.11 |
 | `acapkit-glib` | `libglib-2.0.so.0` | none | | not known | 12.11 |
-| `acapkit-vapix` | `libgio-2.0.so.0` | `resources.dbus.requiredMethods`: `com.axis.HTTPConf1.VAPIXServiceAccounts1.GetCredentials` | `.dbus(acapkit_vapix::DBUS_METHOD)` | VAPIX service account for apps: AXIS OS 11.11 (measured; older not tried) | 12.11, 11.11 |
+| `acapkit-vapix` | `libgio-2.0.so.0` | `resources.dbus.requiredMethods`: `com.axis.HTTPConf1.VAPIXServiceAccounts1.GetCredentials` | `.dbus(acapkit_vapix::DBUS_METHOD)` | VAPIX service account for apps: AXIS OS 11.6 (Axis; 11.11 measured) | 12.11, 11.11 |
 | `acapkit-event` | `libaxevent.so.1`, `libglib-2.0.so.0` | none for declaring, sending and subscribing. Listing the camera's events goes through `acapkit-vapix` and needs its entry | `.dbus(acapkit_vapix::DBUS_METHOD)` for the list | AXIS OS 11.11 (measured; older not tried) | 12.11, 11.11 |
-| `acapkit-param` | `libaxparameter.so.1` | none to use it. `acapPackageConf.configuration.paramConfig` to have parameters made at install | `.param(name, default, type)` | AXIS OS 11.11 (measured; older not tried) | 12.11, 11.11 |
-| `acapkit-storage` | `libaxstorage.so.1`, `libglib-2.0.so.0` | `resources.linux.user.groups`: `storage` | `.group("storage")` | not known | 12.11, SD card. Network share **not tried** |
-| `acapkit-vdo` | `libvdostream.so.1`, `libglib-2.0.so.0`, `libgobject-2.0.so.0` | none | | not known | 12.11. `Capture` and `Feed` (the camera's pictures as pixels): NV12 at 640 x 360, 1280 x 720 and 1920 x 1080, 30 a second, brightness plane only; `Feed` opening the stream again after its size changed. **Not tried**: the colour plane, `Pixels::Grey`, a restart of the video system itself |
-| `acapkit-axo` | `libaxoverlay2.so.2` | `resources.overlay.enabled: true` | `.overlay()` | Axoverlay 2: signatures from SDK 12.11.0. AXIS OS 11.11 does not have these functions (measured): the part reports "missing" there. The first AXIS OS 12 that has them is not known | 12.11. `Stage::write` (an app's own pixels on every stream): the whole picture and an area, on 1920 x 1080 and 1280 x 720 streams at once |
-| `acapkit-gl` | `libEGL.so.1`, `libGLESv2.so.2`, and what `acapkit-axo` and `acapkit-vdo` need | `resources.overlay.enabled: true`, `resources.linux.user.groups`: `gpu` | `.overlay()` and `.group("gpu")` | a GPU with OpenGL ES 3 and `EGL_EXT_image_dma_buf_import`; ARTPEC-8 has one, other chips **not tried** | 12.11, ARTPEC-8 (Vivante GC8000ULVX): `Stage::draw` with one texture, and a canvas |
-| `acapkit-cairo` | `libcairo.so.2` | none | | not known | 12.11 |
+| `acapkit-param` | `libaxparameter.so.1` | none to use it. `acapPackageConf.configuration.paramConfig` to have parameters made at install | `.param(name, default, type)` | AXIS OS 11.9 (Axis: Native SDK 1.13; 11.11 measured) | 12.11, 11.11 |
+| `acapkit-storage` | `libaxstorage.so.1`, `libglib-2.0.so.0` | `resources.linux.user.groups`: `storage` | `.group("storage")` | Native SDK 1.11 (Axis). Chips (Axis): ARTPEC-7, -8, -9, CV25, CV75, i.MX 6SoloX | 12.11, SD card. Network share **not tried** |
+| `acapkit-vdo` | `libvdostream.so.1`, `libglib-2.0.so.0`, `libgobject-2.0.so.0` | none was needed on 12.11 (measured). Axis's examples ask for the group `video` for raw pictures since SDK 12.10, and its notes say "some VDO functions require" it: add `.group("video")` when a device refuses, and say so here. On AXIS OS 13 **not tried** | `.group("video")` | Native SDK 1.0 (Axis). Chips (Axis): ARTPEC-7, -8, -9, CV25, CV75 | 12.11. `Capture` and `Feed` (the camera's pictures as pixels): NV12 at 640 x 360, 1280 x 720 and 1920 x 1080, 30 a second, brightness plane only; `Feed` opening the stream again after its size changed. **Not tried**: the colour plane, `Pixels::Grey`, a restart of the video system itself |
+| `acapkit-axo` | `libaxoverlay2.so.2` | `resources.overlay.enabled: true` | `.overlay()` | Axoverlay 2: signatures from SDK 12.11.0. AXIS OS 11.11 does not have these functions (measured): the part reports "missing" there. Axis documents Axoverlay 2 from AXIS OS 12.10 on, for ARTPEC-7, -8 and -9 only: an Ambarella device (CV25, CV75) has no overlay library and gets "missing" too (read, **not tried**). `Layers` and `Stage` draw only for streams that take overlays | 12.11. `Stage::write` (an app's own pixels on every stream): the whole picture and an area, on 1920 x 1080 and 1280 x 720 streams at once |
+| `acapkit-gl` | `libEGL.so.1`, `libGLESv2.so.2`, and what `acapkit-axo` and `acapkit-vdo` need | `resources.overlay.enabled: true`, `resources.linux.user.groups`: `gpu` | `.overlay()` and `.group("gpu")` | a GPU with OpenGL ES 3 and `EGL_EXT_image_dma_buf_import`; ARTPEC-8 has one, other chips **not tried**. Axis lists OpenGL ES for ARTPEC-7, -8, -9, not for Ambarella chips, and not for ARTPEC-9 PTZ models that need the GPU themselves | 12.11, ARTPEC-8 (Vivante GC8000ULVX): `Stage::draw` with one texture, and a canvas |
+| `acapkit-cairo` | `libcairo.so.2` | none | | Native SDK 1.0; listed for ARTPEC-7, -8, -9 only (Axis) | 12.11 |
 | `acapkit-datahub` | `libdevice-data-hub-client-c.so.0` | `resources.deviceDataHub.enabled: true`; for a topic of its own an `accessControlList` entry | `.data_hub()`, `.data_hub_topic(name, readers)` | **AXIS OS 12.11**, manifest schema 2.2.0; ARTPEC-7, -8, -9, Ambarella CV25, CV75 (Axis) | 12.11 |
-| `acapkit-larod` | `liblarod.so.1` | `resources.deepLearningProcessor`: enabled, not required | `.dlpu()` | larod 3 (device names, not chip numbers); signatures from SDK 12.11.0. A device with a deep learning processor for speed, `cpu-tflite` runs without one | 12.11, ARTPEC-8 (`axis-a8-dlpu-tflite`): a detector of 320 x 320, 8 ms a run when the processor is free. **Not tried**: ARTPEC-9, a device without a deep learning processor |
+| `acapkit-larod` | `liblarod.so.1` | `resources.deepLearningProcessor`: enabled, not required | `.dlpu()` | larod 3, AXIS OS 10.7 (Axis), with device names, not chip numbers; signatures from SDK 12.11.0. Chips with a processor: ARTPEC-8, -9, CV25, CV75, some ARTPEC-7; a model is made per chip (`larod.md`). A device with a deep learning processor for speed, `cpu-tflite` runs without one | 12.11, ARTPEC-8 (`axis-a8-dlpu-tflite`): a detector of 320 x 320, 8 ms a run when the processor is free; 70 loads and drops through one connection; two models of one connection on two threads. **Not tried**: ARTPEC-9, CV25, CV75, a 32-bit device, a device without a deep learning processor, AXIS OS 11.11 and 13 |
 
 Notes:
 
@@ -88,6 +91,15 @@ Notes:
   request may do is what the service account may do; no user password is involved.
 - `acapkit-datahub`: every fact, the topics of the device and the errors: `datahub.md`.
 - `acapkit-larod`: device names, what a model must bring, and why a run may wait: `larod.md`.
+- What each AXIS OS from 11.11 to 13 has, which chip has which library, and the APIs of Axis the
+  kit has no crate for (Bounding Box, audio, recordings, certificates, license key, serial port):
+  `versions.md`.
+- `acapkit-param`: Axis names the groups `admin`, `operator` and `viewer` as the way to read
+  system parameters with the library (`.group("operator")`). **Not tried**; the kit reads them
+  through `param.cgi`.
+- `acapkit-storage`: an app that is stopped while it holds a storage does not give it back first
+  (Axis's example releases and unsubscribes at the end). What the device then does was **not
+  tried**.
 
 ## 3. Web components
 

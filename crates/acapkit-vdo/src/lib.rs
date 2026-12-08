@@ -47,6 +47,7 @@ library! {
         fn vdo_stream_get_info(Ptr, *mut *mut GError) -> Ptr;
         fn vdo_stream_get_settings(Ptr, *mut *mut GError) -> Ptr;
         fn vdo_map_get_uint32(Ptr, *const c_char, u32) -> u32;
+        fn vdo_map_get_string(Ptr, *const c_char, *mut usize, *const c_char) -> *const c_char;
         fn vdo_channel_get(c_uint, *mut *mut GError) -> Ptr;
         fn vdo_channel_get_resolutions(Ptr, Ptr, *mut *mut GError) -> *mut ResolutionSet;
     }
@@ -74,9 +75,12 @@ pub struct Stream {
     pub id: u32,
     pub width: u32,
     pub height: u32,
-    /// The video channel (view area) the stream shows, 1 for the first. Channel 0 are streams the
-    /// camera makes for itself.
+    /// The video channel the stream shows: 1, 2, .. are the view areas, 0 is the overview (the
+    /// whole sensor), as vdo-stream.h says.
     pub channel: u32,
+    /// Whether the stream takes overlays. One that was asked for with `"overlays": "off"`, as
+    /// `Capture` does for pictures to analyse, does not: drawing for it is wasted.
+    pub overlays: bool,
 }
 
 pub struct Vdo {
@@ -136,8 +140,13 @@ impl Vdo {
                     let width = value(info, c"width", value(settings, c"width", 0));
                     let height = value(info, c"height", value(settings, c"height", 0));
                     let channel = value(settings, c"channel", value(settings, c"input", 1));
+                    // The map keeps the text; it is read before the map is given back.
+                    let overlays = settings.is_null() || {
+                        let text = (self.vdo.vdo_map_get_string)(settings, c"overlays".as_ptr(), std::ptr::null_mut(), c"".as_ptr());
+                        text.is_null() || CStr::from_ptr(text).to_bytes() != b"off"
+                    };
                     if id != 0 && width > 0 && height > 0 {
-                        streams.push(Stream { id, width, height, channel });
+                        streams.push(Stream { id, width, height, channel, overlays });
                     }
                     for map in [info, settings] {
                         if !map.is_null() {

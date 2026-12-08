@@ -17,6 +17,10 @@ what the kit lacks goes to the kit as a pull request (see the end of this file).
 - `acapkit/reference/compatibility.md`: what each crate and component needs from the device:
   the library, the manifest entry, the lowest AXIS OS, and what was tried. Read it before
   adding a crate, and raise `minOs` in `acap.json` when a part needs a newer AXIS OS.
+- `acapkit/reference/versions.md`: what each AXIS OS from 11.11 to 13 has and lacks, which chip
+  has which library, the rules of AXIS OS 13 (signed packages, the Developer Mode app, the
+  vendor id) and what Axis offers that the kit has no crate for. Read it before telling the
+  owner on which devices the app will run.
 
 ## Layout
 
@@ -155,8 +159,10 @@ needs a port of its own: change it there when another app has the same.
   larod.load(&device, "name", include_bytes!("../model/model.tflite"))?;`, and for every picture
   `model.input(0).copy_from_slice(&bytes); model.run()?; let out = model.output(0);`. What the
   bytes mean (scale, zero point, the order of the outputs) belongs to the model; a model is
-  made for a chip and may count wrongly on another without an error. The processor is shared
-  with the device's own analytics, so a run may wait. All of it: `acapkit/reference/larod.md`.
+  made for a chip and may count wrongly on another without an error. These names are the
+  ARTPEC-8 and ARTPEC-9 ones: an Ambarella chip (CV25, CV75) takes another model file (`.bin`)
+  under another device name, and ARTPEC-6 runs no model at all. The first load of a model can
+  take minutes. The processor is shared with the device's own analytics, so a run may wait. All of it: `acapkit/reference/larod.md`.
 - The app's log on a page: `<ak-log app="__NAME__">`. The app writes with `eprintln!`; only an
   administrator may read it.
 - Live video: `<ak-live resolutions="camera" codecs="camera">` asks the camera which sizes and

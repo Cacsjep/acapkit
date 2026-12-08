@@ -394,11 +394,11 @@ mod tests {
     #[test]
     fn an_area_has_the_same_share_of_every_stream() {
         let area = Area { x: 0.25, y: 0.25, width: 0.5, height: 0.5 };
-        assert_eq!(area.pixels(&Stream { id: 1, width: 1920, height: 1080, channel: 1 }), (960, 540));
-        assert_eq!(area.pixels(&Stream { id: 2, width: 640, height: 360, channel: 1 }), (320, 180));
+        assert_eq!(area.pixels(&Stream { id: 1, width: 1920, height: 1080, channel: 1, overlays: true }), (960, 540));
+        assert_eq!(area.pixels(&Stream { id: 2, width: 640, height: 360, channel: 1, overlays: true }), (320, 180));
         // Even, never nothing and never more than the stream.
-        assert_eq!(Area { x: 0.0, y: 0.0, width: 0.0001, height: 0.3 }.pixels(&Stream { id: 3, width: 161, height: 91, channel: 1 }), (2, 26));
-        assert_eq!(Area::FULL.pixels(&Stream { id: 3, width: 160, height: 90, channel: 1 }), (160, 90));
+        assert_eq!(Area { x: 0.0, y: 0.0, width: 0.0001, height: 0.3 }.pixels(&Stream { id: 3, width: 161, height: 91, channel: 1, overlays: true }), (2, 26));
+        assert_eq!(Area::FULL.pixels(&Stream { id: 3, width: 160, height: 90, channel: 1, overlays: true }), (160, 90));
     }
 
     #[test]
