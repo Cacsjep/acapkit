@@ -131,6 +131,9 @@ export class Params extends Light {
       sub.textContent = text ?? sub.dataset.hint;
       sub.toggleAttribute('role', false);
       if (state === 'refused') sub.setAttribute('role', 'alert');
+      // The field of a refused change is marked, for the eye (a red ring) and for a screen reader.
+      const typed = row.lastElementChild.querySelector('input, textarea');
+      if (typed) typed.toggleAttribute('aria-invalid', state === 'refused');
     };
     say('saving');
     try {
