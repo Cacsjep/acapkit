@@ -135,7 +135,7 @@ const demos = {
   ],
   'ak-draw': [
     { title: 'Drawing on the live picture', note: 'Choose a tool and press or drag on the picture. A polygon grows by a corner per press; Enter, a double press or a press on its first corner ends it.', html: '<div class="grow stack"><div class="wrap"><ak-seg id="drawtool" value="rect" label="Tool"><option value="">Change only</option><option value="point">Point</option><option value="line">Line</option><option value="rect">Rectangle</option><option value="polygon">Polygon</option></ak-seg><button class="pill small" data-draw="undo">Undo</button><button class="pill small" data-draw="redo">Redo</button><button class="pill small" data-draw="clear" data-confirm="Remove all?">Clear</button></div><ak-live demo="playing" resolution="1280x720" hide="source snapshot stats" bar="below"><ak-draw slot="overlay" id="draw" tool="rect" direction></ak-draw></ak-live></div>' },
-    { title: 'Shown only', note: 'readonly: shapes with labels and their own colours; presses go through. A rectangle is solid corners with dotted edges; only the polygon here is filled (fill: true), the attribute filled fills all.', html: '<div class="canvas"><ak-draw id="shown" readonly></ak-draw></div>' },
+    { title: 'Shown only', note: 'readonly: shapes with labels and their own colours; presses go through. A rectangle is solid corners with dotted edges; only the polygon here is filled (fill: true), the attribute filled fills all. What is said about a shape stands at its sides as badges: label above, notes right, below and left.', html: '<div class="canvas"><ak-draw id="shown" readonly></ak-draw></div>' },
     { title: 'Squares, at most two', note: 'aspect="1" keeps the shape in pixels of the picture; max="2" stops after two.', html: '<div class="canvas"><ak-draw id="squares" tool="rect" aspect="1" max="2"></ak-draw></div>' },
   ],
   'ak-params': [
@@ -428,7 +428,7 @@ document.addEventListener('click', (e) => {
 function presetDraw() {
   const shown = document.getElementById('shown');
   if (shown && !shown.value.length) shown.value = [
-    { type: 'rect', x: 0.08, y: 0.15, w: 0.3, h: 0.5, label: 'Door' },
+    { type: 'rect', x: 0.08, y: 0.15, w: 0.3, h: 0.5, label: 'Door', notes: { bottom: { text: 'Open', tone: 'warn' }, right: '3 today' } },
     { type: 'polygon', points: [[0.5, 0.2], [0.9, 0.3], [0.85, 0.8], [0.55, 0.7]], label: 'Parking', color: '#64d2ff', fill: true },
     { type: 'line', points: [[0.1, 0.85], [0.45, 0.9]], dir: 1, label: 'Count', color: '#5ed88a' },
     { type: 'point', x: 0.7, y: 0.1, color: '#ff6961' },
