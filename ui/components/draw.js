@@ -10,17 +10,30 @@ const styles = sheet(`
   :host([readonly]) { pointer-events: none; }
   svg { width: 100%; height: 100%; display: block; overflow: visible; outline: 0; touch-action: none; user-select: none; }
   svg.tool { cursor: crosshair; }
-  .s { fill: color-mix(in srgb, var(--c) 16%, transparent); stroke: var(--c); stroke-width: 2; stroke-linejoin: round; cursor: move; transition: fill var(--t1) var(--ease); }
-  .s.thin { fill: none; }
+  .s { fill: transparent; stroke: var(--c); stroke-width: 2; stroke-linejoin: round; cursor: move; transition: fill var(--t1) var(--ease); }
   .hit { fill: none; stroke: transparent; stroke-width: 16; cursor: move; }
   .dot { fill: var(--c); stroke: #fff; stroke-width: 2; cursor: move; }
-  .on .s { stroke-width: 3; fill: color-mix(in srgb, var(--c) 26%, transparent); }
-  .on .s.thin { fill: none; }
+  .full .s { fill: color-mix(in srgb, var(--c) 16%, transparent); }
+  .s.edge { stroke-dasharray: 1 6; stroke-linecap: round; }
+  .c { fill: none; stroke: var(--c); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+  .on .s { stroke-width: 3; }
+  .on .c { stroke-width: 4; }
+  .on.full .s { fill: color-mix(in srgb, var(--c) 26%, transparent); }
+  .s.thin, .on .s.thin, .full .s.thin { fill: none; }
   .arrow { fill: var(--c); stroke: #000; stroke-opacity: 0.5; stroke-width: 1; cursor: pointer; }
   .h { fill: #fff; stroke: var(--c); stroke-width: 2; cursor: grab; }
   .h.mid { fill: var(--c); stroke: #fff; stroke-width: 1.5; opacity: 0.75; }
   .draft { fill: none; stroke: var(--c); stroke-width: 2; stroke-dasharray: 6 4; pointer-events: none; }
-  text { fill: #fff; font: 600 12px var(--font); paint-order: stroke; stroke: rgba(0, 0, 0, 0.75); stroke-width: 3px; pointer-events: none; }
+  .notes { position: absolute; inset: 0; pointer-events: none; overflow: visible; }
+  .note { --tone: var(--c); position: absolute; height: var(--ctl-xs); box-sizing: border-box; padding: 0 10px 0 11px; border: 2px solid transparent; border-left-color: var(--tone); border-radius: calc(var(--ctl-xs) / 2); display: inline-flex; align-items: center; background: linear-gradient(var(--surface), var(--surface)) padding-box; color: var(--text); font: 600 12px var(--font); white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .note.on { --tone: var(--green); }
+  .note.warn { --tone: var(--orange); }
+  .note.bad { --tone: var(--red); }
+  .note.top { transform: translate(0, calc(-100% - 6px)); padding: 0 10px; border-left-color: transparent; border-bottom-color: var(--tone); }
+  .note.top.inside { transform: translate(6px, 6px); }
+  .note.bottom { transform: translate(0, 6px); padding: 0 10px; border-left-color: transparent; border-top-color: var(--tone); }
+  .note.left { transform: translate(calc(-100% - 6px), -50%); padding: 0 11px 0 10px; border-left-color: transparent; border-right-color: var(--tone); }
+  .note.right { transform: translate(6px, -50%); }
   g:focus, .h:focus { outline: 0; }
   g:focus-visible .s, g:focus-visible .dot { stroke: #fff; stroke-dasharray: 5 3; }
   .h:focus-visible { stroke: #fff; stroke-width: 3; }
@@ -66,10 +79,11 @@ export class Draw extends Base {
       { name: 'max', type: 'number', description: 'The most shapes there can be. Once reached, nothing new is drawn.' },
       { name: 'aspect', type: 'number', description: 'Width divided by height that rectangles keep, in pixels of the picture: 1 for a square, 1.778 for 16:9.' },
       { name: 'direction', type: 'boolean', description: 'New lines get a direction: an arrow across the line that a press turns around. For counting what crosses.' },
+      { name: 'filled', type: 'boolean', description: 'Rectangles and polygons are filled faintly in their colour. Without it only their edges are drawn, so the picture inside stays clear. A shape with `fill: true` or `fill: false` decides for itself.' },
       { name: 'label', type: 'string', default: 'Shapes on the picture', description: 'The accessible name.' },
     ],
     properties: [
-      { name: 'value', type: 'Shape[]', description: 'The shapes. { id, type: "point", x, y } | { id, type: "line", points: [[x, y], [x, y]], dir?: 1 | -1 | 0 } | { id, type: "rect", x, y, w, h } | { id, type: "polygon", points: [[x, y], ...] }. Each may carry `label` and `color`. All numbers are fractions of the picture.' },
+      { name: 'value', type: 'Shape[]', description: 'The shapes. { id, type: "point", x, y } | { id, type: "line", points: [[x, y], [x, y]], dir?: 1 | -1 | 0 } | { id, type: "rect", x, y, w, h } | { id, type: "polygon", points: [[x, y], ...] }. Each may carry `label` (a badge above the shape), `notes` ({ top, right, bottom, left }, each a text or { text, tone } with the tone "on", "warn" or "bad": badges at the sides of the shape, each with its arc towards the shape; without a tone the arc of a badge has the colour of the shape), `color` and `fill` (true or false: filled faintly or not, whatever the element says). All numbers are fractions of the picture.' },
       { name: 'selected', type: 'string | null', description: 'The id of the selected shape.' },
       { name: 'canUndo', type: 'boolean', readonly: true, description: 'Whether there is a step to take back.' },
       { name: 'canRedo', type: 'boolean', readonly: true, description: 'Whether a step that was taken back can be done again.' },
@@ -86,12 +100,12 @@ export class Draw extends Base {
     ],
     slots: [],
     parts: [],
-    states: ['empty with a tool', 'with every kind of shape', 'one selected', 'drawing a polygon', 'read only', 'with labels and colours'],
+    states: ['empty with a tool', 'with every kind of shape', 'one selected', 'drawing a polygon', 'read only', 'with labels and colours', 'filled', 'with notes at the sides'],
     keyboard: 'Tab reaches each shape, then the corners of the selected one. Arrow keys move a shape or a corner (with Shift in larger steps). Delete removes it. D turns the direction of a line. Enter ends a polygon, Escape gives up drawing or deselects. Ctrl+Z takes back, Ctrl+Y does again.',
     example: '<ak-live><ak-draw slot="overlay" tool="polygon" max="4"></ak-draw></ak-live>',
   };
 
-  static observedAttributes = ['tool', 'readonly', 'max', 'aspect', 'direction', 'label'];
+  static observedAttributes = ['tool', 'readonly', 'max', 'aspect', 'direction', 'label', 'filled'];
 
   #svg = null;
   #shapes = [];
@@ -109,7 +123,7 @@ export class Draw extends Base {
     super();
     const root = this.attachShadow({ mode: 'open' });
     root.adoptedStyleSheets = [styles()];
-    root.innerHTML = '<svg role="group" tabindex="-1"></svg>';
+    root.innerHTML = '<svg role="group" tabindex="-1"></svg><div class="notes" aria-hidden="true"></div>';
     const svg = (this.#svg = root.querySelector('svg'));
     svg.addEventListener('pointerdown', (e) => this.#down(e));
     svg.addEventListener('pointermove', (e) => this.#move(e));
@@ -406,6 +420,7 @@ export class Draw extends Base {
     const off = this.#off();
     const counts = {};
     const parts = [];
+    const notes = [];
     for (const s of this.#shapes) {
       counts[s.type] = (counts[s.type] || 0) + 1;
       const on = s.id === this.#sel && !off;
@@ -413,7 +428,13 @@ export class Draw extends Base {
       const pts = corners(s);
       let body = '';
       if (s.type === 'point') body = `<circle class="hit" cx="${s.x * W}" cy="${s.y * H}" r="12"/><circle class="dot" cx="${s.x * W}" cy="${s.y * H}" r="7"/>`;
-      else if (s.type === 'rect') body = `<rect class="s" x="${s.x * W}" y="${s.y * H}" width="${s.w * W}" height="${s.h * H}" rx="2"/>`;
+      else if (s.type === 'rect') {
+        // A rectangle is its four corners, drawn solid, with dotted edges between them.
+        const [x, y, w, h] = [s.x * W, s.y * H, s.w * W, s.h * H];
+        const c = Math.max(2, Math.min(7, 0.25 * Math.min(w, h)));
+        const mark = `M${x},${y + c}V${y}H${x + c}M${x + w - c},${y}H${x + w}V${y + c}M${x + w},${y + h - c}V${y + h}H${x + w - c}M${x + c},${y + h}H${x}V${y + h - c}`;
+        body = `<rect class="s edge" x="${x}" y="${y}" width="${w}" height="${h}"/><path class="c" d="${mark}"/>`;
+      }
       else if (s.type === 'polygon') body = `<polygon class="s" points="${pts.map(px).join(' ')}"/>`;
       else {
         body = `<line class="hit" x1="${pts[0][0] * W}" y1="${pts[0][1] * H}" x2="${pts[1][0] * W}" y2="${pts[1][1] * H}"/><line class="s thin" x1="${pts[0][0] * W}" y1="${pts[0][1] * H}" x2="${pts[1][0] * W}" y2="${pts[1][1] * H}"/>`;
@@ -436,9 +457,20 @@ export class Draw extends Base {
           body += `<g data-flip="${esc(s.id)}">${s.dir !== -1 ? `<polygon class="arrow" points="${arrow(1)}"/>` : ''}${s.dir !== 1 ? `<polygon class="arrow" points="${arrow(-1)}"/>` : ''}<circle class="hit" cx="${mx}" cy="${my}" r="14"/></g>`;
         }
       }
-      const top = pts.reduce((a, b) => (b[1] < a[1] ? b : a));
-      const label = s.label ? `<text x="${top[0] * W + 6}" y="${Math.max(14, top[1] * H - 8)}">${esc(s.label)}</text>` : '';
-      parts.push(`<g data-id="${esc(s.id)}" data-key="g:${esc(s.id)}" class="${on ? 'on' : ''}"${off ? '' : ` tabindex="0" role="button" aria-label="${esc(name)}${on ? ', selected' : ''}"`}>${body}${label}</g>`);
+      // What is said about a shape stands beside it as badges: above, right, below, left.
+      const xs = pts.map((q) => q[0]);
+      const ys = pts.map((q) => q[1]);
+      const box = { x: Math.min(...xs), y: Math.min(...ys), r: Math.max(...xs), b: Math.max(...ys) };
+      const said = { ...(s.label ? { top: s.label } : {}), ...(s.notes || {}) };
+      for (const side of ['top', 'right', 'bottom', 'left']) {
+        const note = typeof said[side] === 'string' ? { text: said[side] } : said[side];
+        if (!note || !note.text) continue;
+        const at = side === 'top' ? [box.x, box.y] : side === 'bottom' ? [box.x, box.b] : side === 'left' ? [box.x, (box.y + box.b) / 2] : [box.r, (box.y + box.b) / 2];
+        const inside = side === 'top' && box.y * H < 34 ? ' inside' : '';
+        notes.push({ id: s.id, color: s.color, x: at[0], y: at[1], html: `<span class="note ${side}${inside}${['on', 'warn', 'bad'].includes(note.tone) ? ' ' + note.tone : ''}">${esc(note.text)}</span>` });
+      }
+      const label = '';
+      parts.push(`<g data-id="${esc(s.id)}" data-key="g:${esc(s.id)}" class="${[on ? 'on' : '', (s.fill ?? this.hasAttribute('filled')) ? 'full' : ''].filter(Boolean).join(' ')}"${off ? '' : ` tabindex="0" role="button" aria-label="${esc(name)}${on ? ', selected' : ''}"`}>${body}${label}</g>`);
       if (on && s.type !== 'point') {
         if (s.type === 'polygon') pts.forEach((p, i) => { const q = pts[(i + 1) % pts.length]; parts.push(`<circle class="h mid" data-id="${esc(s.id)}" data-h="${i}" data-mid="1" cx="${((p[0] + q[0]) / 2) * W}" cy="${((p[1] + q[1]) / 2) * H}" r="4.5"/>`); });
         pts.forEach((p, i) => parts.push(`<circle class="h" data-id="${esc(s.id)}" data-h="${i}" data-key="h:${esc(s.id)}:${i}" tabindex="0" role="button" aria-label="Corner ${i + 1} of ${esc(name)}" cx="${p[0] * W}" cy="${p[1] * H}" r="6.5"/>`));
@@ -449,6 +481,14 @@ export class Draw extends Base {
       parts.push(`<polyline class="draft" points="${pts.map(px).join(' ')}"/>${this.#draft.points.map((p, i) => `<circle class="h${i ? ' mid' : ''}" cx="${p[0] * W}" cy="${p[1] * H}" r="${i ? 4 : 6.5}"/>`).join('')}`);
     }
     svg.innerHTML = parts.join('');
+    // Places and colours are set from script: no style is written into the markup.
+    const layer = this.shadowRoot.querySelector('.notes');
+    layer.innerHTML = notes.map((n) => n.html).join('');
+    [...layer.children].forEach((el, i) => {
+      el.style.left = `${notes[i].x * 100}%`;
+      el.style.top = `${notes[i].y * 100}%`;
+      if (notes[i].color) el.style.setProperty('--c', notes[i].color);
+    });
     svg.setAttribute('aria-label', this.getAttribute('label') || 'Shapes on the picture');
     svg.classList.toggle('tool', !!this.#tool());
     // A shape's own colour is set from script: no style is written into the markup.

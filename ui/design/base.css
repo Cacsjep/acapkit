@@ -125,6 +125,10 @@
   .badge.on { --tone: var(--green); }
   .badge.warn { --tone: var(--orange); }
   .badge.bad { --tone: var(--red); }
+  /* The arc at another side, for a badge that belongs to what lies there: at its end, above it or below it. */
+  .badge.arc-end { padding: 0 11px 0 10px; border-left-color: transparent; border-right-color: var(--tone); }
+  .badge.arc-top { padding: 0 10px; border-left-color: transparent; border-top-color: var(--tone); }
+  .badge.arc-bottom { padding: 0 10px; border-left-color: transparent; border-bottom-color: var(--tone); }
   /* At the end of a strip the badge lies in a pocket: the shadow is the pocket, cut into the strip. */
   .row > .badge:last-child { --under: var(--panel); --pocket: calc((var(--row) - var(--ctl-xs)) / 2); flex: none; margin-right: var(--pocket); box-shadow: 0 0 0 var(--pocket) var(--panel), 32px 0 0 var(--pocket) var(--panel); }
   .pocket > .badge { --under: var(--panel); }

@@ -136,7 +136,7 @@ const demos = {
   ],
   'ak-draw': [
     { title: 'Drawing on the live picture', note: 'Choose a tool and press or drag on the picture. A polygon grows by a corner per press; Enter, a double press or a press on its first corner ends it.', html: '<div class="grow stack"><div class="wrap"><ak-seg id="drawtool" value="rect" label="Tool"><option value="">Change only</option><option value="point">Point</option><option value="line">Line</option><option value="rect">Rectangle</option><option value="polygon">Polygon</option></ak-seg><button class="pill small" data-draw="undo">Undo</button><button class="pill small" data-draw="redo">Redo</button><button class="pill small" data-draw="clear" data-confirm="Remove all?">Clear</button></div><ak-live demo="playing" resolution="1280x720" hide="source snapshot stats" bar="below"><ak-draw slot="overlay" id="draw" tool="rect" direction></ak-draw></ak-live></div>' },
-    { title: 'Shown only', note: 'readonly: shapes with labels and their own colours; presses go through.', html: '<div class="canvas"><ak-draw id="shown" readonly></ak-draw></div>' },
+    { title: 'Shown only', note: 'readonly: shapes with labels and their own colours; presses go through. A rectangle is solid corners with dotted edges; only the polygon here is filled (fill: true), the attribute filled fills all. What is said about a shape stands at its sides as badges: label above, notes right, below and left.', html: '<div class="canvas"><ak-draw id="shown" readonly></ak-draw></div>' },
     { title: 'Squares, at most two', note: 'aspect="1" keeps the shape in pixels of the picture; max="2" stops after two.', html: '<div class="canvas"><ak-draw id="squares" tool="rect" aspect="1" max="2"></ak-draw></div>' },
   ],
   'ak-params': [
@@ -248,7 +248,7 @@ function designPage() {
     </div>
     <h2>Status badges</h2>
     <p class="lead-text">A state is a tone, not a mark: <code>class="badge"</code> with <code>on</code>, <code>warn</code> or <code>bad</code> is a neutral pill with an arc in that tone around its start; the words keep the colour of the text. As the last thing in a strip it is cut into the strip's end like the pocket of a control. Without a tone it only says something.</p>
-    <div class="wrap" id="badges"><span class="badge">12 devices</span><span class="badge on">Running</span><span class="badge warn">Waiting</span><span class="badge bad">Failed</span></div>
+    <div class="wrap" id="badges"><span class="badge">12 devices</span><span class="badge on">Running</span><span class="badge warn">Waiting</span><span class="badge bad">Failed</span><span class="badge on arc-end">arc-end</span><span class="badge warn arc-top">arc-top</span><span class="badge arc-bottom">arc-bottom</span></div>
     <div class="group" id="badgerows">
       <div class="row"><span class="grow"><span class="title">Recorder</span><span class="sub">Writes to the SD card</span></span><span class="badge on">Running</span></div>
       <div class="row"><span class="grow"><span class="title">Network share</span><span class="sub">Not reachable for two minutes</span></span><span class="badge warn">Waiting</span></div>
@@ -429,8 +429,8 @@ document.addEventListener('click', (e) => {
 function presetDraw() {
   const shown = document.getElementById('shown');
   if (shown && !shown.value.length) shown.value = [
-    { type: 'rect', x: 0.08, y: 0.15, w: 0.3, h: 0.5, label: 'Door' },
-    { type: 'polygon', points: [[0.5, 0.2], [0.9, 0.3], [0.85, 0.8], [0.55, 0.7]], label: 'Parking', color: '#64d2ff' },
+    { type: 'rect', x: 0.08, y: 0.15, w: 0.3, h: 0.5, label: 'Door', notes: { bottom: { text: 'Open', tone: 'warn' }, right: '3 today' } },
+    { type: 'polygon', points: [[0.5, 0.2], [0.9, 0.3], [0.85, 0.8], [0.55, 0.7]], label: 'Parking', color: '#64d2ff', fill: true },
     { type: 'line', points: [[0.1, 0.85], [0.45, 0.9]], dir: 1, label: 'Count', color: '#5ed88a' },
     { type: 'point', x: 0.7, y: 0.1, color: '#ff6961' },
   ];
