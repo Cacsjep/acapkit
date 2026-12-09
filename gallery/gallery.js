@@ -132,6 +132,7 @@ const demos = {
     { title: 'Cannot be shown', html: '<ak-live class="half" demo="unsupported" codec="h265"></ak-live>' },
     { title: 'Not started, without controls', note: 'Other code calls play().', html: '<ak-live class="half" id="bare" demo="playing" paused no-controls></ak-live><button class="pill small" data-live="bare">play()</button>' },
     { title: 'Sizes and codecs from the camera', note: 'resolutions="camera" codecs="camera": the camera is asked what the channel has. H.265 has fewer sizes here.', html: '<ak-live class="half" id="fromcam" demo="playing" resolutions="camera" codecs="camera" resolution="1280x720"></ak-live>' },
+    { title: 'With figures of the app', note: 'The app sets figures of its own: the box of figures (the chart button, or S) shows them above those of the stream.', html: '<ak-live class="half" id="figured" demo="playing" resolution="640x360" hide="source snapshot"></ak-live>' },
   ],
   'ak-draw': [
     { title: 'Drawing on the live picture', note: 'Choose a tool and press or drag on the picture. A polygon grows by a corner per press; Enter, a double press or a press on its first corner ends it.', html: '<div class="grow stack"><div class="wrap"><ak-seg id="drawtool" value="rect" label="Tool"><option value="">Change only</option><option value="point">Point</option><option value="line">Line</option><option value="rect">Rectangle</option><option value="polygon">Polygon</option></ak-seg><button class="pill small" data-draw="undo">Undo</button><button class="pill small" data-draw="redo">Redo</button><button class="pill small" data-draw="clear" data-confirm="Remove all?">Clear</button></div><ak-live demo="playing" resolution="1280x720" hide="source snapshot stats" bar="below"><ak-draw slot="overlay" id="draw" tool="rect" direction></ak-draw></ak-live></div>' },
@@ -437,6 +438,13 @@ function presetDraw() {
 // After the page has been built: this listener is registered before the one that builds it.
 addEventListener('hashchange', () => setTimeout(presetDraw));
 setTimeout(presetDraw);
+// The live picture that shows figures of an app gets them when its page is drawn.
+function presetFigures() {
+  const figured = document.getElementById('figured');
+  if (figured && !figured.figures.length) figured.figures = [{ label: 'Pictures read', value: 25, unit: '/s' }, { label: 'Lines found', value: 3 }, { label: 'Reading a line', value: 5.4, unit: 'ms' }];
+}
+addEventListener('hashchange', () => setTimeout(presetFigures));
+setTimeout(presetFigures);
 // The buttons of the overlay examples.
 document.addEventListener('click', async (e) => {
   const b = e.target.closest?.('button');

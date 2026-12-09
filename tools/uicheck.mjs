@@ -487,7 +487,7 @@ ${complaints}`); }
 
     console.log('Live view');
     await ev(`location.hash = '#ak-live'`);
-    await until(`document.querySelectorAll('ak-live').length === 8`, 'the live page');
+    await until(`document.querySelectorAll('ak-live').length === 9`, 'the live page');
     const L = (i) => `document.querySelectorAll('ak-live')[${i}]`;
     const LS = (i, sel) => `${L(i)}.shadowRoot.querySelector(${JSON.stringify(sel)})`;
     await until(`${L(0)}.state === 'playing' && ${L(0)}.size.width === 1280`, 'the test picture');
@@ -495,6 +495,11 @@ ${complaints}`); }
     await until(`${L(0)}.stats && ${L(0)}.stats.fps > 15`, 'the figures of a second');
     await click(LS(0, '[data-do=stats]'));
     check(await ev(`!${LS(0, '.stats')}.hidden && ${LS(0, '.stats')}.textContent.includes('1280 x 720') && ${LS(0, '[data-do=stats]')}.getAttribute('aria-pressed') === 'true'`), 'the figures show path, codec, resolution and rate');
+    await ev(`${L(0)}.figures = [{ label: 'Lines found', value: 3 }, { label: 'Reading a line', value: 5.4, unit: 'ms' }]`);
+    check(await ev(`(() => { const d = [...${LS(0, '.stats')}.children].map((x) => x.textContent); return d[0] === 'Lines found' && d[1] === '3' && d[3] === '5.4 ms' && d[4] === 'Path' && ${LS(0, '.stats dt.next')}.textContent === 'Path' && ${L(0)}.figures.length === 2; })()`), 'figures of the app stand above those of the stream in the same box');
+    await until(`${L(8)}.figures.length === 3`, 'the example with figures of an app');
+    await ev(`${L(0)}.figures = []`);
+    check(await ev(`${LS(0, '.stats')}.firstElementChild.textContent === 'Path' && !${LS(0, '.stats .next')}`), 'without figures of the app the box holds only those of the stream');
     await click(LS(0, '[data-do=source]'));
     await until(`${LS(0, '.menu')}.matches(':popover-open')`, 'the source list');
     check(await ev(`${L(0)}.shadowRoot.querySelectorAll('.menu .opt').length === 5 && ${LS(0, '.menu [aria-checked=true]')}.textContent === '1280 x 720'`), 'the source list offers the sizes and codecs, with the current one marked');

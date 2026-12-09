@@ -1962,6 +1962,11 @@
           "description": "The figures of the last second."
         },
         {
+          "name": "figures",
+          "type": "{ label, value, unit? }[]",
+          "description": "Figures of the app, shown in the box of figures above those of the stream, a line between them: what the app does with the picture, such as how many pictures a second it works on. Set the whole list again when a value changed."
+        },
+        {
           "name": "size",
           "type": "{ width, height, x, y, w, h, zoom }",
           "readonly": true,
@@ -2066,6 +2071,7 @@
         "codec not supported",
         "stopped",
         "with figures",
+        "with figures of the app",
         "zoomed",
         "with an overlay",
         "without controls"
