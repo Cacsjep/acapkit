@@ -2278,7 +2278,7 @@
         {
           "name": "value",
           "type": "Shape[]",
-          "description": "The shapes. { id, type: \"point\", x, y } | { id, type: \"line\", points: [[x, y], [x, y]], dir?: 1 | -1 | 0 } | { id, type: \"rect\", x, y, w, h } | { id, type: \"polygon\", points: [[x, y], ...] }. Each may carry `label`, `color` and `fill` (true or false: filled faintly or not, whatever the element says). All numbers are fractions of the picture."
+          "description": "The shapes. { id, type: \"point\", x, y } | { id, type: \"line\", points: [[x, y], [x, y]], dir?: 1 | -1 | 0 } | { id, type: \"rect\", x, y, w, h } | { id, type: \"polygon\", points: [[x, y], ...] }. Each may carry `label` (a badge above the shape), `notes` ({ top, right, bottom, left }, each a text or { text, tone } with the tone \"on\", \"warn\" or \"bad\": badges at the sides of the shape; without a tone the arc of a badge has the colour of the shape), `color` and `fill` (true or false: filled faintly or not, whatever the element says). All numbers are fractions of the picture."
         },
         {
           "name": "selected",
@@ -2337,7 +2337,8 @@
         "drawing a polygon",
         "read only",
         "with labels and colours",
-        "filled"
+        "filled",
+        "with notes at the sides"
       ],
       "keyboard": "Tab reaches each shape, then the corners of the selected one. Arrow keys move a shape or a corner (with Shift in larger steps). Delete removes it. D turns the direction of a line. Enter ends a polygon, Escape gives up drawing or deselects. Ctrl+Z takes back, Ctrl+Y does again.",
       "example": "<ak-live><ak-draw slot=\"overlay\" tool=\"polygon\" max=\"4\"></ak-draw></ak-live>"
