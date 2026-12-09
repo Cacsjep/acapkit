@@ -141,10 +141,11 @@
   .ak-toasts:popover-open { display: flex; }
   .ak-toast { pointer-events: auto; min-height: var(--ctl); box-sizing: border-box; padding: 6px 14px 6px 16px; border-radius: calc(var(--ctl) / 2); background: var(--surface); color: var(--text); box-shadow: var(--shadow); display: flex; align-items: center; gap: 10px; font-size: 14px; animation: ak-in var(--t2) var(--ease-out); transition: opacity var(--t2) var(--ease), transform var(--t2) var(--ease); }
   .ak-toast.out { opacity: 0; transform: translateY(8px) scale(0.96); }
-  .ak-toast > i { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--sec); }
-  .ak-toast.ok > i { background: var(--green); }
-  .ak-toast.warn > i { background: var(--orange); }
-  .ak-toast.bad > i { background: var(--red); }
+  .ak-toast > i { flex: none; display: grid; margin-left: -4px; color: var(--sec); }
+  .ak-toast > i svg { width: 18px; height: 18px; }
+  .ak-toast.ok > i { color: var(--green); }
+  .ak-toast.warn > i { color: var(--orange); }
+  .ak-toast.bad > i { color: var(--red); }
   .ak-toast .ak-in { margin-right: -8px; }
 
   /* Tooltip. */

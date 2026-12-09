@@ -161,7 +161,7 @@ let toasts = null;
 
 /**
  * Shows a short message at the bottom of the page. Returns a function that takes it away.
- * - `kind`: "ok", "warn" or "bad" colours the dot; "bad" stays twice as long and is read out at once.
+ * - `kind`: "ok", "warn" or "bad" gives the icon and its colour; "bad" stays twice as long and is read out at once.
  * - `action`: { label, run } adds a button, for example to undo.
  * - `stay`: milliseconds; 0 keeps it until it is closed.
  */
@@ -178,7 +178,7 @@ export function toast(text, { kind = '', action = null, stay } = {}) {
   const t = document.createElement('div');
   t.className = `ak-toast ${kind}`;
   t.setAttribute('role', kind === 'bad' ? 'alert' : 'status');
-  t.innerHTML = `<i aria-hidden="true"></i><span>${esc(text)}</span>${action ? `<button class="pill tiny" type="button" data-do="act">${esc(action.label)}</button>` : ''}<button class="ak-in" type="button" data-do="close" aria-label="Close">${icon('close')}</button>`;
+  t.innerHTML = `<i aria-hidden="true">${icon({ ok: 'check', warn: 'warn', bad: 'warn' }[kind] || 'info')}</i><span>${esc(text)}</span>${action ? `<button class="pill tiny" type="button" data-do="act">${esc(action.label)}</button>` : ''}<button class="ak-in" type="button" data-do="close" aria-label="Close">${icon('close')}</button>`;
   let gone = false;
   const leave = () => {
     if (gone) return;
