@@ -565,7 +565,7 @@ Level: admin. Crate: none.
 <ak-log app="myapp"></ak-log>
 ```
 
-Attributes: app (string), src (string), every (number), max (number), paused (boolean), label (string).
+Attributes: app (string), src (string), every (number), max (number), paused (boolean), fill (boolean), label (string).
 Properties: lines.
 Methods: reload().
 Events: loaded, error.

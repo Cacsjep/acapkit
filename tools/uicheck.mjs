@@ -660,7 +660,8 @@ ${complaints}`); }
     console.log('Log');
     await ev(`location.hash = '#ak-log'`);
     const G = (n) => `document.querySelectorAll('ak-log')[${n}]`;
-    await until(`document.querySelectorAll('ak-log').length === 4 && ${G(0)}.lines.length >= 8 && !!${G(2)}.querySelector('[role=alert]') && !!${G(3)}.querySelector('[role=alert]')`, 'the log page');
+    await until(`document.querySelectorAll('ak-log').length === 5 && ${G(0)}.lines.length >= 8 && !!${G(2)}.querySelector('[role=alert]') && !!${G(3)}.querySelector('[role=alert]')`, 'the log page');
+    check(await ev(`(() => { const l = ${G(4)}; const box = l.parentElement.getBoundingClientRect(); const r = l.getBoundingClientRect(); const lines = l.querySelector('.ak-lr').getBoundingClientRect(); return getComputedStyle(${G(0)}).backgroundColor === 'rgba(0, 0, 0, 0)' && Math.abs(r.height - box.height) < 2 && lines.height > 100 && lines.height < box.height && Math.abs(lines.bottom - r.bottom) < 2 && ${G(0)}.querySelector('.ak-lr').getBoundingClientRect().height >= 320; })()`), 'a log has no box of its own, and with fill it takes the height it is given');
     check(await ev(`(() => { const g = ${G(0)}; const l = g.lines; return l[6].kind === 'bad' && l[6].text.includes('caused by: No such file') && l[4].kind === 'warn' && l[0].pid === '4711' && g.querySelectorAll('.ak-lday').length === 2 && g.querySelectorAll('.ak-ll.bad b')[0].textContent === 'ERR'; })()`), 'the lines are read with time, level and text; a line of two belongs together; days are set apart');
     check(await ev(`!${G(0)}.innerText.includes('b8a44f') && !JSON.stringify(${G(0)}.lines).includes('b8a44f')`), 'the camera\'s host name, which holds the serial number, is not shown or given out');
     await click(`${G(0)}.querySelectorAll('ak-seg button')[2]`);
