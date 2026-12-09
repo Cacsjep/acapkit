@@ -64,6 +64,8 @@ const styles = sheet(`
   .stats { position: absolute; top: 10px; left: 10px; margin: 0; padding: 10px 12px; border-radius: 12px; background: rgba(20, 20, 22, 0.82); backdrop-filter: blur(10px); display: grid; grid-template-columns: auto auto; gap: 3px 14px; font: 12px/1.4 var(--mono); letter-spacing: 0; animation: pop var(--t2) var(--ease-out); }
   .stats dt { color: rgba(255, 255, 255, 0.6); }
   .stats dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+  .stats .next { margin-top: 5px; padding-top: 7px; border-top: 1px solid rgba(255, 255, 255, 0.18); }
+  .stats dd.next { margin-left: -14px; padding-left: 14px; }
   @keyframes pop { from { opacity: 0; transform: scale(0.96); } }
 
   /* The list of the source button. */
@@ -119,6 +121,8 @@ export class Live extends Base {
       { name: 'state', type: '"stopped" | "connecting" | "playing" | "waiting" | "denied" | "unsupported"', readonly: true, description: 'What it is doing. "waiting" means the stream was lost and it tries again.' },
       { name: 'source', type: '{ channel, resolution, codec, profile, fps }', readonly: true, description: 'What is asked from the camera.' },
       { name: 'stats', type: '{ path, codec, width, height, fps, kbps, delayMs, decodeMs, queue, dropped, reconnects } | null', readonly: true, description: 'The figures of the last second.' },
+      { name: 'showsFigures', type: 'boolean', readonly: true, description: 'Whether the box of figures is open.' },
+      { name: 'figures', type: '{ label, value, unit? }[]', description: 'Figures of the app, shown in the box of figures above those of the stream, a line between them: what the app does with the picture, such as how many pictures a second it works on. Set the whole list again when a value changed.' },
       { name: 'size', type: '{ width, height, x, y, w, h, zoom }', readonly: true, description: 'The picture\'s size in its own pixels, and where it lies in the element in CSS pixels.' },
       { name: 'error', type: 'string', readonly: true, description: 'A sentence that says why there is no picture, or empty.' },
     ],
@@ -134,6 +138,7 @@ export class Live extends Base {
       { name: 'statechange', detail: '{ state, error }', description: 'The state changed.' },
       { name: 'sourcechange', detail: '{ channel, resolution, codec, profile, fps }', description: 'What is asked from the camera changed, by the user or by other code.' },
       { name: 'stats', detail: 'object', description: 'Once a second while it plays: the figures of that second.' },
+      { name: 'figureschange', detail: 'boolean', description: 'The user opened or closed the box of figures; the detail says whether it is open now. For an app that shows more on the picture while the figures are asked for.' },
       { name: 'resize', detail: '{ width, height, x, y, w, h, zoom }', description: 'The picture got another size or lies elsewhere in the element: a new resolution, a resized element, zoom.' },
       { name: 'snapshot', detail: 'Blob', description: 'The user pressed the snapshot button. Unless the event is cancelled, the picture is saved as a file.' },
       { name: 'error', detail: 'string', description: 'The stream could not be shown. The detail is a sentence for the user.' },
@@ -147,7 +152,7 @@ export class Live extends Base {
       { name: 'controls', description: 'The bar of controls.' },
       { name: 'stats', description: 'The box of figures.' },
     ],
-    states: ['playing', 'controls below', 'connecting', 'stream lost and trying again', 'not allowed', 'codec not supported', 'stopped', 'with figures', 'zoomed', 'with an overlay', 'without controls'],
+    states: ['playing', 'controls below', 'connecting', 'stream lost and trying again', 'not allowed', 'codec not supported', 'stopped', 'with figures', 'with figures of the app', 'zoomed', 'with an overlay', 'without controls'],
     keyboard: 'Tab reaches the picture and each control. On the picture: Space plays or stops, F full screen, S figures, + and - zoom, 0 shows all, arrow keys move a zoomed picture.',
     example: '<ak-live resolutions="camera" codecs="camera"></ak-live>',
   };
@@ -171,6 +176,7 @@ export class Live extends Base {
   #dropped = 0;
   #retry = null;
   #stats = null;
+  #figures = [];
   #pic = { width: 0, height: 0 };
   #box = { x: 0, y: 0, w: 0, h: 0 };
   #zoom = { z: 1, x: 0.5, y: 0.5 };
@@ -270,6 +276,12 @@ export class Live extends Base {
   get state() { return this.#state; }
   get error() { return this.#error; }
   get stats() { return this.#stats; }
+  get showsFigures() { return !this.#$.stats.hidden; }
+  get figures() { return this.#figures.map((f) => ({ ...f })); }
+  set figures(list) {
+    this.#figures = (Array.isArray(list) ? list : []).filter((f) => f && f.label != null).map((f) => ({ label: String(f.label), value: f.value ?? '', unit: f.unit ? String(f.unit) : '' }));
+    this.#paintStats();
+  }
   get source() {
     return { channel: Number(this.getAttribute('channel')) || 1, resolution: this.getAttribute('resolution') || '', codec: (this.getAttribute('codec') || 'h264').toLowerCase(), profile: this.getAttribute('profile') || '', fps: Number(this.getAttribute('fps')) || 0 };
   }
@@ -670,7 +682,7 @@ export class Live extends Base {
     const what = b.dataset.do;
     if (what === 'play') return this.#wanted ? this.stop() : this.play();
     if (what === 'retry') return this.play();
-    if (what === 'stats') { this.#$.stats.hidden = !this.#$.stats.hidden; b.setAttribute('aria-pressed', String(!this.#$.stats.hidden)); return this.#paintStats(); }
+    if (what === 'stats') { this.#$.stats.hidden = !this.#$.stats.hidden; b.setAttribute('aria-pressed', String(!this.#$.stats.hidden)); fire(this, 'figureschange', !this.#$.stats.hidden); return this.#paintStats(); }
     if (what === 'zoom') return this.zoom(1);
     if (what === 'fullscreen') return this.fullscreen();
     if (what === 'source') return this.#shut ? this.#closeMenu() : this.#openMenu(b);
@@ -809,7 +821,9 @@ export class Live extends Base {
       : s.path === 'mjpeg'
       ? [['Path', 'MJPEG'], ['Resolution', `${s.width} x ${s.height}`], ['Reconnects', s.reconnects]]
       : [['Path', 'Worker, WebCodecs'], ['Codec', s.codec], ['Resolution', `${s.width} x ${s.height}`], ['Pictures', `${s.fps.toFixed(1)} /s`], ['Bitrate', `${s.kbps} kbit/s`], ['Delay in the browser', `${s.delayMs} ms`], ['Decoding', `${s.decodeMs} ms`], ['Waiting to decode', s.queue], ['Dropped', s.dropped], ['Reconnects', s.reconnects]];
-    $.stats.innerHTML = rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('');
+    // The app's figures stand first, the stream's own below them, a line between.
+    const own = this.#figures.map((f) => [f.label, f.unit ? `${f.value} ${f.unit}` : f.value]);
+    $.stats.innerHTML = [...own, ...rows].map(([k, v], i) => { const next = own.length && i === own.length ? ' class="next"' : ''; return `<dt${next}>${esc(k)}</dt><dd${next}>${esc(v)}</dd>`; }).join('');
   }
 }
 
