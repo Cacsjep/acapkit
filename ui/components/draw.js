@@ -29,10 +29,10 @@ const styles = sheet(`
   .note.on { --tone: var(--green); }
   .note.warn { --tone: var(--orange); }
   .note.bad { --tone: var(--red); }
-  .note.top { transform: translate(0, calc(-100% - 6px)); }
+  .note.top { transform: translate(0, calc(-100% - 6px)); padding: 0 10px; border-left-color: transparent; border-bottom-color: var(--tone); }
   .note.top.inside { transform: translate(6px, 6px); }
-  .note.bottom { transform: translate(0, 6px); }
-  .note.left { transform: translate(calc(-100% - 6px), -50%); }
+  .note.bottom { transform: translate(0, 6px); padding: 0 10px; border-left-color: transparent; border-top-color: var(--tone); }
+  .note.left { transform: translate(calc(-100% - 6px), -50%); padding: 0 11px 0 10px; border-left-color: transparent; border-right-color: var(--tone); }
   .note.right { transform: translate(6px, -50%); }
   g:focus, .h:focus { outline: 0; }
   g:focus-visible .s, g:focus-visible .dot { stroke: #fff; stroke-dasharray: 5 3; }
@@ -83,7 +83,7 @@ export class Draw extends Base {
       { name: 'label', type: 'string', default: 'Shapes on the picture', description: 'The accessible name.' },
     ],
     properties: [
-      { name: 'value', type: 'Shape[]', description: 'The shapes. { id, type: "point", x, y } | { id, type: "line", points: [[x, y], [x, y]], dir?: 1 | -1 | 0 } | { id, type: "rect", x, y, w, h } | { id, type: "polygon", points: [[x, y], ...] }. Each may carry `label` (a badge above the shape), `notes` ({ top, right, bottom, left }, each a text or { text, tone } with the tone "on", "warn" or "bad": badges at the sides of the shape; without a tone the arc of a badge has the colour of the shape), `color` and `fill` (true or false: filled faintly or not, whatever the element says). All numbers are fractions of the picture.' },
+      { name: 'value', type: 'Shape[]', description: 'The shapes. { id, type: "point", x, y } | { id, type: "line", points: [[x, y], [x, y]], dir?: 1 | -1 | 0 } | { id, type: "rect", x, y, w, h } | { id, type: "polygon", points: [[x, y], ...] }. Each may carry `label` (a badge above the shape), `notes` ({ top, right, bottom, left }, each a text or { text, tone } with the tone "on", "warn" or "bad": badges at the sides of the shape, each with its arc towards the shape; without a tone the arc of a badge has the colour of the shape), `color` and `fill` (true or false: filled faintly or not, whatever the element says). All numbers are fractions of the picture.' },
       { name: 'selected', type: 'string | null', description: 'The id of the selected shape.' },
       { name: 'canUndo', type: 'boolean', readonly: true, description: 'Whether there is a step to take back.' },
       { name: 'canRedo', type: 'boolean', readonly: true, description: 'Whether a step that was taken back can be done again.' },
