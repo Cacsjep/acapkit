@@ -223,6 +223,7 @@ function designPage() {
       <div class="row"><span class="grow">Days</span><ak-number label="Days" value="7" min="1" max="365"></ak-number></div>
       <div class="row"><span class="grow">Marker</span><ak-color label="Marker" value="#ffcc00"></ak-color></div>
       <div class="row"><span class="grow"><span class="title">Record sound</span><span class="sub">A label with a line under it carries the contrast</span></span><ak-switch label="Record sound" checked></ak-switch></div>
+      <div class="row" id="tallrow"><span class="grow"><span class="title">Keep for</span><span class="sub">A strip grows with a longer hint, the pocket does not: it keeps the height and the corner of one line at the strip's top edge, and the hint runs on below it.</span></span><ak-number label="Keep for" value="30" min="1" max="3650" unit="days"></ak-number></div>
       <div class="row"><span class="grow">Restart the stream</span><button class="pill small" type="button">Restart</button></div>
     </div>
     <p class="hint">A hint under a group says what the rows cannot.</p>
