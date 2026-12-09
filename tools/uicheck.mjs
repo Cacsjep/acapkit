@@ -493,7 +493,9 @@ ${complaints}`); }
     await until(`${L(0)}.state === 'playing' && ${L(0)}.size.width === 1280`, 'the test picture');
     check(await ev(`${LS(0, 'canvas')} && ${LS(0, '.state')}.hidden && ${LS(0, '.live')}.textContent === 'Live' && Math.abs(${L(0)}.size.w / ${L(0)}.size.h - 16 / 9) < 0.01`), 'the picture plays in a worker, drawn on a canvas in its own shape');
     await until(`${L(0)}.stats && ${L(0)}.stats.fps > 15`, 'the figures of a second');
+    await ev(`window.__shown = []; ${L(0)}.addEventListener('figureschange', (e) => window.__shown.push(e.detail))`);
     await click(LS(0, '[data-do=stats]'));
+    check(await ev(`${L(0)}.showsFigures === true && window.__shown.length === 1 && window.__shown[0] === true`), 'opening the box of figures is told to other code');
     check(await ev(`!${LS(0, '.stats')}.hidden && ${LS(0, '.stats')}.textContent.includes('1280 x 720') && ${LS(0, '[data-do=stats]')}.getAttribute('aria-pressed') === 'true'`), 'the figures show path, codec, resolution and rate');
     await ev(`${L(0)}.figures = [{ label: 'Lines found', value: 3 }, { label: 'Reading a line', value: 5.4, unit: 'ms' }]`);
     check(await ev(`(() => { const d = [...${LS(0, '.stats')}.children].map((x) => x.textContent); return d[0] === 'Lines found' && d[1] === '3' && d[3] === '5.4 ms' && d[4] === 'Path' && ${LS(0, '.stats dt.next')}.textContent === 'Path' && ${L(0)}.figures.length === 2; })()`), 'figures of the app stand above those of the stream in the same box');

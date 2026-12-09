@@ -121,6 +121,7 @@ export class Live extends Base {
       { name: 'state', type: '"stopped" | "connecting" | "playing" | "waiting" | "denied" | "unsupported"', readonly: true, description: 'What it is doing. "waiting" means the stream was lost and it tries again.' },
       { name: 'source', type: '{ channel, resolution, codec, profile, fps }', readonly: true, description: 'What is asked from the camera.' },
       { name: 'stats', type: '{ path, codec, width, height, fps, kbps, delayMs, decodeMs, queue, dropped, reconnects } | null', readonly: true, description: 'The figures of the last second.' },
+      { name: 'showsFigures', type: 'boolean', readonly: true, description: 'Whether the box of figures is open.' },
       { name: 'figures', type: '{ label, value, unit? }[]', description: 'Figures of the app, shown in the box of figures above those of the stream, a line between them: what the app does with the picture, such as how many pictures a second it works on. Set the whole list again when a value changed.' },
       { name: 'size', type: '{ width, height, x, y, w, h, zoom }', readonly: true, description: 'The picture\'s size in its own pixels, and where it lies in the element in CSS pixels.' },
       { name: 'error', type: 'string', readonly: true, description: 'A sentence that says why there is no picture, or empty.' },
@@ -137,6 +138,7 @@ export class Live extends Base {
       { name: 'statechange', detail: '{ state, error }', description: 'The state changed.' },
       { name: 'sourcechange', detail: '{ channel, resolution, codec, profile, fps }', description: 'What is asked from the camera changed, by the user or by other code.' },
       { name: 'stats', detail: 'object', description: 'Once a second while it plays: the figures of that second.' },
+      { name: 'figureschange', detail: 'boolean', description: 'The user opened or closed the box of figures; the detail says whether it is open now. For an app that shows more on the picture while the figures are asked for.' },
       { name: 'resize', detail: '{ width, height, x, y, w, h, zoom }', description: 'The picture got another size or lies elsewhere in the element: a new resolution, a resized element, zoom.' },
       { name: 'snapshot', detail: 'Blob', description: 'The user pressed the snapshot button. Unless the event is cancelled, the picture is saved as a file.' },
       { name: 'error', detail: 'string', description: 'The stream could not be shown. The detail is a sentence for the user.' },
@@ -274,6 +276,7 @@ export class Live extends Base {
   get state() { return this.#state; }
   get error() { return this.#error; }
   get stats() { return this.#stats; }
+  get showsFigures() { return !this.#$.stats.hidden; }
   get figures() { return this.#figures.map((f) => ({ ...f })); }
   set figures(list) {
     this.#figures = (Array.isArray(list) ? list : []).filter((f) => f && f.label != null).map((f) => ({ label: String(f.label), value: f.value ?? '', unit: f.unit ? String(f.unit) : '' }));
@@ -679,7 +682,7 @@ export class Live extends Base {
     const what = b.dataset.do;
     if (what === 'play') return this.#wanted ? this.stop() : this.play();
     if (what === 'retry') return this.play();
-    if (what === 'stats') { this.#$.stats.hidden = !this.#$.stats.hidden; b.setAttribute('aria-pressed', String(!this.#$.stats.hidden)); return this.#paintStats(); }
+    if (what === 'stats') { this.#$.stats.hidden = !this.#$.stats.hidden; b.setAttribute('aria-pressed', String(!this.#$.stats.hidden)); fire(this, 'figureschange', !this.#$.stats.hidden); return this.#paintStats(); }
     if (what === 'zoom') return this.zoom(1);
     if (what === 'fullscreen') return this.fullscreen();
     if (what === 'source') return this.#shut ? this.#closeMenu() : this.#openMenu(b);
