@@ -28,7 +28,7 @@ const clock = (iso) => (/T(\d\d:\d\d:\d\d)/.exec(iso) || [])[1] || '';
 const day = (iso) => iso.slice(0, 10);
 
 export class Log extends Light {
-  static observedAttributes = ['app', 'src', 'every', 'max', 'paused', 'label'];
+  static observedAttributes = ['app', 'src', 'every', 'max', 'paused', 'label', 'fill'];
   #rows = null;
   #note = null;
   #lines = [];
@@ -170,6 +170,7 @@ export class Log extends Light {
       { name: 'every', type: 'number', default: '10', description: 'Seconds between two readings; 0 reads once. Never faster than every 6 seconds.' },
       { name: 'max', type: 'number', default: '500', description: 'The most lines kept, the newest.' },
       { name: 'paused', type: 'boolean', description: 'Does not read again by itself.' },
+      { name: 'fill', type: 'boolean', description: 'For a log that is alone in a pane: its lines take the height it is given, instead of 320 pixels.' },
       { name: 'label', type: 'string', default: 'The app\'s log', description: 'The accessible name of the list.' },
     ],
     properties: [{ name: 'lines', type: '{ time, level, kind, pid, text }[]', readonly: true, description: 'The lines as they were read, oldest first.' }],
@@ -180,7 +181,7 @@ export class Log extends Light {
     ],
     slots: [],
     parts: [],
-    states: ['reading', 'lines with warnings and errors', 'filtered', 'nothing written yet', 'not allowed', 'the camera does not answer', 'paused'],
+    states: ['reading', 'lines with warnings and errors', 'filtered', 'nothing written yet', 'not allowed', 'the camera does not answer', 'paused', 'filling a pane'],
     keyboard: 'Tab reaches the search, the choice, the buttons and the list; the list scrolls with the arrow keys.',
     example: '<ak-log app="myapp"></ak-log>',
   };

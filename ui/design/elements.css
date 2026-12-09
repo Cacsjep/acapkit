@@ -201,11 +201,14 @@
   ak-files .ak-fkeys { flex: none; margin: 0 10px 0 0; }
   ak-files .pill svg { width: 18px; height: 18px; }
   .sub.ak-bad { color: var(--red); }
-  ak-log { display: flex; flex-direction: column; border-radius: var(--r); background: var(--group); overflow: hidden; }
+  ak-log { display: flex; flex-direction: column; overflow: hidden; }
   ak-log .ak-lh { flex-wrap: wrap; }
   ak-log .ak-lh ak-field { width: 160px; }
   ak-log .ak-lh .ak-fl { display: none; }
   ak-log .ak-lr { height: 320px; }
+  /* Alone in a pane: the lines take the height that is there. */
+  ak-log[fill] { height: 100%; }
+  ak-log[fill] .ak-lr { flex: 1; min-height: 0; height: auto; }
   .ak-ll { flex-wrap: nowrap; align-items: baseline; }
   .ak-ll span { white-space: pre-wrap; overflow-wrap: anywhere; min-width: 0; }
   .ak-ll b { flex: none; font-weight: 600; font-size: 11px; }

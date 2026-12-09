@@ -154,6 +154,7 @@ const demos = {
     { title: 'Nothing written yet', html: '<ak-log class="grow" src="fake/log-empty" every="0"></ak-log>' },
     { title: 'Not an administrator', html: '<ak-log class="grow" src="fake/log-denied" every="0"></ak-log>' },
     { title: 'The camera does not answer', html: '<ak-log class="grow" src="fake/log-error" every="0"></ak-log>' },
+    { title: 'Filling a pane', note: 'fill: the lines take the height it is given. For a log that has a pane to itself.', html: '<div class="grow tall"><ak-log fill src="fake/log" every="0"></ak-log></div>' },
   ],
   'ak-files': [
     { title: 'Files', note: 'Add files or drop them on the list: they are sent in pieces. Rename, remove (press twice), download.', html: '<ak-files class="grow" src="fake/files"></ak-files>' },
