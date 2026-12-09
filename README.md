@@ -29,6 +29,7 @@ on a real one:
 | Pan, tilt, zoom | `ak-ptz` | |
 | Scene metadata, device state, a channel between apps (Device Data Hub, AXIS OS 12.11) | | `acapkit-datahub` |
 | A model on the deep learning processor (larod) | | `acapkit-larod` |
+| Pixels into a JPEG file and back (libjpeg-turbo) | | `acapkit-jpeg` |
 | About and log | `ak-status`, `ak-log` | |
 
 `SPEC.md` says what is planned; `reference/` holds what is known about the

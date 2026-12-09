@@ -84,6 +84,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "acapkit-jpeg"
+version = "0.1.0"
+dependencies = [
+ "acapkit-dl",
+]
+
+[[package]]
 name = "acapkit-json"
 version = "0.1.0"
 

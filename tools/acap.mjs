@@ -34,6 +34,7 @@ const NEEDS_OF = {
   'acapkit-gl': '`.overlay()` and `.group("gpu")` on the App.',
   'acapkit-param': '`.param(name, default, type)` on the App for parameters made at install; nothing to read and set.',
   'acapkit-larod': '`.dlpu()` on the App. `Larod::convert` turns a picture of the camera into a model\'s input (size, RGB, a crop). The names of the devices differ from chip to chip: reference/larod.md.',
+  'acapkit-jpeg': 'nothing in the manifest. The library (libturbojpeg.so.0) is on the device but not among the libraries Axis lists for apps: where `Jpeg::open()` fails, go on without pictures and say so in `info`.',
   'acapkit-datahub': 'AXIS OS 12.11 (`"minOs": "12.11"`), and `.data_hub()` or `.data_hub_topic(name, readers)` on the App.',
 };
 

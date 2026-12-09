@@ -180,6 +180,7 @@ An agent does not stop at "it builds". It installs, asks the app's routes, opens
 | Camera parameters: the app's own, or any of the device | `<ak-params src="../api/admin/camera">` | `acapkit-param` (`Params`, `form`) | `.param(..)` for the app's own |
 | Files the user brings | `<ak-files>` | `acapkit-data` (`Files`) | |
 | The same on the SD card | `<ak-files src="../api/admin/card">` | `acapkit-storage`, `Files::following` | `.group("storage")` |
+| A JPEG file from pixels | | `acapkit-jpeg` | |
 | Text and shapes in the video | | `acapkit-axo` (`Layers`) | `.overlay()` |
 | The camera's pictures as pixels inside the app | | `acapkit-vdo` (`Feed`, `Capture`) | |
 | The app's own pixels over an area of every stream (a filter, a mask, a picture of its own) | | `acapkit-axo` (`Stage::write`) | `.overlay()` |

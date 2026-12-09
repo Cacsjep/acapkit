@@ -641,6 +641,7 @@ Each is added to Cargo.toml as `acapkit-<name> = { path = "acapkit/crates/acapki
 - `acapkit-gl`: Drawing into the camera's video with its GPU: shaders that paint an area of the picture on every stream, also from the camera's own pictures. Needs: `.overlay()` and `.group("gpu")` on the App.
 - `acapkit-glib`: The one GLib main loop, and what GLib-based camera libraries hand back.
 - `acapkit-http`: The local HTTP server of a camera app: routes with user levels, pages, no caching.
+- `acapkit-jpeg`: JPEG pictures with the camera's libjpeg-turbo: pixels into a JPEG file and back. Needs: nothing in the manifest. The library (libturbojpeg.so.0) is on the device but not among the libraries Axis lists for apps: where `Jpeg::open()` fails, go on without pictures and say so in `info`.
 - `acapkit-json`: JSON text written by hand.
 - `acapkit-larod`: Larod, the inference service of AXIS OS: a model runs on the camera's deep learning processor, its input and output are plain bytes. Needs: `.dlpu()` on the App. `Larod::convert` turns a picture of the camera into a model's input (size, RGB, a crop). The names of the devices differ from chip to chip: reference/larod.md.
 - `acapkit-param`: The camera's parameters: the app's own and any other of the device, read, set, added, removed, listed and watched. Needs: `.param(name, default, type)` on the App for parameters made at install; nothing to read and set.
