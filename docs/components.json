@@ -2472,6 +2472,11 @@
           "description": "Does not read again by itself."
         },
         {
+          "name": "fill",
+          "type": "boolean",
+          "description": "For a log that is alone in a pane: its lines take the height it is given, instead of 320 pixels."
+        },
+        {
           "name": "label",
           "type": "string",
           "default": "The app's log",
@@ -2514,7 +2519,8 @@
         "nothing written yet",
         "not allowed",
         "the camera does not answer",
-        "paused"
+        "paused",
+        "filling a pane"
       ],
       "keyboard": "Tab reaches the search, the choice, the buttons and the list; the list scrolls with the arrow keys.",
       "example": "<ak-log app=\"myapp\"></ak-log>"
