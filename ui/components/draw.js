@@ -10,12 +10,16 @@ const styles = sheet(`
   :host([readonly]) { pointer-events: none; }
   svg { width: 100%; height: 100%; display: block; overflow: visible; outline: 0; touch-action: none; user-select: none; }
   svg.tool { cursor: crosshair; }
-  .s { fill: color-mix(in srgb, var(--c) 16%, transparent); stroke: var(--c); stroke-width: 2; stroke-linejoin: round; cursor: move; transition: fill var(--t1) var(--ease); }
-  .s.thin { fill: none; }
+  .s { fill: transparent; stroke: var(--c); stroke-width: 2; stroke-linejoin: round; cursor: move; transition: fill var(--t1) var(--ease); }
   .hit { fill: none; stroke: transparent; stroke-width: 16; cursor: move; }
   .dot { fill: var(--c); stroke: #fff; stroke-width: 2; cursor: move; }
-  .on .s { stroke-width: 3; fill: color-mix(in srgb, var(--c) 26%, transparent); }
-  .on .s.thin { fill: none; }
+  .full .s { fill: color-mix(in srgb, var(--c) 16%, transparent); }
+  .s.edge { stroke-dasharray: 1 6; stroke-linecap: round; }
+  .c { fill: none; stroke: var(--c); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+  .on .s { stroke-width: 3; }
+  .on .c { stroke-width: 4; }
+  .on.full .s { fill: color-mix(in srgb, var(--c) 26%, transparent); }
+  .s.thin, .on .s.thin, .full .s.thin { fill: none; }
   .arrow { fill: var(--c); stroke: #000; stroke-opacity: 0.5; stroke-width: 1; cursor: pointer; }
   .h { fill: #fff; stroke: var(--c); stroke-width: 2; cursor: grab; }
   .h.mid { fill: var(--c); stroke: #fff; stroke-width: 1.5; opacity: 0.75; }
@@ -66,10 +70,11 @@ export class Draw extends Base {
       { name: 'max', type: 'number', description: 'The most shapes there can be. Once reached, nothing new is drawn.' },
       { name: 'aspect', type: 'number', description: 'Width divided by height that rectangles keep, in pixels of the picture: 1 for a square, 1.778 for 16:9.' },
       { name: 'direction', type: 'boolean', description: 'New lines get a direction: an arrow across the line that a press turns around. For counting what crosses.' },
+      { name: 'filled', type: 'boolean', description: 'Rectangles and polygons are filled faintly in their colour. Without it only their edges are drawn, so the picture inside stays clear. A shape with `fill: true` or `fill: false` decides for itself.' },
       { name: 'label', type: 'string', default: 'Shapes on the picture', description: 'The accessible name.' },
     ],
     properties: [
-      { name: 'value', type: 'Shape[]', description: 'The shapes. { id, type: "point", x, y } | { id, type: "line", points: [[x, y], [x, y]], dir?: 1 | -1 | 0 } | { id, type: "rect", x, y, w, h } | { id, type: "polygon", points: [[x, y], ...] }. Each may carry `label` and `color`. All numbers are fractions of the picture.' },
+      { name: 'value', type: 'Shape[]', description: 'The shapes. { id, type: "point", x, y } | { id, type: "line", points: [[x, y], [x, y]], dir?: 1 | -1 | 0 } | { id, type: "rect", x, y, w, h } | { id, type: "polygon", points: [[x, y], ...] }. Each may carry `label`, `color` and `fill` (true or false: filled faintly or not, whatever the element says). All numbers are fractions of the picture.' },
       { name: 'selected', type: 'string | null', description: 'The id of the selected shape.' },
       { name: 'canUndo', type: 'boolean', readonly: true, description: 'Whether there is a step to take back.' },
       { name: 'canRedo', type: 'boolean', readonly: true, description: 'Whether a step that was taken back can be done again.' },
@@ -86,12 +91,12 @@ export class Draw extends Base {
     ],
     slots: [],
     parts: [],
-    states: ['empty with a tool', 'with every kind of shape', 'one selected', 'drawing a polygon', 'read only', 'with labels and colours'],
+    states: ['empty with a tool', 'with every kind of shape', 'one selected', 'drawing a polygon', 'read only', 'with labels and colours', 'filled'],
     keyboard: 'Tab reaches each shape, then the corners of the selected one. Arrow keys move a shape or a corner (with Shift in larger steps). Delete removes it. D turns the direction of a line. Enter ends a polygon, Escape gives up drawing or deselects. Ctrl+Z takes back, Ctrl+Y does again.',
     example: '<ak-live><ak-draw slot="overlay" tool="polygon" max="4"></ak-draw></ak-live>',
   };
 
-  static observedAttributes = ['tool', 'readonly', 'max', 'aspect', 'direction', 'label'];
+  static observedAttributes = ['tool', 'readonly', 'max', 'aspect', 'direction', 'label', 'filled'];
 
   #svg = null;
   #shapes = [];
@@ -413,7 +418,13 @@ export class Draw extends Base {
       const pts = corners(s);
       let body = '';
       if (s.type === 'point') body = `<circle class="hit" cx="${s.x * W}" cy="${s.y * H}" r="12"/><circle class="dot" cx="${s.x * W}" cy="${s.y * H}" r="7"/>`;
-      else if (s.type === 'rect') body = `<rect class="s" x="${s.x * W}" y="${s.y * H}" width="${s.w * W}" height="${s.h * H}" rx="2"/>`;
+      else if (s.type === 'rect') {
+        // A rectangle is its four corners, drawn solid, with dotted edges between them.
+        const [x, y, w, h] = [s.x * W, s.y * H, s.w * W, s.h * H];
+        const c = Math.max(3, Math.min(14, 0.3 * Math.min(w, h)));
+        const mark = `M${x},${y + c}V${y}H${x + c}M${x + w - c},${y}H${x + w}V${y + c}M${x + w},${y + h - c}V${y + h}H${x + w - c}M${x + c},${y + h}H${x}V${y + h - c}`;
+        body = `<rect class="s edge" x="${x}" y="${y}" width="${w}" height="${h}"/><path class="c" d="${mark}"/>`;
+      }
       else if (s.type === 'polygon') body = `<polygon class="s" points="${pts.map(px).join(' ')}"/>`;
       else {
         body = `<line class="hit" x1="${pts[0][0] * W}" y1="${pts[0][1] * H}" x2="${pts[1][0] * W}" y2="${pts[1][1] * H}"/><line class="s thin" x1="${pts[0][0] * W}" y1="${pts[0][1] * H}" x2="${pts[1][0] * W}" y2="${pts[1][1] * H}"/>`;
@@ -438,7 +449,7 @@ export class Draw extends Base {
       }
       const top = pts.reduce((a, b) => (b[1] < a[1] ? b : a));
       const label = s.label ? `<text x="${top[0] * W + 6}" y="${Math.max(14, top[1] * H - 8)}">${esc(s.label)}</text>` : '';
-      parts.push(`<g data-id="${esc(s.id)}" data-key="g:${esc(s.id)}" class="${on ? 'on' : ''}"${off ? '' : ` tabindex="0" role="button" aria-label="${esc(name)}${on ? ', selected' : ''}"`}>${body}${label}</g>`);
+      parts.push(`<g data-id="${esc(s.id)}" data-key="g:${esc(s.id)}" class="${[on ? 'on' : '', (s.fill ?? this.hasAttribute('filled')) ? 'full' : ''].filter(Boolean).join(' ')}"${off ? '' : ` tabindex="0" role="button" aria-label="${esc(name)}${on ? ', selected' : ''}"`}>${body}${label}</g>`);
       if (on && s.type !== 'point') {
         if (s.type === 'polygon') pts.forEach((p, i) => { const q = pts[(i + 1) % pts.length]; parts.push(`<circle class="h mid" data-id="${esc(s.id)}" data-h="${i}" data-mid="1" cx="${((p[0] + q[0]) / 2) * W}" cy="${((p[1] + q[1]) / 2) * H}" r="4.5"/>`); });
         pts.forEach((p, i) => parts.push(`<circle class="h" data-id="${esc(s.id)}" data-h="${i}" data-key="h:${esc(s.id)}:${i}" tabindex="0" role="button" aria-label="Corner ${i + 1} of ${esc(name)}" cx="${p[0] * W}" cy="${p[1] * H}" r="6.5"/>`));

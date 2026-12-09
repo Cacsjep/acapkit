@@ -2257,6 +2257,11 @@
           "description": "New lines get a direction: an arrow across the line that a press turns around. For counting what crosses."
         },
         {
+          "name": "filled",
+          "type": "boolean",
+          "description": "Rectangles and polygons are filled faintly in their colour. Without it only their edges are drawn, so the picture inside stays clear. A shape with `fill: true` or `fill: false` decides for itself."
+        },
+        {
           "name": "label",
           "type": "string",
           "default": "Shapes on the picture",
@@ -2267,7 +2272,7 @@
         {
           "name": "value",
           "type": "Shape[]",
-          "description": "The shapes. { id, type: \"point\", x, y } | { id, type: \"line\", points: [[x, y], [x, y]], dir?: 1 | -1 | 0 } | { id, type: \"rect\", x, y, w, h } | { id, type: \"polygon\", points: [[x, y], ...] }. Each may carry `label` and `color`. All numbers are fractions of the picture."
+          "description": "The shapes. { id, type: \"point\", x, y } | { id, type: \"line\", points: [[x, y], [x, y]], dir?: 1 | -1 | 0 } | { id, type: \"rect\", x, y, w, h } | { id, type: \"polygon\", points: [[x, y], ...] }. Each may carry `label`, `color` and `fill` (true or false: filled faintly or not, whatever the element says). All numbers are fractions of the picture."
         },
         {
           "name": "selected",
@@ -2325,7 +2330,8 @@
         "one selected",
         "drawing a polygon",
         "read only",
-        "with labels and colours"
+        "with labels and colours",
+        "filled"
       ],
       "keyboard": "Tab reaches each shape, then the corners of the selected one. Arrow keys move a shape or a corner (with Shift in larger steps). Delete removes it. D turns the direction of a line. Enter ends a polygon, Escape gives up drawing or deselects. Ctrl+Z takes back, Ctrl+Y does again.",
       "example": "<ak-live><ak-draw slot=\"overlay\" tool=\"polygon\" max=\"4\"></ak-draw></ak-live>"
