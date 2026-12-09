@@ -533,7 +533,7 @@ Level: viewer. Crate: none.
 <ak-live><ak-draw slot="overlay" tool="polygon" max="4"></ak-draw></ak-live>
 ```
 
-Attributes: tool ("" | "point" | "line" | "rect" | "polygon"), readonly (boolean), max (number), aspect (number), direction (boolean), label (string).
+Attributes: tool ("" | "point" | "line" | "rect" | "polygon"), readonly (boolean), max (number), aspect (number), direction (boolean), filled (boolean), label (string).
 Properties: value, selected, canUndo, canRedo.
 Methods: undo(), redo(), remove(id), clear().
 Events: change, select.

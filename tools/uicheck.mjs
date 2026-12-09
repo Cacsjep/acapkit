@@ -551,6 +551,8 @@ ${complaints}`); }
     console.log('Draw');
     await ev(`location.hash = '#ak-draw'`);
     await until(`document.querySelectorAll('ak-draw').length === 3 && document.querySelector('ak-live').state === 'playing' && document.getElementById('shown').value.length === 4`, 'the draw page');
+    check(await ev(`(() => { const r = document.getElementById('shown').shadowRoot; const g = r.querySelector('g:has(rect)'); const p = r.querySelector('g:has(polygon)'); return !!g.querySelector('rect.s.edge') && g.querySelector('path.c').getAttribute('d').split('M').length === 5 && getComputedStyle(g.querySelector('rect')).strokeDasharray !== 'none' && !g.classList.contains('full') && p.classList.contains('full'); })()`), 'a rectangle is solid corners with dotted edges and no fill, and a shape can ask to be filled');
+    check(await ev(`(() => { const d = document.getElementById('shown'); const g = () => d.shadowRoot.querySelector('g:has(rect)'); d.setAttribute('filled', ''); const all = g().classList.contains('full'); d.removeAttribute('filled'); return all && !g().classList.contains('full'); })()`), 'the attribute filled fills every shape that does not decide for itself');
     const D = `document.getElementById('draw')`;
     // A place on the picture, given as fractions of it.
     const onPic = async (x, y) => ev(`(() => { const d = ${D}; d.scrollIntoView({ block: 'center' }); const r = d.getBoundingClientRect(); return { x: r.left + r.width * ${x}, y: r.top + r.height * ${y} }; })()`);
