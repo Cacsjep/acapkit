@@ -13,7 +13,7 @@ ui/components/   camera components with a shadow root
 ui/fake/         fake data: every component, every state
 ui/kit.js        registers everything
 crates/          Rust crates: dl, glib, json, sys, http (routes with user levels), assets, data,
-                 vapix, event, param, storage, vdo, axo, cairo, gl, datahub, larod
+                 vapix, event, param, storage, vdo, axo, cairo, gl, datahub, larod, jpeg
 examples/events/ the model app: acap.json, Cargo.toml, build.rs, src/main.rs, page/
 examples/hub/    the Device Data Hub on a camera (needs AXIS OS 12.11)
 reference/       what is known about the platform; compatibility.md says what each part needs

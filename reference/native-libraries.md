@@ -1176,6 +1176,29 @@ Constants (caps.rs:22-27): `CL_PLATFORM_VERSION 0x0901`, `CL_PLATFORM_NAME 0x090
 written into a caller buffer with the length returned through the last argument. Nothing is
 computed with OpenCL in any project.
 
+## 13a. libturbojpeg.so.0 (libjpeg-turbo)
+
+Used by `acapkit-jpeg`. None of the three projects this reference was read from uses it; what
+follows was looked up for the kit in December 2026.
+
+- The ACAP Native SDK 12.11.0 (sysroot `aarch64`) holds `usr/include/turbojpeg.h`, `jpeglib.h`,
+  `usr/lib/pkgconfig/libturbojpeg.pc` (version 3.1.3) and the cmake files, which name
+  `libturbojpeg.so.0.4.0` and `libjpeg.so.62.4.0`. The library files themselves are not in the
+  sysroot. Linking against it is therefore not possible, and nothing says the library is part
+  of what an app may count on.
+- Measured on AXIS P3265-V, AXIS OS 12.11.147: `dlopen` of `libturbojpeg.so.0` and of
+  `libjpeg.so.62` succeeds from an app; `libjpeg.so.8` and `libjpeg.so` do not exist.
+- The same SDK holds Axis's own JPEG library, `libaxjpeg.so.1` (`axjpeg/axenc.h`,
+  `axjpeg/axdec.h`, pkg-config version 0.1.5, copyright 2026): an encoder that takes RGB, BGR,
+  ARGB, YUV 4:2:0, NV12, gray and RGB565 from memory or a DMA buffer, with a crop and a
+  quality, and a decoder. It opens on the same device. The kit has no crate for it; it is
+  newer than libjpeg-turbo on devices, and from which AXIS OS it exists was not looked up.
+- `acapkit-jpeg` uses the TurboJPEG functions that exist since libjpeg-turbo 1.4 and are still
+  exported by 3.x: `tjInitCompress`, `tjInitDecompress`, `tjDestroy`, `tjCompress2`,
+  `tjDecompressHeader3`, `tjDecompress2`, `tjFree`, `tjGetErrorStr`. Sizes of a file are
+  `unsigned long`. `tjCompress2` with a null buffer pointer makes the memory itself; it is
+  given back with `tjFree`. A handle belongs to no thread but must not be used by two at once.
+
 ## 14. Briefly: data hub client and curl (microapp only)
 
 ### libdevice-data-hub-client-c.so.0

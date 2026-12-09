@@ -107,6 +107,13 @@ needs a port of its own: change it there when another app has the same.
   any), the routes with `acapkit_data::file_routes(app, Level::Viewer, Level::Admin, files)`, and `<ak-files
   src="../api/admin/files">` on the page. `files.path(name)` is where a file lies;
   `files.on_change(..)` tells when the user changed something.
+- A JPEG file from pixels, or pixels from one: `acapkit-jpeg` (the camera's libjpeg-turbo).
+  `let mut jpeg = Jpeg::open()?;` once, then `jpeg.encode(&Picture::rgb(&pixels, width, height), 80)?`
+  gives the file's bytes. `.pitch(bytes)` when a row is longer than its pixels, `.fine()` for
+  text and thin lines (colour for every pixel), `Picture::gray(..)` for one byte a pixel, such
+  as the luma plane of a camera picture. `jpeg.decode(&file, most_pixels)?` reads one. Axis
+  does not list the library for apps: when `open` fails, go on without and put the reason
+  into `info`. Cut and scale a camera picture with `Larod::convert` first, never in Rust.
 - Files on the SD card: `acapkit-storage`. `let card = Storage::watch(SD_CARD);` once, then
   `card.folder()` whenever the folder is needed: it is the app's folder on the card, or a sentence
   that says why there is none ("No SD card"). Never keep the path. For the user's files there:
