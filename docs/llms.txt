@@ -499,9 +499,9 @@ Level: viewer. Crate: none.
 ```
 
 Attributes: channel (number), resolution (string), codec ("h264" | "h265"), profile (string), fps (number), resolutions (string), codecs (string), path ("auto" | "worker" | "mse" | "mjpeg"), paused (boolean), fit ("contain" | "cover"), fill (boolean), hide (string), no-controls (boolean), bar ("over" | "below"), wheel-zoom (boolean), label (string), socket (string), demo ("playing" | "connecting" | "closed" | "denied" | "unsupported").
-Properties: state, source, stats, figures, size, error.
+Properties: state, source, stats, showsFigures, figures, size, error.
 Methods: play(), stop(), setSource({ channel, resolution, codec, profile, fps }), snapshot(), zoom(factor, x, y), fullscreen(on).
-Events: statechange, sourcechange, stats, resize, snapshot, error.
+Events: statechange, sourcechange, stats, figureschange, resize, snapshot, error.
 Route: WS /rtsp-over-websocket answers The camera's own stream endpoint, with the browser's login. Not a route of the app.
 Route: GET /axis-cgi/mjpg/video.cgi answers The camera's own MJPEG stream, used when the first way cannot work.
 

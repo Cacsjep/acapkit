@@ -1962,6 +1962,12 @@
           "description": "The figures of the last second."
         },
         {
+          "name": "showsFigures",
+          "type": "boolean",
+          "readonly": true,
+          "description": "Whether the box of figures is open."
+        },
+        {
           "name": "figures",
           "type": "{ label, value, unit? }[]",
           "description": "Figures of the app, shown in the box of figures above those of the stream, a line between them: what the app does with the picture, such as how many pictures a second it works on. Set the whole list again when a value changed."
@@ -2021,6 +2027,11 @@
           "name": "stats",
           "detail": "object",
           "description": "Once a second while it plays: the figures of that second."
+        },
+        {
+          "name": "figureschange",
+          "detail": "boolean",
+          "description": "The user opened or closed the box of figures; the detail says whether it is open now. For an app that shows more on the picture while the figures are asked for."
         },
         {
           "name": "resize",
