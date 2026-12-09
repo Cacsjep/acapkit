@@ -74,7 +74,9 @@
   /* Strips, pockets and discs: the design's three steps, the same cut as a notch but inside a
      surface. A row is a strip of its own. What can be changed or pressed sits in a pocket: the
      surface's colour cut into the strip's end, rounded where it meets the strip. In the pocket
-     lies the control, or a disc with an icon. A value that is only read is plain text on the strip. */
+     lies the control, or a disc with an icon. A value that is only read is plain text on the strip.
+     A strip grows with its text, a pocket does not: it keeps the height and the corner of one
+     line and lies at the strip's top edge, and the text runs on below it. */
   .cap { margin: 22px 0 8px 14px; font-size: 13px; font-weight: 500; color: var(--sec); }
   .cap:first-child { margin-top: 0; }
   .caprow { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 22px 0 8px 14px; }
@@ -84,6 +86,8 @@
   .row { position: relative; min-height: var(--row); box-sizing: border-box; padding: 0 16px; display: flex; align-items: center; gap: 12px; border-radius: var(--r); overflow: hidden; background: var(--label); color: var(--sec); }
   /* A label is quieter than a value. A title, a value, and a label with a line under it carry the contrast. */
   .row .grow { flex: 1; min-width: 0; padding-block: 7px; }
+  /* A label with a line under it starts on the line of the pocket: its first line is centred in one row's height. */
+  .row .grow:has(> .sub) { align-self: flex-start; padding-top: calc((var(--row) - 1.3em) / 2); }
   .row .title, .row .val, .row b, .row .grow:has(> .sub) { color: var(--text); }
   .row .title { display: block; font-weight: 600; }
   .row .sub { display: block; font-size: 12px; font-weight: 400; color: var(--sec); margin-top: 1px; }
@@ -92,7 +96,7 @@
   button.row, a.row { width: 100%; text-align: left; background: var(--strip); color: var(--text); text-decoration: none; cursor: pointer; }
   button.row:hover:not(:disabled), a.row:hover { background: var(--strip-hover); }
   /* The pocket at the end of a strip, and the cuts at its two ends for a disc. */
-  .pocket, .cut { flex: none; align-self: stretch; display: flex; align-items: center; gap: 5px; padding: 0 5px; background: var(--panel); }
+  .pocket, .cut { flex: none; align-self: flex-start; height: var(--row); box-sizing: border-box; display: flex; align-items: center; gap: 5px; padding: 0 5px; background: var(--panel); }
   .pocket, .cut.end { border-radius: calc(var(--row) / 2) 0 0 calc(var(--row) / 2); }
   .cut.start { border-radius: 0 calc(var(--row) / 2) calc(var(--row) / 2) 0; }
   .pocket.fill { flex: 0 1 58%; min-width: 0; }
@@ -106,7 +110,7 @@
   .round:active:not(:disabled) { transform: scale(0.92); }
   .caprow > .round { background: var(--group); }
   /* A button at the end of a strip lies in a pocket too. The pocket is drawn around it. */
-  .row > .pill:last-child { height: calc(var(--row) - 10px); min-width: calc(var(--row) - 10px); margin-right: 5px; border-radius: calc(var(--row) / 2); background: var(--field); font-size: 14px; box-shadow: 0 0 0 5px var(--panel), 32px 0 0 5px var(--panel); }
+  .row > .pill:last-child { align-self: flex-start; height: calc(var(--row) - 10px); min-width: calc(var(--row) - 10px); margin: 5px 5px 5px 0; border-radius: calc(var(--row) / 2); background: var(--field); font-size: 14px; box-shadow: 0 0 0 5px var(--panel), 32px 0 0 5px var(--panel); }
   .row > .pill.primary:last-child { background: var(--fill); }
   .row > .pill.danger:last-child { background: var(--danger); }
   .row:has(> .pill:last-child) { padding-right: 0; }
@@ -130,7 +134,7 @@
   .badge.arc-top { padding: 0 10px; border-left-color: transparent; border-top-color: var(--tone); }
   .badge.arc-bottom { padding: 0 10px; border-left-color: transparent; border-bottom-color: var(--tone); }
   /* At the end of a strip the badge lies in a pocket: the shadow is the pocket, cut into the strip. */
-  .row > .badge:last-child { --under: var(--panel); --pocket: calc((var(--row) - var(--ctl-xs)) / 2); flex: none; margin-right: var(--pocket); box-shadow: 0 0 0 var(--pocket) var(--panel), 32px 0 0 var(--pocket) var(--panel); }
+  .row > .badge:last-child { --under: var(--panel); --pocket: calc((var(--row) - var(--ctl-xs)) / 2); flex: none; align-self: flex-start; margin: var(--pocket) var(--pocket) var(--pocket) 0; box-shadow: 0 0 0 var(--pocket) var(--panel), 32px 0 0 var(--pocket) var(--panel); }
   .pocket > .badge { --under: var(--panel); }
   .row:has(> .badge:last-child) { padding-right: 0; }
 
