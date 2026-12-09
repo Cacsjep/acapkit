@@ -190,7 +190,9 @@
   .ak-pmark { display: inline-flex; width: 18px; height: 18px; flex: none; align-items: center; justify-content: center; color: var(--green); }
   .ak-pmark svg { width: 18px; height: 18px; animation: ak-pin var(--t2) var(--ease-spring); }
   .ak-pmark ak-spinner { width: 16px; height: 16px; }
+  /* A change that was refused: the sentence in red where the hint was, and a red ring around the field. */
   ak-params .row[data-state='refused'] .sub { color: var(--red); }
+  ak-params .row[data-state='refused'] > :last-child .ak-fb, ak-params .row[data-state='refused'] > :last-child .ak-fb:focus-within { box-shadow: inset 0 0 0 2px var(--red); }
   @keyframes ak-pin { from { transform: scale(0.4); opacity: 0; } }
   ak-status { display: flex; }
   ak-status .val { flex: none; }

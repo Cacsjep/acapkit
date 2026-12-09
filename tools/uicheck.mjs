@@ -656,6 +656,12 @@ ${complaints}`); }
     await click(`${PA(2)}.querySelector('[data-key=sound] ak-switch')`);
     await until(`${PA(2)}.querySelector('[data-key=sound]').dataset.state === 'refused'`, 'refused');
     check(await ev(`(() => { const r = ${PA(2)}.querySelector('[data-key=sound]'); const s = r.querySelector('.sub'); return s.textContent.includes('No space left on device') && s.getAttribute('role') === 'alert' && window.__pe.length === 1 && ${PA(2)}.values.sound === false; })()`), 'a change that cannot be kept says why, as an alert, and the kept values stay');
+    await click(`${PA(2)}.querySelector('[data-key=gain] ak-number input')`);
+    await key('ArrowUp');
+    await until(`${PA(2)}.querySelector('[data-key=gain]').dataset.state === 'refused'`, 'the number refused');
+    // The ring fades in: wait for its colour.
+    await until(`(() => { const r = ${PA(2)}.querySelector('[data-key=gain]'); return getComputedStyle(r.querySelector('.ak-fb')).boxShadow.startsWith(getComputedStyle(r.querySelector('.sub')).color); })()`, 'the red ring');
+    check(await ev(`(() => { const r = ${PA(2)}.querySelector('[data-key=gain]'); const red = getComputedStyle(r.querySelector('.sub')).color; return getComputedStyle(r.querySelector('.ak-fb')).boxShadow.startsWith(red) && r.querySelector('input').hasAttribute('aria-invalid') && !${PA(0)}.querySelector('[data-key=gain] input').hasAttribute('aria-invalid'); })()`), 'the field of a refused change gets a red ring and is marked as invalid');
     check(await ev(`[...${PA(3)}.querySelectorAll('ak-field, ak-number, ak-select, ak-switch')].every((c) => c.hasAttribute('disabled'))`), 'read only disables every control');
     check(await ev(`${PA(4)}.innerText.includes('The camera did not answer') && (() => { const x = ${PA(5)}; x.reload(); return x.getAttribute('aria-busy') === 'true'; })() && ${PA(6)}.innerText.includes('no settings')`), 'failed, reading and empty are designed');
     // Camera parameters: read-only values are text on the strip, a secret is never shown.
