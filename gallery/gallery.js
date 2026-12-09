@@ -142,7 +142,7 @@ const demos = {
   'ak-params': [
     { title: 'Settings of every kind', note: 'Change something: it is saved at once. Gain goes onto quarters, as the app keeps it.', html: '<ak-params class="grow" id="params" src="fake/settings"></ak-params>' },
     { title: 'Camera parameters', note: 'The same form over the parameters of the camera (acapkit-param): the app\'s own, a secret that is never sent back, and parameters of the device that are only shown. A value that is only read is plain text on the strip.', html: '<ak-params class="grow" src="fake/settings-camera"></ak-params>' },
-    { title: 'A change that cannot be kept', note: 'The sentence comes from the app and stands where the hint was.', html: '<ak-params class="grow" src="fake/settings-refuse"></ak-params>' },
+    { title: 'A change that cannot be kept', note: 'The sentence comes from the app and stands where the hint was, and the field gets a red ring.', html: '<ak-params class="grow" src="fake/settings-refuse"></ak-params>' },
     { title: 'Read only', html: '<ak-params class="grow" src="fake/settings-denied" readonly></ak-params>' },
     { title: 'Reading failed', html: '<ak-params class="grow" src="fake/settings-error"></ak-params>' },
     { title: 'Reading takes long', html: '<ak-params class="grow" src="fake/settings-slow"></ak-params>' },
@@ -223,6 +223,7 @@ function designPage() {
       <div class="row"><span class="grow">Days</span><ak-number label="Days" value="7" min="1" max="365"></ak-number></div>
       <div class="row"><span class="grow">Marker</span><ak-color label="Marker" value="#ffcc00"></ak-color></div>
       <div class="row"><span class="grow"><span class="title">Record sound</span><span class="sub">A label with a line under it carries the contrast</span></span><ak-switch label="Record sound" checked></ak-switch></div>
+      <div class="row" id="tallrow"><span class="grow"><span class="title">Keep for</span><span class="sub">A strip grows with a longer hint, the pocket does not: it keeps the height and the corner of one line at the strip's top edge, and the hint runs on below it.</span></span><ak-number label="Keep for" value="30" min="1" max="3650" unit="days"></ak-number></div>
       <div class="row"><span class="grow">Restart the stream</span><button class="pill small" type="button">Restart</button></div>
     </div>
     <p class="hint">A hint under a group says what the rows cannot.</p>

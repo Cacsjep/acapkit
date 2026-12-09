@@ -193,6 +193,7 @@ needs a port of its own: change it there when another app has the same.
   strip with a pocket: a list is `.group` with `.row`s, each row starts with
   `<span class="grow">` (the label, or `.title` over `.sub`) and ends with the control. A kit
   control, a `.pill` or an `<ak-seg>` as the last child of a row gets its pocket by itself;
+  a row grows with a long `.sub`, its pocket stays one line high at the row's top;
   several controls go in `<span class="pocket">`; a value that is only read is
   `<span class="val">`. A row that is pressed as a whole is `<button class="row">` with
   `<span class="cut start"><span class="go">icon</span></span>` and the same with `cut end`.
