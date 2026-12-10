@@ -12,6 +12,11 @@ let run = 0; // counts starts, so that what belongs to an earlier one is ignored
 let demo = null;
 let figures = null;
 let report = null;
+// A filter of the app: a module whose draw() puts each picture on the canvas in its own way.
+let filter = null;
+let filterSettings = null;
+let filterRun = 0; // counts changes of the filter, so that a module that loads late is not taken
+let scene = null; // where the test picture is drawn first when a filter is set
 
 const say = (message) => postMessage(message);
 
@@ -25,8 +30,51 @@ function draw(frame) {
     canvas.height = frame.displayHeight;
     say({ size: { width: canvas.width, height: canvas.height } });
   }
-  paint.drawImage(frame, 0, 0);
+  show(frame);
   frame.close();
+}
+
+/** Puts a picture on the canvas: through the app's filter when there is one, else as it is. */
+function show(picture) {
+  if (filter) {
+    try {
+      filter(picture, paint, filterSettings, { width: canvas.width, height: canvas.height });
+      return;
+    } catch (e) {
+      // A filter that fails must not take the picture away: say so once and go on without it.
+      filter = null;
+      say({ filter: { on: false, error: `The filter failed: ${String(e.message || e)}` } });
+    }
+  }
+  paint.drawImage(picture, 0, 0);
+}
+
+/** Loads the app's filter, or takes it away when there is no address. */
+async function setFilter({ url, settings }) {
+  const mine = ++filterRun;
+  filterSettings = settings ?? null;
+  // What the last filter left on the canvas's pen must not colour the next pictures.
+  if (paint) {
+    paint.setTransform(1, 0, 0, 1, 0, 0);
+    paint.globalCompositeOperation = 'source-over';
+    paint.globalAlpha = 1;
+    paint.filter = 'none';
+  }
+  if (!url) {
+    filter = null;
+    return say({ filter: { on: false, error: '' } });
+  }
+  try {
+    const module = await import(url);
+    if (mine !== filterRun) return;
+    if (typeof module.draw !== 'function') throw new Error('it has no function draw(frame, paint, settings, size)');
+    filter = module.draw;
+    say({ filter: { on: true, error: '' } });
+  } catch (e) {
+    if (mine !== filterRun) return;
+    filter = null;
+    say({ filter: { on: false, error: `The filter could not be loaded: ${String(e.message || e)}` } });
+  }
 }
 
 /** Once a second: what happened in that second. */
@@ -161,25 +209,29 @@ function startDemo({ width = 1280, height = 720, fps = 25, codec = 'H264' }) {
   const step = () => {
     if (mine !== run) return;
     const t = (performance.now() - began) / 1000;
-    const g = paint.createLinearGradient(0, 0, width, height);
+    // With a filter the test picture is made beside the canvas and handed to the filter like a decoded picture.
+    if (filter && (!scene || scene.canvas.width !== width || scene.canvas.height !== height)) scene = new OffscreenCanvas(width, height).getContext('2d', { alpha: false });
+    const to = filter ? scene : paint;
+    const g = to.createLinearGradient(0, 0, width, height);
     g.addColorStop(0, '#16324a');
     g.addColorStop(1, '#0b1a12');
-    paint.fillStyle = g;
-    paint.fillRect(0, 0, width, height);
-    paint.strokeStyle = 'rgba(255, 255, 255, 0.08)';
-    paint.lineWidth = 2;
-    for (let x = 0; x <= width; x += width / 8) { paint.beginPath(); paint.moveTo(x, 0); paint.lineTo(x, height); paint.stroke(); }
-    for (let y = 0; y <= height; y += height / 4.5) { paint.beginPath(); paint.moveTo(0, y); paint.lineTo(width, y); paint.stroke(); }
+    to.fillStyle = g;
+    to.fillRect(0, 0, width, height);
+    to.strokeStyle = 'rgba(255, 255, 255, 0.08)';
+    to.lineWidth = 2;
+    for (let x = 0; x <= width; x += width / 8) { to.beginPath(); to.moveTo(x, 0); to.lineTo(x, height); to.stroke(); }
+    for (let y = 0; y <= height; y += height / 4.5) { to.beginPath(); to.moveTo(0, y); to.lineTo(width, y); to.stroke(); }
     // Something that moves, so that a standing picture is noticed.
     const x = width / 2 + Math.cos(t) * width * 0.3;
     const y = height / 2 + Math.sin(t * 1.3) * height * 0.25;
-    paint.fillStyle = '#ffcc33';
-    paint.beginPath();
-    paint.arc(x, y, height / 18, 0, Math.PI * 2);
-    paint.fill();
-    paint.fillStyle = 'rgba(255, 255, 255, 0.9)';
-    paint.font = `${Math.round(height / 22)}px monospace`;
-    paint.fillText(`Test picture  ${width} x ${height}  ${codec}  ${String(n).padStart(5, '0')}`, height / 20, height - height / 20);
+    to.fillStyle = '#ffcc33';
+    to.beginPath();
+    to.arc(x, y, height / 18, 0, Math.PI * 2);
+    to.fill();
+    to.fillStyle = 'rgba(255, 255, 255, 0.9)';
+    to.font = `${Math.round(height / 22)}px monospace`;
+    to.fillText(`Test picture  ${width} x ${height}  ${codec}  ${String(n).padStart(5, '0')}`, height / 20, height - height / 20);
+    if (to !== paint) show(scene.canvas);
     n++;
     figures.frames++;
     figures.decoded++;
@@ -201,6 +253,8 @@ onmessage = async (e) => {
   if (m.do === 'start') start(m);
   else if (m.do === 'demo') startDemo(m);
   else if (m.do === 'stop') { stop(); say({ state: 'stopped' }); }
+  else if (m.do === 'filter') setFilter(m);
+  else if (m.do === 'filterSettings') filterSettings = m.settings ?? null;
   else if (m.do === 'snapshot') {
     try {
       say({ snapshot: await canvas.convertToBlob({ type: 'image/jpeg', quality: 0.92 }), id: m.id });
