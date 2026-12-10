@@ -295,7 +295,9 @@ export async function deploy(dirArg, args) {
   console.log('Stopping the old version:', ask(cam, `${base}/control.cgi?action=stop&package=${c.name}`));
   console.log(`Installing ${eaps[0]}`);
   // Installing can take minutes; cutting it short leaves no app at all.
-  const answer = ask(cam, `${base}/upload.cgi`, ['-F', `packfil=@${join(dir, 'build', eaps[0])}`], 600);
+  // Over a slow line HTTP/2 broke (curl error 92), probably because the device refuses the first try,
+  // which has no login yet, while the file is on its way. With HTTP/1.1 curl asks before it sends.
+  const answer = ask(cam, `${base}/upload.cgi`, ['--http1.1', '-F', `packfil=@${join(dir, 'build', eaps[0])}`], 600);
   console.log(answer);
   if (!/^OK/.test(answer)) {
     // The numbers of upload.cgi, as Axis documents them.
