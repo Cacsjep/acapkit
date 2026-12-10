@@ -293,7 +293,7 @@ ${complaints}`); }
 
     console.log('Elements');
     await ev(`location.hash = '#elements'`);
-    await until(`document.querySelectorAll('.element').length === 26 && document.querySelector('ak-seg.ak-ready')`, 'the elements page');
+    await until(`document.querySelectorAll('.element').length === 27 && document.querySelector('ak-seg.ak-ready')`, 'the elements page');
     const Q = (sel) => `document.querySelector(${JSON.stringify(sel)})`;
     const A = (sel) => `[...document.querySelectorAll(${JSON.stringify(sel)})]`;
     const E = (tag) => `#el-${tag}`;
@@ -934,6 +934,86 @@ ${complaints}`); }
       check(await ev(`${S(1)}.value === 62 && ${bar(1)}.getAttribute('aria-orientation') === 'horizontal' && Math.abs(${S(1)}.firstElementChild.getBoundingClientRect().height / ${S(1)}.getBoundingClientRect().height - 0.62) < 0.03 && ${S(2)}.value === 50 && ${bar(2)}.tabIndex === -1`), 'one above the other it moves up and down; a disabled one does not move');
       await ev(`document.getElementById('el-ak-meter').scrollIntoView()`);
       await shot('meter-tiles-table');
+    }
+
+    console.log('Chart');
+    {
+      const C = (id) => `document.getElementById('c-${id}')`;
+      const R = (id) => `${C(id)}.shadowRoot`;
+      await until(`document.querySelectorAll('#el-ak-chart ak-chart').length === 9 && ${C('many')}.data.x.length === 2016 && ${R('stack')}.querySelectorAll('.key').length === 4`, 'the charts');
+      await ev(`${C('one')}.scrollIntoView({ block: 'start' })`);
+      await new Promise((r) => setTimeout(r, 150));
+      const sumOf = (id, n, a, b) => `${C(id)}.data.series[${n}].values.slice(${a}, ${b} + 1).reduce((x, y) => x + (y ?? 0), 0)`;
+      const keyText = (id, n) => `${R(id)}.querySelectorAll('.key')[${n}].querySelector('b')?.textContent`;
+      check(await ev(`[0, 1, 2, 3].every((n) => ${keyText('stack', '${n}').replace("'${n}'", 'n')} === ${sumOf('stack', '${n}', 0, 95).replace("'${n}'", 'n')}.toLocaleString('en-GB'))`.replaceAll('${n}', 'n')), 'the legend carries each series\' sum');
+      // The colours of the bars, read from the canvas: a row of pixels low in the plot of the chart with two series side by side.
+      const hues = await ev(`(() => { const c = ${R('side')}.querySelector('.plot canvas'); const g = c.getContext('2d'); const y = c.height - Math.round(40 * devicePixelRatio); const d = g.getImageData(0, y, c.width, 1).data; const seen = []; for (let i = 0; i < d.length; i += 4) { const hex = '#' + [d[i], d[i + 1], d[i + 2]].map((v) => v.toString(16).padStart(2, '0')).join(''); if (d[i + 3] > 250 && (hex === '#338ced' || hex === '#e76624') && seen.at(-1) !== hex) seen.push(hex); } return seen.join(' '); })()`);
+      check(hues === '#338ced #e76624 #338ced #e76624 #338ced #e76624 #338ced #e76624', 'side by side: at each of four places a bar of each series, in the series\' colours (' + hues + ')');
+      // The tooltip under the pointer, and by the keyboard.
+      const over = async (id, share) => { const p = await ev(`(() => { const r = ${R(id)}.querySelector('.plot canvas').getBoundingClientRect(); return { x: r.left + r.width * ${share}, y: r.top + r.height / 2 }; })()`); await send('Input.dispatchMouseEvent', { type: 'mouseMoved', ...p }); return p; };
+      await ev(`${C('stack')}.scrollIntoView({ block: 'center' })`);
+      await over('stack', 0.5);
+      await until(`!${R('stack')}.querySelector('.tip').hidden`, 'the tooltip');
+      check(await ev(`(() => { const t = ${R('stack')}.querySelector('.tip'); const rows = [...t.querySelectorAll('.ln:not(.sum) b')].map((b) => Number(b.textContent.replace(/,/g, ''))); const total = Number(t.querySelector('.sum b').textContent.replace(/,/g, '')); const at = t.querySelector('.at').textContent; const i = ${C('stack')}.data.x.findIndex((x) => new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: 'UTC' }).format(new Date(x)) === at); return i > 40 && i < 56 && rows.length === 4 && rows.every((v, n) => v === ${C('stack')}.data.series[n].values[i]) && total === rows.reduce((a, b) => a + b, 0); })()`), 'the tooltip names the time in the chart\'s time zone, each series\' figure at that place and their total');
+      const p = await over('stack', 0.5);
+      await send('Input.dispatchMouseEvent', { type: 'mousePressed', ...p, button: 'left', clickCount: 1 });
+      await send('Input.dispatchMouseEvent', { type: 'mouseReleased', ...p, button: 'left', clickCount: 1 });
+      check(await ev(`/^pick: \\{"index":\\d+,"x":\\d+\\}$/.test(document.getElementById('c-stack-out').textContent)`), 'a press on a place tells the page which');
+      await ev(`${R('stack')}.querySelector('.plot canvas').focus()`);
+      await key('Home');
+      await key('ArrowRight');
+      check(await ev(`(() => { const r = ${R('stack')}; const d = ${C('stack')}.data; return r.querySelector('.tip .at').textContent === '9 Dec 2026, 00:15' && r.querySelector('.said').textContent.startsWith('9 Dec 2026, 00:15: Human ' + d.series[0].values[1] + ', Car ' + d.series[1].values[1]); })()`), 'the arrow keys walk from place to place, and each is said for a reader');
+      await key('Escape');
+      check(await ev(`${R('stack')}.querySelector('.tip').hidden`), 'Escape hides the tooltip');
+      // The legend switches a series off; the others keep their colours.
+      const before = await ev(`[...${R('stack')}.querySelectorAll('.key')].map((i) => i.style.getPropertyValue('--c')).join(' ')`);
+      await click(`${R('stack')}.querySelectorAll('.key')[1]`);
+      check(await ev(`(() => { const r = ${R('stack')}; return r.querySelectorAll('.key')[1].getAttribute('aria-pressed') === 'false' && JSON.stringify(${C('stack')}.hidden) === '["car"]' && document.getElementById('c-stack-out').textContent === 'serieschange: ["car"]' && [...r.querySelectorAll('.key')].map((i) => i.style.getPropertyValue('--c')).join(' ') === ${JSON.stringify(before)}; })()`) && before.split(' ').length === 4 && new Set(before.split(' ')).size === 4, 'a press on a legend entry switches the series off, tells the page, and the others keep their colours (' + before + ')');
+      await click(`${R('stack')}.querySelectorAll('.key')[1]`);
+      // The slider.
+      check(await ev(`(() => { const r = ${R('stack')}; const w = r.querySelector('.win').getBoundingClientRect(); const z = r.querySelector('.zoom').getBoundingClientRect(); return !r.querySelector('.zoom').hidden && Math.abs(w.width - z.width) < 1 && ${C('stack')}.range === null && ${R('one')}.querySelector('.zoom').hidden; })()`), 'with zoom a slider stands under the chart, its window over all of it');
+      await ev(`${R('stack')}.querySelector('.grip.a').focus()`);
+      for (let i = 0; i < 4; i++) await key('ArrowRight');
+      await ev(`${R('stack')}.querySelector('.grip.b').focus()`);
+      for (let i = 0; i < 3; i++) await key('ArrowLeft');
+      check(await ev(`JSON.stringify(${C('stack')}.range) === '[4,92]' && document.getElementById('c-stack-out').textContent === 'rangechange: {"from":4,"to":92,"all":false}' && ${keyText('stack', 0)} === ${sumOf('stack', 0, 4, 92)}.toLocaleString('en-GB') && ${R('stack')}.querySelector('.grip.a').getAttribute('aria-valuenow') === '4'`), 'the arrow keys on the slider\'s ends change the part that is seen; the legend sums that part');
+      const zp = await ev(`(() => { ${C('stack')}.range = [20, 43]; const w = ${R('stack')}.querySelector('.win').getBoundingClientRect(); const z = ${R('stack')}.querySelector('.zoom').getBoundingClientRect(); return { x: w.left + w.width / 2, y: w.top + w.height / 2, slot: z.width / 96 }; })()`);
+      await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: zp.x, y: zp.y });
+      await send('Input.dispatchMouseEvent', { type: 'mousePressed', x: zp.x, y: zp.y, button: 'left', clickCount: 1 });
+      await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: zp.x + zp.slot * 5, y: zp.y, button: 'left', buttons: 1 });
+      await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: zp.x + zp.slot * 10, y: zp.y, button: 'left', buttons: 1 });
+      await send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: zp.x + zp.slot * 10, y: zp.y, button: 'left', clickCount: 1 });
+      check(await ev(`JSON.stringify(${C('stack')}.range) === '[30,53]'`), 'dragging the window moves the part and keeps its length: ' + (await ev(`JSON.stringify(${C('stack')}.range)`)));
+      await shot('chart-zoomed');
+      check(await ev(`(() => { const c = ${C('stack')}; const d = c.data; c.data = d; const kept = JSON.stringify(c.range) === '[30,53]'; c.range = [-5, 500]; const all = c.range === null; c.range = [30, 53]; c.reset(); return kept && all && c.range === null; })()`), 'new figures for the same places keep the part; a part over everything is all; reset() shows all');
+      // Another span over this one.
+      await ev(`${C('compare')}.scrollIntoView({ block: 'center' })`);
+      await over('compare', 0.5);
+      await until(`!${R('compare')}.querySelector('.tip').hidden`, 'the tooltip of the compared chart');
+      check(await ev(`(() => { const r = ${R('compare')}; const keys = r.querySelectorAll('.key'); const at = [...r.querySelectorAll('.tip .at')].map((e) => e.textContent); return keys.length === 2 && keys[1].classList.contains('still') && !!keys[1].querySelector('i.dash') && keys[1].querySelector('b').textContent.endsWith(' objects') && at.length === 2 && at[0].startsWith('9 Dec 2026') && at[1].startsWith('8 Dec 2026') && at[0].slice(-5) === at[1].slice(-5) && !!r.querySelector('.tip i.dash'); })()`), 'a compared span has a dashed legend entry with its sum, and the tooltip names both times and figures');
+      // Lines: means in the legend, with a unit and one digit.
+      check(await ev(`(() => { const v = ${C('line')}.data.series[0].values.filter((x) => x !== null); const mean = v.reduce((a, b) => a + b, 0) / v.length; return ${keyText('line', 0)} === mean.toFixed(1) + ' km/h'; })()`), 'total="mean" with unit and decimals: the legend carries the mean of the figures there are');
+      // Many places, and how long drawing them takes.
+      const took = await ev(`(() => { const c = ${C('many')}; const t = performance.now(); for (let i = 0; i < 10; i++) c.setAttribute('label', 'Run ' + i); return Math.round((performance.now() - t) / 10 * 10) / 10; })()`);
+      console.log(`  note 2016 bars are drawn in ${took} ms`);
+      check(took < 60 && await ev(`${keyText('many', 0)}.endsWith(' obj')`), 'two thousand bars are drawn in a blink, and format writes the figures');
+      check(await ev(`(() => { const l = ${R('loading')}.querySelector('.note'); const e = ${R('empty')}.querySelector('.note'); return !l.hidden && l.textContent === 'Reading' && !e.hidden && e.textContent === 'No objects in this time' && ${R('stack')}.querySelector('.note').hidden; })()`), 'being read and nothing to show are said in the chart');
+      await click(Q('[data-chart-png]'));
+      await until(`document.getElementById('c-png').naturalWidth > 0`, 'the picture of the chart');
+      check(await ev(`(() => { const i = document.getElementById('c-png'); return Number(i.dataset.bytes) > 8000 && i.naturalWidth === 2 * ${C('stack')}.clientWidth && i.naturalHeight > 2 * ${R('stack')}.querySelector('.plot').clientHeight; })()`), 'png() gives the chart at twice its size with a title above and the legend below');
+      await ev(`document.getElementById('el-ak-chart').scrollIntoView()`);
+      await shot('chart');
+      await ev(`${C('line')}.scrollIntoView({ block: 'start' })`);
+      await shot('chart-lines');
+      await ev(`${C('many')}.scrollIntoView({ block: 'start' })`);
+      await shot('chart-many');
+      await ev(`${C('compare')}.scrollIntoView({ block: 'center' })`);
+      await over('compare', 0.4);
+      await shot('chart-compare');
+      await ev(`document.documentElement.setAttribute('data-theme', 'light'); ${C('stack')}.scrollIntoView({ block: 'start' })`);
+      await new Promise((r) => setTimeout(r, 200));
+      await shot('chart-light');
+      await ev(`document.documentElement.removeAttribute('data-theme')`);
     }
 
     console.log('Files on a storage');

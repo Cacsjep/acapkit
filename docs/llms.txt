@@ -413,6 +413,21 @@ Properties: value.
 Methods: .
 Events: input, change.
 
+### <ak-chart>
+
+Figures over time or over names, as bars or lines: one or several series in one scale, stacked or not, with a legend that carries each series' total, a tooltip, an average line, a mark on the peak, a slider that zooms into a part, a second series on a time axis of its own for comparing two spans, and a picture to save. Drawn on a canvas: thousands of bars are fine.
+
+Level: viewer. Crate: none.
+
+```html
+<ak-chart time stacked zoom unit="objects"></ak-chart>
+```
+
+Attributes: type ("bar" | "line"), stacked (boolean), time (boolean), time-zone (string), unit (string), decimals (number), total ("sum" | "mean" | "none"), average (boolean), peak (boolean), zoom (boolean), no-legend (boolean), loading (boolean), empty-text (string), label (string).
+Properties: data, compare, range, hidden, format.
+Methods: png({ title, width, height, scale }), reset().
+Events: rangechange, serieschange, pick.
+
 ### <ak-empty>
 
 Fills the place of a list or a view that has nothing to show: nothing there yet, being read, failed, or not allowed. Never leave such a place blank.
