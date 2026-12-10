@@ -165,12 +165,12 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
     else if (cmd === 'testusers') await (await import('./users.mjs')).testusers(arg, process.argv.slice(4));
     else if (cmd === 'levels') await (await import('./users.mjs')).levels(arg, process.argv.slice(4));
     else if (cmd === 'camask') await (await import('./users.mjs')).camask(arg, process.argv.slice(4));
-    else if (cmd === 'page') await (await import('./app.mjs')).page(arg, process.argv[4]);
+    else if (cmd === 'page') await (await import('./app.mjs')).page(arg, process.argv.slice(4));
     else if (cmd === 'build') await (await import('./app.mjs')).build(arg, process.argv.slice(4));
     else if (cmd === 'deploy') await (await import('./app.mjs')).deploy(arg, process.argv.slice(4));
     else if (cmd === 'logs') await (await import('./app.mjs')).logs(arg, process.argv.slice(4));
     else if (cmd === 'fetch') await (await import('./app.mjs')).fetchPath(arg, process.argv[4], process.argv.slice(5));
-    else { console.log('Use: node tools/acap.mjs doctor | gallery | docs | check | uicheck | pages | check <app> | page <app> [port] | new <folder> --name <app> --vendor <who> --vendor-id <id> | build <app> | deploy <app> | camcheck <app> | logs <app> | fetch <app> <path> | camask <app> </camera path> | site <app>'); process.exit(cmd ? 1 : 0); }
+    else { console.log('Use: node tools/acap.mjs doctor | gallery | docs | check | uicheck | pages | check <app> | page <app> [port] [--backend http://127.0.0.1:<port>] | new <folder> --name <app> --vendor <who> --vendor-id <id> | build <app> | deploy <app> | camcheck <app> | logs <app> | fetch <app> <path> | camask <app> </camera path> | site <app>'); process.exit(cmd ? 1 : 0); }
   } catch (e) {
     console.error(e.message || e);
     process.exit(1);

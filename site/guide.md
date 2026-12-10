@@ -156,6 +156,7 @@ The first run builds the container image, which takes a while. After that it run
 ```
 node acapkit/tools/acap.mjs deploy . --env camera.env      install and start
 node acapkit/tools/acap.mjs page .                         the page on this machine, answered by setFake(): every state before a camera is involved
+node acapkit/tools/acap.mjs page . --backend http://127.0.0.1:<port>   the page on the app itself, started on this machine with cargo run -- --addr 127.0.0.1:<port>
 node acapkit/tools/acap.mjs check .                        the pages: nothing inline, nothing from another host
 node acapkit/tools/acap.mjs camcheck . --env camera.env    open the page on the camera in a headless browser (it only reads)
 node acapkit/tools/acap.mjs logs . --env camera.env        the app's lines in the camera's log

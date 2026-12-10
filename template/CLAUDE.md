@@ -51,6 +51,7 @@ node acapkit/tools/acap.mjs build .                        pages, tests, cross-b
                                                            package for 32-bit ARM devices too (--arch armv7hf: only once)
 node acapkit/tools/acap.mjs deploy . --env camera.env      install and start on the camera
 node acapkit/tools/acap.mjs page .                         the page on this machine at /local/__NAME__/ui/, without the app: answer it with setFake()
+node acapkit/tools/acap.mjs page . --backend http://127.0.0.1:__PORT__   the same page on the app started with the line above: the real page on the real app, without a camera
 node acapkit/tools/acap.mjs check .                        the pages: nothing inline, nothing from another host, no bare fetch
 node acapkit/tools/acap.mjs camcheck . --env camera.env    the page on the camera in a headless browser; it only reads
                                                            (--write also sends a file to <ak-files> and removes it)

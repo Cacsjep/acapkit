@@ -117,6 +117,8 @@ node tools/acap.mjs check       scan for outside addresses, inline scripts, em d
 node tools/acap.mjs check <app> the same for an app made with the kit (its page/ and sources), and no bare fetch
 node tools/acap.mjs page <app>  an app's page on http://localhost:5181/local/<app>/ui/ with the kit beside it, without the app:
                                 the page answers itself with setFake(), which is how its states are built before a camera is involved
+node tools/acap.mjs page <app> --backend http://127.0.0.1:<port>   the same page on the app itself, started on this machine with
+                                "cargo run -- --addr 127.0.0.1:<port>": what the page asks under api/ goes to the app
 node tools/acap.mjs uicheck     drive the gallery in a headless browser
 cargo test --workspace          the crates' tests, on this machine
 node tools/acap.mjs build examples/events                      pages, tests, cross-build, package (.eap); also examples/hub
