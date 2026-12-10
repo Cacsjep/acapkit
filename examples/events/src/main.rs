@@ -23,6 +23,7 @@
 //!   POST api/op/demo/mark      shows (on=true) or hides the demo mark in the middle of the video
 //!   POST api/op/demo/log       writes one line to the camera's log: level=info, warn or error
 //!   GET  api/view/demo/bytes   three bytes with a header of the app's own beside them
+//!   GET  api/view/demo/rows    count= lines of text, written piece by piece
 //!   GET  api/view/card         how the SD card stands
 //!   GET  api/admin/card        the user's files on the SD card, as api/admin/files
 //!   GET  api/admin/files       the user's files, for <ak-files>; PUT, POST and DELETE change them
@@ -177,6 +178,15 @@ fn main() {
         })
         .get(Level::Viewer, "demo/bytes", "Answers three bytes with a header of the app's own (X-Akevents-Progress), to see that it reaches the page.", |_, _| {
             Answer::Full(Response::new(200, "application/octet-stream", vec![1u8, 2, 3]).header("X-Akevents-Progress", "20/42"))
+        })
+        .get(Level::Viewer, "demo/rows", "Answers count= lines of text (2 million at most), written piece by piece and never held in memory as a whole.", |r, _| {
+            let count: u64 = r.param("count").and_then(|c| c.parse().ok()).unwrap_or(1000).min(2_000_000);
+            acapkit_http::pieces("text/plain; charset=utf-8", move |out| {
+                for row in 0..count {
+                    writeln!(out, "row {row} of {count}")?;
+                }
+                Ok(())
+            })
         })
         .post(Level::Operator, "demo/log", "Writes one line to the camera's log with a level (level=info, warn or error), to see it in the log.", |r, _| {
             match r.param("level").as_deref() {

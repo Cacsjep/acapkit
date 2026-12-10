@@ -328,6 +328,7 @@ mod tests {
             Answer::Full(r) => (r.status, String::from_utf8_lossy(&r.body).into_owned()),
             Answer::Stream(_) => (200, "stream".into()),
             Answer::File(_) => (200, "file".into()),
+            Answer::Pieces(..) => (200, "pieces".into()),
         }
     }
 
