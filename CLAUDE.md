@@ -183,7 +183,8 @@ add it to `template/`, not to one project. Words in the template written as `__N
 - `node tools/acap.mjs camask <app> "/axis-cgi/..." --as viewer --lines 12 --env <camera.env>` asks a
   path of the camera itself as one account: the way to find out what each level may read. Keep
   `--lines` small, some answers are long. `--post`, `--put` and `--delete` send those methods;
-  `--head` shows the headers of the answer before its body;
+  `--head` shows the headers of the answer before its body, `--seconds 2` gives the request up
+  after that long (60 without it);
   `--data '{..}'` or `--data-file <file>` sends JSON with it (an app's own path works too:
   `/local/<app>/api/admin/..`). In Git Bash
   a path that starts with `/` is rewritten: set `MSYS_NO_PATHCONV=1` and give `--env` as `G:/...`.

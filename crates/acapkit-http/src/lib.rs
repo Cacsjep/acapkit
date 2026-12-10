@@ -4,6 +4,10 @@
 //! localhost, with a handful of routes, so every connection is one request on its own thread
 //! and is closed afterwards. Writing it by hand keeps the binary small and lets the live stream
 //! (Server-Sent Events) flush every line.
+//!
+//! Only so many requests are answered at once ([`MOST_CONNECTIONS`], or `App::connections`): one
+//! more is told at once that the app is busy (503), so a burst of requests cannot take the
+//! camera's memory with a thread each.
 
 mod app;
 pub mod pages;
@@ -11,6 +15,7 @@ pub use app::{document, error, ok, App, Handler, Level, Pages};
 
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -235,18 +240,76 @@ fn write_pieces(stream: &mut impl Write, head: &Response, old: bool, run: Pieces
     body.finish()
 }
 
+/// How many requests are answered at once unless the app says otherwise. Each is a thread; a page
+/// holds one for every stream of events it listens to, and a few for what it reads.
+pub const MOST_CONNECTIONS: usize = 64;
+
+/// Listens on `addr` and answers every request with `handler`, [`MOST_CONNECTIONS`] at once.
 pub fn serve<H>(addr: &str, handler: H) -> std::io::Result<()>
 where
     H: Fn(Request) -> Answer + Send + Sync + 'static,
 {
-    let listener = TcpListener::bind(addr)?;
+    serve_at_most(addr, MOST_CONNECTIONS, handler)
+}
+
+/// Like [`serve`], with at most `most` requests answered at once. One more is answered with 503
+/// and a sentence right away, without a thread of its own, so that a burst of requests cannot
+/// take the device's memory.
+pub fn serve_at_most<H>(addr: &str, most: usize, handler: H) -> std::io::Result<()>
+where
+    H: Fn(Request) -> Answer + Send + Sync + 'static,
+{
+    serve_on(TcpListener::bind(addr)?, most, handler)
+}
+
+/// Counts one request that is being answered, until it is dropped.
+struct Counted(Arc<AtomicUsize>);
+
+impl Drop for Counted {
+    fn drop(&mut self) {
+        self.0.fetch_sub(1, Ordering::SeqCst);
+    }
+}
+
+fn serve_on<H>(listener: TcpListener, most: usize, handler: H) -> std::io::Result<()>
+where
+    H: Fn(Request) -> Answer + Send + Sync + 'static,
+{
     let handler = Arc::new(handler);
+    let running = Arc::new(AtomicUsize::new(0));
+    // The requests that are one too many are told so by one thread, a few waiting at most; what
+    // does not fit there is closed without an answer.
+    let (busy, told) = std::sync::mpsc::sync_channel::<TcpStream>(16);
+    std::thread::Builder::new().name("http-busy".into()).spawn(move || {
+        for stream in told {
+            tell_busy(stream);
+        }
+    })?;
     for stream in listener.incoming() {
         let Ok(stream) = stream else { continue };
+        if running.fetch_add(1, Ordering::SeqCst) >= most.max(1) {
+            running.fetch_sub(1, Ordering::SeqCst);
+            let _ = busy.try_send(stream);
+            continue;
+        }
+        let counted = Counted(running.clone());
         let handler = handler.clone();
-        let _ = std::thread::Builder::new().name("http".into()).spawn(move || connection(stream, &*handler));
+        // When no thread can be made, the closure is dropped and with it the count and the connection.
+        let _ = std::thread::Builder::new().name("http".into()).spawn(move || {
+            let _counted = counted;
+            connection(stream, &*handler)
+        });
     }
     Ok(())
+}
+
+/// Answers a request that is one too many. The request is read first (for a second at most):
+/// an answer before the sender is done reaches a browser behind the camera's proxy as 502.
+fn tell_busy(mut stream: TcpStream) {
+    let _ = stream.set_read_timeout(Some(Duration::from_secs(1)));
+    let _ = stream.set_write_timeout(Some(Duration::from_secs(1)));
+    let _ = read(&stream);
+    let _ = write(&mut stream, &Response::json(503, "{\"error\":\"The app is busy with other requests. Try again in a moment.\"}"));
 }
 
 fn connection(mut stream: TcpStream, handler: &dyn Fn(Request) -> Answer) {
@@ -537,6 +600,62 @@ mod tests {
         let (head, rest) = split(&out);
         assert!(!head.contains("Transfer-Encoding"), "{head}");
         assert_eq!(rest, b"plain text");
+    }
+
+    /// Sends one GET and gives the whole answer back as text.
+    fn get(addr: std::net::SocketAddr, path: &str) -> String {
+        let mut client = TcpStream::connect(addr).unwrap();
+        client.write_all(format!("GET {path} HTTP/1.1\r\nHost: x\r\n\r\n").as_bytes()).unwrap();
+        let mut answer = String::new();
+        let _ = client.read_to_string(&mut answer);
+        answer
+    }
+
+    #[test]
+    fn one_request_too_many_is_told_that_the_app_is_busy() {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let addr = listener.local_addr().unwrap();
+        let (release, held) = std::sync::mpsc::channel::<()>();
+        let held = std::sync::Mutex::new(held);
+        let (entered, arrived) = std::sync::mpsc::channel::<()>();
+        let entered = std::sync::Mutex::new(entered);
+        std::thread::spawn(move || {
+            serve_on(listener, 2, move |request| {
+                if request.path == "/hold" {
+                    entered.lock().unwrap().send(()).unwrap();
+                    let _ = held.lock().unwrap().recv();
+                }
+                Answer::Full(Response::text(200, "done"))
+            })
+        });
+        let first = std::thread::spawn(move || get(addr, "/hold"));
+        let second = std::thread::spawn(move || get(addr, "/hold"));
+        // Both are inside their handlers now (the second waits for the first to let go of the receiver, which is as good).
+        arrived.recv().unwrap();
+        while crate::tests::waiting(addr) < 2 {
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        let third = get(addr, "/quick");
+        assert!(third.starts_with("HTTP/1.1 503 Service Unavailable"), "{third}");
+        assert!(third.ends_with("{\"error\":\"The app is busy with other requests. Try again in a moment.\"}"), "{third}");
+        release.send(()).unwrap();
+        release.send(()).unwrap();
+        assert!(first.join().unwrap().ends_with("done") && second.join().unwrap().ends_with("done"));
+        // The two places are free again.
+        let mut after = String::new();
+        for _ in 0..200 {
+            after = get(addr, "/quick");
+            if after.starts_with("HTTP/1.1 200") {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        assert!(after.ends_with("done"), "{after}");
+    }
+
+    /// How many requests the server at `addr` is answering, seen from outside: a quick request is refused when both places are taken.
+    fn waiting(addr: std::net::SocketAddr) -> usize {
+        if get(addr, "/quick").starts_with("HTTP/1.1 503") { 2 } else { 0 }
     }
 
     #[test]
