@@ -3,7 +3,8 @@
 
 /**
  * Shows `panel` beside `anchor` and keeps it there. Returns a function that hides it.
- * - `side`: "bottom" (default) or "top"; it flips when there is no room.
+ * - `side`: "bottom" (default), "top", "right" or "left"; it flips when there is no room.
+ *   Beside (right, left) it is centred on the anchor's height.
  * - `align`: "start" (default), "center" or "end".
  * - `match`: the panel is at least as wide as the anchor.
  * - `onClose(reason)`: called when it closes by itself: "outside" (a press elsewhere) or "escape".
@@ -22,6 +23,18 @@ export function openPopup(panel, anchor, { side = 'bottom', align = 'start', mat
     const a = anchor.getBoundingClientRect();
     if (match) panel.style.minWidth = `${Math.round(a.width)}px`;
     const p = panel.getBoundingClientRect();
+    if (side === 'right' || side === 'left') {
+      const roomX = { left: a.left, right: innerWidth - a.right };
+      const fits = (s) => roomX[s] >= p.width + gap + 8;
+      const other = side === 'right' ? 'left' : 'right';
+      const at = fits(side) || !fits(other) ? side : other;
+      const x = at === 'right' ? a.right + gap : a.left - gap - p.width;
+      const y = a.top + (a.height - p.height) / 2;
+      panel.style.left = `${Math.round(Math.max(8, Math.min(x, innerWidth - p.width - 8)))}px`;
+      panel.style.top = `${Math.round(Math.max(8, Math.min(y, innerHeight - p.height - 8)))}px`;
+      panel.dataset.side = at;
+      return;
+    }
     const room = { top: a.top, bottom: innerHeight - a.bottom };
     const where = side === 'bottom' ? (room.bottom < p.height + gap + 8 && room.top > room.bottom ? 'top' : 'bottom') : room.top < p.height + gap + 8 && room.bottom > room.top ? 'bottom' : 'top';
     let left = align === 'end' ? a.right - p.width : align === 'center' ? a.left + (a.width - p.width) / 2 : a.left;

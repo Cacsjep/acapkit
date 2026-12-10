@@ -464,6 +464,13 @@ ${complaints}`); }
     await until(`document.querySelector('.ak-tip:popover-open')?.textContent === 'Settings of this view'`, 'the tooltip with the keyboard');
     check(true, 'a tooltip also appears with the keyboard focus');
     await key('Escape');
+    await ev(`${tipped}.setAttribute('data-tip-side', 'right')`);
+    await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: at.x, y: at.y });
+    await until(`document.querySelector('.ak-tip:popover-open')?.textContent === 'Read the list again'`, 'the tooltip beside');
+    check(await ev(`(() => { const t = document.querySelector('.ak-tip').getBoundingClientRect(), e = ${tipped}.getBoundingClientRect(); return t.left >= e.right && Math.abs(t.top + t.height / 2 - (e.top + e.height / 2)) < 2; })()`), 'data-tip-side puts a tooltip beside its element, on its middle');
+    await ev(`${tipped}.removeAttribute('data-tip-side')`);
+    await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 5, y: 300 });
+    await until(`!document.querySelector('.ak-tip:popover-open')`, 'the tooltip leaving again');
 
     check(await ev(`${A(`${E('ak-icon')} ak-icon svg path`)}.every((x) => x.getAttribute('d').length > 10) && ${A(`${E('ak-icon')} ak-icon`)}.length > 20`), 'every icon has a picture');
     check(await ev(`${Q(`${E('ak-progress')} ak-progress`)}.getAttribute('aria-valuenow') === '40' && ${Q(`${E('ak-progress')} ak-progress i`)}.style.width === '40%' && !${A(`${E('ak-progress')} ak-progress`)}[2].hasAttribute('aria-valuenow') && ${Q(`${E('ak-spinner')} ak-spinner`)}.getAttribute('role') === 'status'`), 'progress and spinner say their state to screen readers');

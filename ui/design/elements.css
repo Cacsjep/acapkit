@@ -89,6 +89,8 @@
   .ak-pop { position: fixed; inset: auto; margin: 0; border: 0; box-sizing: border-box; color: var(--text); }
   .ak-pop:popover-open { animation: ak-pop var(--t1) var(--ease-out); transform-origin: top center; }
   .ak-pop[data-side='top']:popover-open { transform-origin: bottom center; }
+  .ak-pop[data-side='right']:popover-open { transform-origin: left center; }
+  .ak-pop[data-side='left']:popover-open { transform-origin: right center; }
   .ak-list { padding: 4px; border-radius: var(--r); background: var(--surface); box-shadow: var(--shadow); overflow-y: auto; min-width: 140px; max-width: min(420px, calc(100vw - 16px)); }
   .ak-opt { min-height: var(--ctl-s); box-sizing: border-box; padding: 4px 12px; border-radius: 10px; display: flex; align-items: center; gap: 10px; cursor: pointer; }
   .ak-opt > i { display: none; }
