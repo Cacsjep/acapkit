@@ -189,6 +189,8 @@ needs a port of its own: change it there when another app has the same.
   on the live view so the controls do not cover the drawing.
   A look for the video alone (blurred, grey, darker) is CSS on its part:
   `ak-live::part(picture) { filter: blur(6px); }`; what lies in the overlay keeps its own look.
+  A canvas the page draws itself (lines, a heat map) goes into `slot="surface"`, which is not
+  zoomed with the picture: draw the part `size.view` names in screen pixels, again on `resize`.
 - A page: plain HTML, CSS and modules in `page/`. Paths are relative: `../api/view/...`.
 - Every control comes from the kit. Read `acapkit/docs/llms.txt` first: it lists each tag with an
   example (`<ak-switch>`, `<ak-select>`, `<ak-field>`, `<ak-number>`, `<ak-slider>`, `<ak-seg>`,

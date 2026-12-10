@@ -1974,9 +1974,9 @@
         },
         {
           "name": "size",
-          "type": "{ width, height, x, y, w, h, zoom }",
+          "type": "{ width, height, x, y, w, h, zoom, view }",
           "readonly": true,
-          "description": "The picture's size in its own pixels, and where it lies in the element in CSS pixels."
+          "description": "The picture's size in its own pixels (width, height), where it lies in the element in CSS pixels (x, y, w, h; larger than the element when zoomed), the zoom, and `view`: the part of the picture that is seen, { x, y, w, h } as fractions of the picture ({ 0, 0, 1, 1 } is all of it)."
         },
         {
           "name": "error",
@@ -2035,8 +2035,8 @@
         },
         {
           "name": "resize",
-          "detail": "{ width, height, x, y, w, h, zoom }",
-          "description": "The picture got another size or lies elsewhere in the element: a new resolution, a resized element, zoom."
+          "detail": "{ width, height, x, y, w, h, zoom, view }",
+          "description": "The picture got another size or lies elsewhere in the element: a new resolution, a resized element, zoom, a zoomed picture that was moved. The detail is `size`. A zoom set by a button or by zoom() glides to its place; the event comes once, at the start, with where the picture will lie."
         },
         {
           "name": "snapshot",
@@ -2053,6 +2053,10 @@
         {
           "name": "overlay",
           "description": "A layer that lies exactly over the picture, also when it has bars or is zoomed. For <ak-draw> or an app's own marks."
+        },
+        {
+          "name": "surface",
+          "description": "A layer over the whole frame that is not zoomed with the picture. For what an app draws itself in pixels of the screen, such as a canvas with lines or a heat map: zoomed with the picture (the slot \"overlay\") it would be drawn enlarged and soft. Draw the part of the picture that `size.view` names, and again on every `resize`. That part fills the layer when the picture fills the frame; where the picture has bars it lies from (max(0, x), max(0, y)) of `size`, `view.w * w` wide and `view.h * h` high. The layer takes no presses, so the picture is still moved and zoomed; give an element in it `pointer-events: auto` when it must take them."
         },
         {
           "name": "controls",
@@ -2090,7 +2094,8 @@
         "zoomed",
         "with an overlay",
         "without controls",
-        "a look for the picture alone"
+        "a look for the picture alone",
+        "with a layer that is not zoomed"
       ],
       "keyboard": "Tab reaches the picture and each control. On the picture: Space plays or stops, F full screen, S figures, + and - zoom, 0 shows all, arrow keys move a zoomed picture.",
       "example": "<ak-live resolutions=\"camera\" codecs=\"camera\"></ak-live>"

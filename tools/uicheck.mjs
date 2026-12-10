@@ -488,7 +488,7 @@ ${complaints}`); }
 
     console.log('Live view');
     await ev(`location.hash = '#ak-live'`);
-    await until(`document.querySelectorAll('ak-live').length === 10`, 'the live page');
+    await until(`document.querySelectorAll('ak-live').length === 11`, 'the live page');
     const L = (i) => `document.querySelectorAll('ak-live')[${i}]`;
     const LS = (i, sel) => `${L(i)}.shadowRoot.querySelector(${JSON.stringify(sel)})`;
     await until(`${L(0)}.state === 'playing' && ${L(0)}.size.width === 1280`, 'the test picture');
@@ -552,6 +552,17 @@ ${complaints}`); }
     await key('Escape');
     await until(`${L(9)}.state === 'playing'`, 'the veiled picture');
     check(await ev(`(() => { const r = ${L(9)}.shadowRoot; const shot = r.querySelector('[part=picture]'); return !!shot.querySelector('canvas, img, video') && !shot.contains(r.querySelector('slot[name=overlay]')) && getComputedStyle(shot).filter.includes('blur') && getComputedStyle(r.querySelector('.over')).filter === 'none' && getComputedStyle(${L(0)}.shadowRoot.querySelector('[part=picture]')).filter === 'none'; })()`), 'the part "picture" takes a look of its own and the overlay keeps its own');
+    // The slot "surface": over the frame, never zoomed, and `size.view` says which part of the picture it covers.
+    await until(`${L(10)}.state === 'playing' && !!${L(10)}.querySelector('canvas').dataset.at`, 'the layer that is not zoomed');
+    const surf = `(() => { const l = ${L(10)}; const f = l.shadowRoot.querySelector('.frame').getBoundingClientRect(); const c = l.querySelector('canvas').getBoundingClientRect(); const m = l.querySelector('.mark').getBoundingClientRect(); const [x, y] = l.querySelector('canvas').dataset.at.split(',').map(Number); return { same: Math.abs(c.width - f.width) < 1 && Math.abs(c.height - f.height) < 1 && Math.abs(c.left - f.left) < 1, off: Math.hypot(c.left + x - (m.left + m.width / 2), c.top + y - (m.top + m.height / 2)), mark: m.width, view: l.size.view }; })()`;
+    const flat = await ev(surf);
+    check(flat.same && flat.off < 1.5 && flat.view.x === 0 && flat.view.y === 0 && flat.view.w === 1 && flat.view.h === 1, 'the layer covers the frame, its cross lies on the middle of the mark, and the whole picture is seen');
+    await ev(`${L(10)}.zoom(4, 0.41, 0.45)`);
+    await until(`(() => { const s = ${surf}; return Math.abs(s.mark - ${flat.mark} * 4) < 2 && s.off < 1.5; })()`, 'the zoomed picture under the layer');
+    const deep = await ev(surf);
+    check(deep.same && Math.abs(deep.view.w - 0.25) < 0.001 && Math.abs(deep.view.h - 0.25) < 0.001 && deep.view.x > 0 && deep.view.x + deep.view.w <= 1.0001, 'zoomed four times the layer keeps its size, a quarter of the picture is seen, and the cross is still on the middle of the mark');
+    check(await ev(`getComputedStyle(${L(10)}.shadowRoot.querySelector('.surf')).pointerEvents === 'none'`), 'the layer takes no presses, so the picture below is still moved');
+    await ev(`${L(10)}.zoom(1)`);
 
     console.log('Draw');
     await ev(`location.hash = '#ak-draw'`);
