@@ -102,6 +102,7 @@ const demos = {
     { title: 'A question, and a button pressed twice', note: 'confirmDialog() asks with a dialog; data-confirm asks on the button itself.', html: '<button class="pill" data-ask>Restart the app</button><button class="pill" data-confirm="Really delete?" data-said="Deleted">Delete the recording</button>' },
     { title: 'Toasts', note: 'toast(text, { kind, action }). They leave by themselves; a failure stays longer.', html: '<button class="pill" data-toast="">Saved</button><button class="pill" data-toast="ok">With a dot</button><button class="pill" data-toast="bad">A failure</button><button class="pill" data-toast="undo">With undo</button>' },
     { title: 'Tooltips', note: 'data-tip on anything. Shown under the pointer after a moment, and with the keyboard focus at once.', html: `<button class="pill icon" aria-label="Refresh" data-tip="Read the list again">${icon('refresh')}</button><button class="pill icon" aria-label="Settings" data-tip="Settings of this view">${icon('cog')}</button>` },
+    { title: 'A wide one', note: 'For a chart or a table: as wide as the page, up to 1400 pixels.', html: '<button class="pill" data-open="widedlg" aria-pressed="true">Figures</button><ak-dialog id="widedlg" wide label="Figures of the week"><p>A chart or a table goes here.</p><button slot="foot" class="pill" data-close>Close</button></ak-dialog>' },
   ],
   'ak-icon': [
     { title: 'Every name', html: iconNames.map((n) => `<span class="ico" data-tip="${n}" tabindex="0"><ak-icon name="${n}"></ak-icon></span>`).join('') },

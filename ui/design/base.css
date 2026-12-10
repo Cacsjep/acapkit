@@ -64,7 +64,7 @@
   .pill.primary { background: var(--fill); color: var(--on-fill); }
   .pill.primary:hover:not(:disabled) { background: var(--fill-hover); }
   .pill.danger, .pill.danger:hover:not(:disabled) { background: var(--danger); color: var(--on-danger); }
-  .pill[aria-pressed='true'] { background: var(--on-bg); color: var(--on-fg); }
+  .pill[aria-pressed='true'], .pill[aria-pressed='true']:hover:not(:disabled) { background: var(--on-bg); color: var(--on-fg); }
   .pill.small { height: var(--ctl-s); min-width: var(--ctl-s); padding: 0 calc(var(--ctl-pad) - 4px); border-radius: calc(var(--ctl-s) / 2); font-size: 14px; }
   .pill.small.icon { padding: 0; width: var(--ctl-s); }
   .pill.tiny { height: var(--ctl-xs); min-width: var(--ctl-xs); padding: 0 12px; border-radius: calc(var(--ctl-xs) / 2); gap: 6px; font-size: 12px; }

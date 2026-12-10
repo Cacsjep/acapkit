@@ -1136,13 +1136,19 @@
           "name": "fixed",
           "type": "boolean",
           "description": "It closes only by its own buttons: no close button, not by Escape, not by a press beside it."
+        },
+        {
+          "name": "wide",
+          "type": "boolean",
+          "description": "It takes the width of the page, up to 1400 pixels, instead of 480. For a chart or a table."
         }
       ],
       "states": [
         "closed",
         "open",
         "with buttons",
-        "fixed"
+        "fixed",
+        "wide"
       ],
       "keyboard": "Tab stays inside while it is open. Escape closes it, unless it is fixed.",
       "example": "<ak-dialog label=\"Rename\"><ak-field label=\"Name\"></ak-field><button slot=\"foot\" class=\"pill\" data-close>Cancel</button><button slot=\"foot\" class=\"pill primary\" data-close=\"save\">Save</button></ak-dialog>"

@@ -303,7 +303,7 @@ Level: viewer. Crate: none.
 <ak-dialog label="Rename"><ak-field label="Name"></ak-field><button slot="foot" class="pill" data-close>Cancel</button><button slot="foot" class="pill primary" data-close="save">Save</button></ak-dialog>
 ```
 
-Attributes: open (boolean), label (string), fixed (boolean).
+Attributes: open (boolean), label (string), fixed (boolean), wide (boolean).
 Properties: isOpen.
 Methods: open(), close(result).
 Events: open, close.

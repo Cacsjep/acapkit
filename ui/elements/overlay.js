@@ -4,7 +4,7 @@ import { icon } from '../core/icons.js';
 import { openPopup } from '../core/popup.js';
 
 export class Dialog extends Light {
-  static observedAttributes = ['open', 'label', 'fixed'];
+  static observedAttributes = ['open', 'label', 'fixed', 'wide'];
   #dialog = null;
 
   make() {
@@ -74,6 +74,7 @@ export class Dialog extends Light {
       { name: 'open', type: 'boolean', description: 'It is shown.' },
       { name: 'label', type: 'string', description: 'The title.' },
       { name: 'fixed', type: 'boolean', description: 'It closes only by its own buttons: no close button, not by Escape, not by a press beside it.' },
+      { name: 'wide', type: 'boolean', description: 'It takes the width of the page, up to 1400 pixels, instead of 480. For a chart or a table.' },
     ],
     properties: [{ name: 'isOpen', type: 'boolean', readonly: true, description: 'Whether it is shown.' }],
     methods: [
@@ -88,7 +89,7 @@ export class Dialog extends Light {
       { name: '(children)', description: 'What it says and asks.' },
       { name: 'foot', description: 'Buttons at the bottom: children with slot="foot". A button with `data-close="result"` closes the dialog with that result.' },
     ],
-    states: ['closed', 'open', 'with buttons', 'fixed'],
+    states: ['closed', 'open', 'with buttons', 'fixed', 'wide'],
     keyboard: 'Tab stays inside while it is open. Escape closes it, unless it is fixed.',
     example: '<ak-dialog label="Rename"><ak-field label="Name"></ak-field><button slot="foot" class="pill" data-close>Cancel</button><button slot="foot" class="pill primary" data-close="save">Save</button></ak-dialog>',
   };

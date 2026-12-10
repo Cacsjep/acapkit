@@ -119,6 +119,7 @@
   dialog.ak-dialog { width: min(480px, calc(100vw - 32px)); max-height: calc(100vh - 48px); margin: auto; padding: 0; border: 0; border-radius: var(--pr); background: var(--panel); color: var(--text); box-shadow: var(--shadow); overflow: hidden; flex-direction: column;
     opacity: 0; transform: translateY(12px) scale(0.98);
     transition: opacity var(--t2) var(--ease-out), transform var(--t2) var(--ease-out), overlay var(--t2) allow-discrete, display var(--t2) allow-discrete; }
+  ak-dialog[wide] > dialog.ak-dialog { width: min(1400px, calc(100% - 32px)); max-width: none; }
   dialog.ak-dialog:not([open]), dialog.ak-dialog:not([open])::backdrop { pointer-events: none; } /* while it fades away, presses go to the page */
   dialog.ak-dialog[open] { display: flex; opacity: 1; transform: none; }
   @starting-style { dialog.ak-dialog[open] { opacity: 0; transform: translateY(12px) scale(0.98); } }
