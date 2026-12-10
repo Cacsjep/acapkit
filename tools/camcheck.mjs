@@ -119,6 +119,20 @@ export async function run(dirArg, args) {
       for (const type of ['keyDown', 'keyUp']) await send('Input.dispatchKeyEvent', { type, key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
       console.log('live snapshot: ' + (await ev(`${live}.snapshot().then((b) => b.type + ' ' + b.size + ' bytes', (e) => 'failed: ' + e.message)`)));
       await shot(app.name + '-live-picture');
+      // A filter in the worker that decodes: the kit's outlines, which leave most of the picture black.
+      if (await ev(`${live}.stats?.path === 'worker'`)) {
+        const light = () => ev(`${live}.snapshot().then((b) => createImageBitmap(b)).then((bmp) => { const c = document.createElement('canvas'); c.width = 64; c.height = 36; const g = c.getContext('2d'); g.drawImage(bmp, 0, 0, 64, 36); const d = g.getImageData(0, 0, 64, 36).data; let sum = 0; for (let i = 0; i < d.length; i += 4) sum += d[i] * 0.299 + d[i + 1] * 0.587 + d[i + 2] * 0.114; return Math.round(sum / (d.length / 4)); })`);
+        const before = await light();
+        await ev(`${live}.setAttribute('filter', 'kit/components/live/filters/edges.js')`);
+        for (let i = 0; i < 20 && !(await ev(`${live}.filtering || ${live}.filterError !== ''`)); i++) await sleep(250);
+        await sleep(2500);
+        console.log('live filter (outlines): ' + (await ev(`${live}.filtering ? 'draws' : 'left out: ' + ${live}.filterError`)) + ', mean light of the picture ' + before + ' before and ' + (await light()) + ' with it (0 is black, 255 white)');
+        console.log('live figures with the filter: ' + JSON.stringify(await ev(`${live}.stats`)));
+        await shot(app.name + '-live-filter');
+        await ev(`${live}.removeAttribute('filter')`);
+        await sleep(800);
+        console.log('live filter taken away: mean light ' + (await light()));
+      }
       if (process.argv.includes('--h265')) {
         await ev(`${live}.setSource({ codec: 'h265' })`);
         await sleep(6000);

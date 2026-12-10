@@ -1937,6 +1937,11 @@
           "description": "Another WebSocket address for the stream, for a backend that relays a far camera."
         },
         {
+          "name": "filter",
+          "type": "string",
+          "description": "The address of a module of the app that draws every picture in its own way: outlines only, another colouring, something worked out from the picture. It is loaded into the worker that decodes, so nothing of it runs on the page's thread. The module exports `draw(frame, paint, settings, size)`: `frame` is the decoded picture (something drawImage and texImage2D take; do not close it), `paint` the 2D context of the canvas that is shown, `settings` what the page set as `filterSettings`, `size` { width, height }. For work on the graphics processor the module makes an OffscreenCanvas of its own with WebGL and draws its result with paint.drawImage. It must be a file (the camera allows no script made from text) of the page's own host. It is used only where the picture is decoded in the worker (`path` \"worker\", which needs HTTPS); with Media Source or MJPEG the picture is shown as it comes and `filtering` is false. A filter that cannot be loaded or that fails is left out, and `filterchange` says why. snapshot() gives the picture as the filter drew it. The kit brings one filter: `kit/components/live/filters/edges.js` shows the scene as light outlines on black (filterSettings { level: 0 to 1 })."
+        },
+        {
           "name": "demo",
           "type": "\"playing\" | \"connecting\" | \"closed\" | \"denied\" | \"unsupported\"",
           "description": "Shows a test picture or a state without a camera, for building a page."
@@ -1971,6 +1976,23 @@
           "name": "figures",
           "type": "{ label, value, unit? }[]",
           "description": "Figures of the app, shown in the box of figures above those of the stream, a line between them: what the app does with the picture, such as how many pictures a second it works on. Set the whole list again when a value changed."
+        },
+        {
+          "name": "filtering",
+          "type": "boolean",
+          "readonly": true,
+          "description": "Whether the filter draws the pictures right now. False without the attribute `filter`, while it loads, after it failed, and on a way that does not decode in the worker."
+        },
+        {
+          "name": "filterError",
+          "type": "string",
+          "readonly": true,
+          "description": "A sentence that says why the filter is not used, or empty."
+        },
+        {
+          "name": "filterSettings",
+          "type": "any",
+          "description": "What the filter gets as `settings` with every picture, such as { level: 0.9 }. Anything that can be sent to a worker. Set it again to change it; it takes effect with the next picture."
         },
         {
           "name": "size",
@@ -2039,6 +2061,11 @@
           "description": "The picture got another size or lies elsewhere in the element: a new resolution, a resized element, zoom, a zoomed picture that was moved. The detail is `size`. A zoom set by a button or by zoom() glides to its place; the event comes once, at the start, with where the picture will lie."
         },
         {
+          "name": "filterchange",
+          "detail": "{ on, error }",
+          "description": "The filter started or stopped drawing the pictures. With `on` false and an `error`, the sentence says why: it could not be loaded, or it failed while drawing."
+        },
+        {
           "name": "snapshot",
           "detail": "Blob",
           "description": "The user pressed the snapshot button. Unless the event is cancelled, the picture is saved as a file."
@@ -2095,7 +2122,9 @@
         "with an overlay",
         "without controls",
         "a look for the picture alone",
-        "with a layer that is not zoomed"
+        "with a layer that is not zoomed",
+        "with a filter of the app",
+        "with a filter that cannot be loaded"
       ],
       "keyboard": "Tab reaches the picture and each control. On the picture: Space plays or stops, F full screen, S figures, + and - zoom, 0 shows all, arrow keys move a zoomed picture.",
       "example": "<ak-live resolutions=\"camera\" codecs=\"camera\"></ak-live>"

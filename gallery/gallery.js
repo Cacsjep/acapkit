@@ -135,6 +135,9 @@ const demos = {
     { title: 'With figures of the app', note: 'The app sets figures of its own: the box of figures (the chart button, or S) shows them above those of the stream.', html: '<ak-live class="half" id="figured" demo="playing" resolution="640x360" hide="source snapshot"></ak-live>' },
     { title: 'A look for the picture alone', note: 'The part "picture" is the video without what lies over it: here ak-live::part(picture) is blurred, grey and darker, and the mark in the overlay stays sharp and in its colour.', html: '<ak-live class="half" id="veiled" demo="playing" resolution="640x360" hide="source snapshot"><div slot="overlay" class="mark"></div></ak-live>' },
     { title: 'A layer that is not zoomed', note: 'The slot "surface" covers the frame and keeps its size. The cross is drawn by the page on a canvas, one screen pixel wide, at the middle of the mark; the mark lies in the slot "overlay" and is zoomed with the picture. Zoom in (double click, the wheel with Ctrl, + and -): the mark grows, the cross stays as fine and stays on its place.', html: '<ak-live class="half" id="surfaced" demo="playing" resolution="640x360" hide="source snapshot"><div slot="overlay" class="mark"></div><canvas slot="surface" class="layer"></canvas></ak-live>' },
+    { title: 'With a filter of the app', note: 'filter="filters/invert.js": a module of the page draws every picture in the worker that decodes, here with light and dark changed over. The button sets filterSettings (a tint), which the filter gets with the next picture.', html: '<ak-live class="half" id="filtered" demo="playing" resolution="640x360" hide="source" filter="filters/invert.js"></ak-live><button class="pill small" data-filter="filtered">Tint</button>' },
+    { title: 'Outlines only, drawn by the graphics processor', note: 'The kit brings this one: filter="kit/components/live/filters/edges.js" in an app (here the path from the gallery). It makes a canvas of its own with WebGL and draws its result onto the picture; filterSettings { level } is how light the outlines are. Where a browser has no WebGL for a worker the picture is shown as it comes, and filterError says why.', html: '<ak-live class="half" id="edged" demo="playing" resolution="640x360" hide="source" filter="../ui/components/live/filters/edges.js"></ak-live>' },
+    { title: 'A filter that cannot be loaded', note: 'The picture is shown as it comes, and the event filterchange says why.', html: '<ak-live class="half" id="unfiltered" demo="playing" resolution="640x360" hide="source snapshot" filter="filters/missing.js"></ak-live>' },
   ],
   'ak-draw': [
     { title: 'Drawing on the live picture', note: 'Choose a tool and press or drag on the picture. A polygon grows by a corner per press; Enter, a double press or a press on its first corner ends it.', html: '<div class="grow stack"><div class="wrap"><ak-seg id="drawtool" value="rect" label="Tool"><option value="">Change only</option><option value="point">Point</option><option value="line">Line</option><option value="rect">Rectangle</option><option value="polygon">Polygon</option></ak-seg><button class="pill small" data-draw="undo">Undo</button><button class="pill small" data-draw="redo">Redo</button><button class="pill small" data-draw="clear" data-confirm="Remove all?">Clear</button></div><ak-live demo="playing" resolution="1280x720" hide="source snapshot stats" bar="below"><ak-draw slot="overlay" id="draw" tool="rect" direction></ak-draw></ak-live></div>' },
@@ -419,6 +422,12 @@ document.addEventListener('statechange', (e) => {
   if (out) out.textContent = 'statechange: ' + JSON.stringify(e.detail);
 });
 document.addEventListener('click', (e) => {
+  const tint = e.target.closest?.('[data-filter]');
+  if (tint) {
+    const live = document.getElementById(tint.dataset.filter);
+    live.filterSettings = live.filterSettings ? null : { tint: '#ffd75c' };
+    return;
+  }
   const b = e.target.closest?.('[data-live]');
   if (b) document.getElementById(b.dataset.live).play();
 });

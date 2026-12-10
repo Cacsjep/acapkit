@@ -488,7 +488,7 @@ ${complaints}`); }
 
     console.log('Live view');
     await ev(`location.hash = '#ak-live'`);
-    await until(`document.querySelectorAll('ak-live').length === 11`, 'the live page');
+    await until(`document.querySelectorAll('ak-live').length === 14`, 'the live page');
     const L = (i) => `document.querySelectorAll('ak-live')[${i}]`;
     const LS = (i, sel) => `${L(i)}.shadowRoot.querySelector(${JSON.stringify(sel)})`;
     await until(`${L(0)}.state === 'playing' && ${L(0)}.size.width === 1280`, 'the test picture');
@@ -563,6 +563,31 @@ ${complaints}`); }
     check(deep.same && Math.abs(deep.view.w - 0.25) < 0.001 && Math.abs(deep.view.h - 0.25) < 0.001 && deep.view.x > 0 && deep.view.x + deep.view.w <= 1.0001, 'zoomed four times the layer keeps its size, a quarter of the picture is seen, and the cross is still on the middle of the mark');
     check(await ev(`getComputedStyle(${L(10)}.shadowRoot.querySelector('.surf')).pointerEvents === 'none'`), 'the layer takes no presses, so the picture below is still moved');
     await ev(`${L(10)}.zoom(1)`);
+    // A filter of the app draws the pictures in the worker. The colour of a quiet place of the test picture (dark blue as it comes) tells.
+    const colour = (i) => `${L(i)}.snapshot().then((b) => createImageBitmap(b)).then((m) => { const c = new OffscreenCanvas(m.width, m.height).getContext('2d'); c.drawImage(m, 0, 0); return [...c.getImageData(Math.round(m.width * 0.06), Math.round(m.height * 0.06), 1, 1).data].slice(0, 3); })`;
+    await until(`${L(11)}.filtering === true && ${L(11)}.state === 'playing'`, 'the filter');
+    await new Promise((r) => setTimeout(r, 200));
+    const plain = await ev(colour(10));
+    const turned = await ev(colour(11));
+    check(plain[0] < 70 && plain[2] < 110 && turned[0] > 185 && turned[2] > 145 && await ev(`${L(11)}.filterError === ''`), `the filter draws every picture: a dark place (${plain}) is light (${turned})`);
+    await click(Q('[data-filter=filtered]'));
+    await new Promise((r) => setTimeout(r, 300));
+    const tinted = await ev(colour(11));
+    check(tinted[0] > 185 && tinted[2] < 70, `filterSettings reaches the filter with the next picture (${tinted})`);
+    await ev(`${L(11)}.removeAttribute('filter')`);
+    await until(`${L(11)}.filtering === false`, 'the filter taken away');
+    await new Promise((r) => setTimeout(r, 200));
+    const back = await ev(colour(11));
+    check(back[0] < 70 && back[2] < 110, `without the attribute the picture is shown as it comes (${back})`);
+    await until(`${L(13)}.filterError !== '' && ${L(13)}.state === 'playing'`, 'the filter that is not there');
+    const left = await ev(colour(13));
+    check(await ev(`${L(13)}.filtering === false && ${L(13)}.filterError.startsWith('The filter could not be loaded')`) && left[0] < 70, 'a filter that cannot be loaded is left out, the picture plays, and filterError says why');
+    await until(`${L(12)}.state === 'playing' && (${L(12)}.filtering || ${L(12)}.filterError !== '')`, 'the filter with WebGL');
+    await new Promise((r) => setTimeout(r, 200));
+    const edged = await ev(colour(12));
+    const drawn = await ev(`${L(12)}.filtering`);
+    console.log(`  note the WebGL filter ${drawn ? 'draws' : 'is left out: ' + (await ev(`${L(12)}.filterError`))} (${edged})`);
+    check(drawn ? edged[0] < 25 && edged[1] < 25 && edged[2] < 25 : edged[0] < 70 && edged[2] > 40, 'a filter with WebGL draws outlines on black, or is left out with a sentence where a worker has no WebGL');
 
     console.log('Draw');
     await ev(`location.hash = '#ak-draw'`);

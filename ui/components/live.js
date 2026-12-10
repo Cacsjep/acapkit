@@ -118,6 +118,7 @@ export class Live extends Base {
       { name: 'wheel-zoom', type: 'boolean', description: 'The mouse wheel zooms without Ctrl. For a page that is a video wall; on a page that scrolls, leave it out.' },
       { name: 'label', type: 'string', default: 'Live picture', description: 'The accessible name.' },
       { name: 'socket', type: 'string', description: 'Another WebSocket address for the stream, for a backend that relays a far camera.' },
+      { name: 'filter', type: 'string', description: 'The address of a module of the app that draws every picture in its own way: outlines only, another colouring, something worked out from the picture. It is loaded into the worker that decodes, so nothing of it runs on the page\'s thread. The module exports `draw(frame, paint, settings, size)`: `frame` is the decoded picture (something drawImage and texImage2D take; do not close it), `paint` the 2D context of the canvas that is shown, `settings` what the page set as `filterSettings`, `size` { width, height }. For work on the graphics processor the module makes an OffscreenCanvas of its own with WebGL and draws its result with paint.drawImage. It must be a file (the camera allows no script made from text) of the page\'s own host. It is used only where the picture is decoded in the worker (`path` "worker", which needs HTTPS); with Media Source or MJPEG the picture is shown as it comes and `filtering` is false. A filter that cannot be loaded or that fails is left out, and `filterchange` says why. snapshot() gives the picture as the filter drew it. The kit brings one filter: `kit/components/live/filters/edges.js` shows the scene as light outlines on black (filterSettings { level: 0 to 1 }).' },
       { name: 'demo', type: '"playing" | "connecting" | "closed" | "denied" | "unsupported"', description: 'Shows a test picture or a state without a camera, for building a page.' },
     ],
     properties: [
@@ -126,6 +127,9 @@ export class Live extends Base {
       { name: 'stats', type: '{ path, codec, width, height, fps, kbps, delayMs, decodeMs, queue, dropped, reconnects } | null', readonly: true, description: 'The figures of the last second.' },
       { name: 'showsFigures', type: 'boolean', readonly: true, description: 'Whether the box of figures is open.' },
       { name: 'figures', type: '{ label, value, unit? }[]', description: 'Figures of the app, shown in the box of figures above those of the stream, a line between them: what the app does with the picture, such as how many pictures a second it works on. Set the whole list again when a value changed.' },
+      { name: 'filtering', type: 'boolean', readonly: true, description: 'Whether the filter draws the pictures right now. False without the attribute `filter`, while it loads, after it failed, and on a way that does not decode in the worker.' },
+      { name: 'filterError', type: 'string', readonly: true, description: 'A sentence that says why the filter is not used, or empty.' },
+      { name: 'filterSettings', type: 'any', description: 'What the filter gets as `settings` with every picture, such as { level: 0.9 }. Anything that can be sent to a worker. Set it again to change it; it takes effect with the next picture.' },
       { name: 'size', type: '{ width, height, x, y, w, h, zoom, view }', readonly: true, description: 'The picture\'s size in its own pixels (width, height), where it lies in the element in CSS pixels (x, y, w, h; larger than the element when zoomed), the zoom, and `view`: the part of the picture that is seen, { x, y, w, h } as fractions of the picture ({ 0, 0, 1, 1 } is all of it).' },
       { name: 'error', type: 'string', readonly: true, description: 'A sentence that says why there is no picture, or empty.' },
     ],
@@ -143,6 +147,7 @@ export class Live extends Base {
       { name: 'stats', detail: 'object', description: 'Once a second while it plays: the figures of that second.' },
       { name: 'figureschange', detail: 'boolean', description: 'The user opened or closed the box of figures; the detail says whether it is open now. For an app that shows more on the picture while the figures are asked for.' },
       { name: 'resize', detail: '{ width, height, x, y, w, h, zoom, view }', description: 'The picture got another size or lies elsewhere in the element: a new resolution, a resized element, zoom, a zoomed picture that was moved. The detail is `size`. A zoom set by a button or by zoom() glides to its place; the event comes once, at the start, with where the picture will lie.' },
+      { name: 'filterchange', detail: '{ on, error }', description: 'The filter started or stopped drawing the pictures. With `on` false and an `error`, the sentence says why: it could not be loaded, or it failed while drawing.' },
       { name: 'snapshot', detail: 'Blob', description: 'The user pressed the snapshot button. Unless the event is cancelled, the picture is saved as a file.' },
       { name: 'error', detail: 'string', description: 'The stream could not be shown. The detail is a sentence for the user.' },
     ],
@@ -157,12 +162,12 @@ export class Live extends Base {
       { name: 'controls', description: 'The bar of controls.' },
       { name: 'stats', description: 'The box of figures.' },
     ],
-    states: ['playing', 'controls below', 'connecting', 'stream lost and trying again', 'not allowed', 'codec not supported', 'stopped', 'with figures', 'with figures of the app', 'zoomed', 'with an overlay', 'without controls', 'a look for the picture alone', 'with a layer that is not zoomed'],
+    states: ['playing', 'controls below', 'connecting', 'stream lost and trying again', 'not allowed', 'codec not supported', 'stopped', 'with figures', 'with figures of the app', 'zoomed', 'with an overlay', 'without controls', 'a look for the picture alone', 'with a layer that is not zoomed', 'with a filter of the app', 'with a filter that cannot be loaded'],
     keyboard: 'Tab reaches the picture and each control. On the picture: Space plays or stops, F full screen, S figures, + and - zoom, 0 shows all, arrow keys move a zoomed picture.',
     example: '<ak-live resolutions="camera" codecs="camera"></ak-live>',
   };
 
-  static observedAttributes = ['channel', 'resolution', 'codec', 'profile', 'fps', 'resolutions', 'codecs', 'path', 'paused', 'fit', 'fill', 'hide', 'no-controls', 'bar', 'wheel-zoom', 'label', 'socket', 'demo'];
+  static observedAttributes = ['channel', 'resolution', 'codec', 'profile', 'fps', 'resolutions', 'codecs', 'path', 'paused', 'fit', 'fill', 'hide', 'no-controls', 'bar', 'wheel-zoom', 'label', 'socket', 'demo', 'filter'];
 
   #$ = {};
   #worker = null;
@@ -185,6 +190,9 @@ export class Live extends Base {
   #pic = { width: 0, height: 0 };
   #box = { x: 0, y: 0, w: 0, h: 0 };
   #seen = { x: 0, y: 0, w: 1, h: 1 };
+  #filterSettings = null;
+  #filtering = false;
+  #filterError = '';
   #zoom = { z: 1, x: 0.5, y: 0.5 };
   #idle = null;
   #watch = null;
@@ -275,6 +283,7 @@ export class Live extends Base {
     } else if (name === 'codecs' || name === 'resolutions') this.#checkCodecs();
     if (name === 'channel') this.#checkCodecs();
     else if (name === 'fit' || name === 'fill') this.#place();
+    else if (name === 'filter') this.#sendFilter();
     this.#paint();
   }
 
@@ -291,6 +300,13 @@ export class Live extends Base {
   }
   get source() {
     return { channel: Number(this.getAttribute('channel')) || 1, resolution: this.getAttribute('resolution') || '', codec: (this.getAttribute('codec') || 'h264').toLowerCase(), profile: this.getAttribute('profile') || '', fps: Number(this.getAttribute('fps')) || 0 };
+  }
+  get filtering() { return this.#filtering && this.#path === 'worker'; }
+  get filterError() { return this.#filterError; }
+  get filterSettings() { return this.#filterSettings; }
+  set filterSettings(settings) {
+    this.#filterSettings = settings ?? null;
+    this.#worker?.postMessage({ do: 'filterSettings', settings: this.#filterSettings });
   }
   get size() { return { width: this.#pic.width, height: this.#pic.height, ...this.#box, zoom: this.#zoom.z, view: { ...this.#seen } }; }
 
@@ -501,6 +517,28 @@ export class Live extends Base {
     this.#worker.onerror = () => this.#set('unsupported', 'The part that decodes the video could not be started');
     const off = this.#canvas.transferControlToOffscreen();
     this.#worker.postMessage({ canvas: off }, [off]);
+    this.#sendFilter();
+  }
+
+  /** Tells the worker which filter of the app draws the pictures, or that none does. */
+  #sendFilter() {
+    if (!this.#worker) return;
+    const name = this.getAttribute('filter');
+    let url = '';
+    if (name) {
+      // Only a file of this page's own host: the camera allows no other script anyway.
+      const at = new URL(name, document.baseURI);
+      if (at.origin !== location.origin) return this.#filtered({ on: false, error: 'The filter must be a file of this page\'s own host' });
+      url = at.href;
+    }
+    this.#worker.postMessage({ do: 'filter', url, settings: this.#filterSettings });
+  }
+
+  #filtered({ on, error }) {
+    if (on === this.#filtering && error === this.#filterError) return;
+    this.#filtering = on;
+    this.#filterError = error || '';
+    fire(this, 'filterchange', { on: this.filtering, error: this.#filterError });
   }
 
   #dropVideo() {
@@ -554,6 +592,7 @@ export class Live extends Base {
 
   #heard(m) {
     if (m.size) this.#sized(m.size.width, m.size.height);
+    if (m.filter) this.#filtered(m.filter);
     if (m.stats && this.#state === 'playing') {
       this.#dropped += m.stats.dropped;
       this.#stats = { ...m.stats, dropped: this.#dropped, reconnects: this.#reconnects };
