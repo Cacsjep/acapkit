@@ -1,5 +1,6 @@
 //! What the system tells about load: CPU time per thread of this process, CPU of the whole device,
-//! memory of this process, and temperatures where a file gives one. Linux only; elsewhere empty.
+//! memory of this process and of the whole device, and temperatures where a file gives one. Linux
+//! only; elsewhere empty.
 
 use std::collections::HashMap;
 
@@ -76,6 +77,32 @@ pub fn memory_mb() -> f64 {
         .and_then(|kb| kb.parse::<f64>().ok())
         .map(|kb| kb / 1024.0)
         .unwrap_or(0.0)
+}
+
+/// Memory of the whole device, in megabytes.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct DeviceMemory {
+    /// All the memory the device has.
+    pub total_mb: f64,
+    /// What a program could still take without the device running short: free memory and what
+    /// the system can give up at once (its file cache). This is the figure to watch.
+    pub available_mb: f64,
+}
+
+/// Memory of the whole device (/proc/meminfo): how much it has and how much is still available.
+/// For an app that sizes a cache by the device, or stops heavy work before the device runs out:
+/// a camera that runs out of memory restarts. None where the system does not tell (not Linux).
+pub fn device_memory() -> Option<DeviceMemory> {
+    meminfo(&std::fs::read_to_string("/proc/meminfo").ok()?)
+}
+
+/// Reads the text of /proc/meminfo. Its lines are "Name:   <number> kB".
+fn meminfo(text: &str) -> Option<DeviceMemory> {
+    let kb = |name: &str| text.lines().find_map(|l| l.strip_prefix(name)?.strip_prefix(':')?.split_whitespace().next()?.parse::<f64>().ok());
+    let total = kb("MemTotal")?;
+    // A kernel before 3.14 has no MemAvailable; free memory, buffers and the file cache come close.
+    let available = kb("MemAvailable").or_else(|| Some(kb("MemFree")? + kb("Buffers").unwrap_or(0.0) + kb("Cached").unwrap_or(0.0)))?;
+    Some(DeviceMemory { total_mb: total / 1024.0, available_mb: available.min(total) / 1024.0 })
 }
 
 /// Number of processor cores.
@@ -214,5 +241,41 @@ pub mod stop {
             clean_up();
             std::process::exit(0);
         });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn device_memory_is_read_from_meminfo() {
+        // The first lines of the file, in the shape a camera gives them.
+        let text = "MemTotal:        1009544 kB\nMemFree:           61240 kB\nMemAvailable:     498688 kB\nBuffers:           23456 kB\nCached:           401234 kB\nSwapCached:            0 kB\n";
+        assert_eq!(meminfo(text), Some(DeviceMemory { total_mb: 1009544.0 / 1024.0, available_mb: 498688.0 / 1024.0 }));
+    }
+
+    #[test]
+    fn an_old_kernel_without_mem_available_is_estimated() {
+        let text = "MemTotal: 1000 kB\nMemFree: 100 kB\nBuffers: 50 kB\nCached: 250 kB\n";
+        assert_eq!(meminfo(text), Some(DeviceMemory { total_mb: 1000.0 / 1024.0, available_mb: 400.0 / 1024.0 }));
+        // "MemFree" must not be taken for another line that starts with the same letters.
+        assert_eq!(meminfo("MemTotal: 1000 kB\nMemFreeish: 7 kB\n"), None);
+    }
+
+    #[test]
+    fn a_text_that_is_not_meminfo_gives_nothing() {
+        assert_eq!(meminfo(""), None);
+        assert_eq!(meminfo("MemTotal: many kB\nMemAvailable: 5 kB\n"), None);
+        // Never more available than there is.
+        assert_eq!(meminfo("MemTotal: 1024 kB\nMemAvailable: 4096 kB\n").map(|m| m.available_mb), Some(1.0));
+    }
+
+    #[test]
+    fn this_machine_answers_or_says_nothing() {
+        match device_memory() {
+            Some(m) => assert!(m.total_mb > 0.0 && m.available_mb >= 0.0 && m.available_mb <= m.total_mb),
+            None => assert!(!cfg!(target_os = "linux")),
+        }
     }
 }
