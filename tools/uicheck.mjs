@@ -71,7 +71,7 @@ ${complaints}`); }
     await send('Input.dispatchMouseEvent', { type: 'mousePressed', ...p, button: 'left', clickCount: 1 });
     await send('Input.dispatchMouseEvent', { type: 'mouseReleased', ...p, button: 'left', clickCount: 1 });
   };
-  const CODES = { ArrowDown: 40, ArrowUp: 38, ArrowLeft: 37, ArrowRight: 39, Home: 36, End: 35, Enter: 13, Escape: 27, Tab: 9, ' ': 32 };
+  const CODES = { ArrowDown: 40, ArrowUp: 38, ArrowLeft: 37, ArrowRight: 39, Home: 36, End: 35, Enter: 13, Escape: 27, Tab: 9, ' ': 32, Delete: 46, Backspace: 8 };
   const key = async (k) => {
     const base = { key: k, code: k === ' ' ? 'Space' : k, windowsVirtualKeyCode: CODES[k], ...(k === 'Enter' ? { text: '\r' } : k === ' ' ? { text: ' ' } : {}) };
     await send('Input.dispatchKeyEvent', { type: 'keyDown', ...base });
@@ -591,7 +591,7 @@ ${complaints}`); }
 
     console.log('Draw');
     await ev(`location.hash = '#ak-draw'`);
-    await until(`document.querySelectorAll('ak-draw').length === 3 && document.querySelector('ak-live').state === 'playing' && document.getElementById('shown').value.length === 4`, 'the draw page');
+    await until(`document.querySelectorAll('ak-draw').length === 4 && document.querySelector('ak-live').state === 'playing' && document.getElementById('shown').value.length === 4`, 'the draw page');
     check(await ev(`(() => { const r = document.getElementById('shown').shadowRoot; const g = r.querySelector('g:has(rect)'); const p = r.querySelector('g:has(polygon)'); return !!g.querySelector('rect.s.edge') && g.querySelector('path.c').getAttribute('d').split('M').length === 5 && getComputedStyle(g.querySelector('rect')).strokeDasharray !== 'none' && !g.classList.contains('full') && p.classList.contains('full'); })()`), 'a rectangle is solid corners with dotted edges and no fill, and a shape can ask to be filled');
     check(await ev(`(() => { const d = document.getElementById('shown'); const g = () => d.shadowRoot.querySelector('g:has(rect)'); d.setAttribute('filled', ''); const all = g().classList.contains('full'); d.removeAttribute('filled'); return all && !g().classList.contains('full'); })()`), 'the attribute filled fills every shape that does not decide for itself');
     const D = `document.getElementById('draw')`;
@@ -645,6 +645,32 @@ ${complaints}`); }
     await send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'd', code: 'KeyD', windowsVirtualKeyCode: 68 });
     check(await ev(`${D}.value[2].dir === -1`), 'D turns the direction around');
     await shot('draw');
+    // A line with bends (line-points="5"), in the example of its own.
+    const B = `document.getElementById('bends')`;
+    const BR = `${B}.shadowRoot`;
+    const down = (sel, x, y) => ev(`(() => { const r = ${B}.getBoundingClientRect(); const o = { bubbles: true, button: 0, pointerId: 1, clientX: r.left + r.width * ${x}, clientY: r.top + r.height * ${y} }; ${BR}.querySelector(${JSON.stringify(sel)}).dispatchEvent(new PointerEvent('pointerdown', o)); ${BR}.querySelector('svg').dispatchEvent(new PointerEvent('pointermove', o)); ${BR}.querySelector('svg').dispatchEvent(new PointerEvent('pointerup', o)); })()`);
+    check(await ev(`(() => { const r = ${BR}; const l = r.querySelector('polyline.s'); return l.getAttribute('points').trim().split(' ').length === 3 && r.querySelectorAll('.arrow').length === 1 && getComputedStyle(l).fill === 'none'; })()`), 'a line with three points is drawn through all of them, with one arrow for the whole line');
+    check(await ev(`(() => { const a = ${BR}.querySelector('[data-flip] circle'); const r = ${B}.getBoundingClientRect(); const pts = ${B}.value[0].points.map(([x, y]) => [x * r.width, y * r.height]); const len = (i) => Math.hypot(pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1]); const half = (len(0) + len(1)) / 2; const [i, rest] = half <= len(0) ? [0, half] : [1, half - len(0)]; const x = pts[i][0] + (pts[i + 1][0] - pts[i][0]) * rest / len(i); const y = pts[i][1] + (pts[i + 1][1] - pts[i][1]) * rest / len(i); return Math.hypot(Number(a.getAttribute('cx')) - x, Number(a.getAttribute('cy')) - y) < 1; })()`), 'the arrow stands at the middle of the line\'s length');
+    await ev(`${B}.selected = 'road'`);
+    check(await ev(`${BR}.querySelectorAll('.h:not(.mid)').length === 3 && ${BR}.querySelectorAll('.h.mid').length === 2`), 'the selected line shows its points and a dot on the middle of each part');
+    await down('.h.mid[data-h="1"]', 0.7, 0.2);
+    check(await ev(`(() => { const p = ${B}.value[0].points; return p.length === 4 && Math.abs(p[2][0] - 0.7) < 0.01 && Math.abs(p[2][1] - 0.2) < 0.01 && p[3][0] === 0.9; })()`), 'dragging the dot of a part makes a new point there, between its neighbours');
+    await down('.h.mid[data-h="0"]', 0.25, 0.6);
+    check(await ev(`${B}.value[0].points.length === 5 && ${BR}.querySelectorAll('.h.mid').length === 0 && ${BR}.querySelectorAll('.h').length === 5`), 'with line-points="5" the fifth point is the last: the dots are gone');
+    await ev(`${BR}.querySelector('.h:not(.mid)[data-h="1"]').dispatchEvent(new MouseEvent('dblclick', { bubbles: true }))`);
+    check(await ev(`(() => { const p = ${B}.value[0].points; return p.length === 4 && p[1][0] === 0.45 && ${BR}.querySelectorAll('.h.mid').length === 3; })()`), 'two presses on a point take it out, and the dots are back');
+    await ev(`${BR}.querySelector('.h:not(.mid)[data-h="2"]').focus()`);
+    await key('Delete');
+    await ev(`${BR}.querySelector('.h:not(.mid)[data-h="1"]').focus()`);
+    await key('Delete');
+    check(await ev(`(() => { const p = ${B}.value[0].points; return p.length === 2 && p[0][0] === 0.1 && p[1][0] === 0.9; })()`), 'Delete on a point takes it out, down to the two ends');
+    await ev(`${BR}.querySelector('.h:not(.mid)[data-h="1"]').dispatchEvent(new MouseEvent('dblclick', { bubbles: true }))`);
+    check(await ev(`${B}.value.length === 1 && ${B}.value[0].points.length === 2`), 'a line keeps its two ends: two presses on one change nothing');
+    await ev(`${B}.undo(); ${B}.undo()`);
+    check(await ev(`${B}.value[0].points.length === 4`), 'Undo brings the points back');
+    await ev(`${D}.selected = ${D}.value[2].id`);
+    check(await ev(`${D}.shadowRoot.querySelectorAll('.h.mid').length === 0 && ${D}.shadowRoot.querySelectorAll('.h').length === 2`), 'without line-points a line has two points and no dots');
+    await shot('draw-bends');
     await ev(`${D}.shadowRoot.querySelector('g[data-id="' + ${D}.value[2].id + '"]').focus()`);
     await send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Delete', code: 'Delete', windowsVirtualKeyCode: 46 });
     await send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Delete', code: 'Delete', windowsVirtualKeyCode: 46 });
