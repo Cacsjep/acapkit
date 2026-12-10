@@ -173,7 +173,7 @@ with every state and checked by `uicheck` with real mouse and key events):* `ak-
 `ak-empty`, `ak-banner`, `ak-theme`, and the helpers `toast()`, `confirmDialog()`, `data-tip`,
 `data-confirm`. A button stays a real `<button class="pill">`: there is no `ak-button`.
 *Built in December 2026:* `ak-color`, `ak-date`, `ak-meter`, `ak-tiles`, `ak-table`, `ak-split`
-(`ui/elements/pick.js` and `show.js`). `ak-drop` and `ak-upload` are not needed as tags: `ak-files`
+(`ui/elements/pick.js` and `show.js`), and `ak-chart` (`ui/elements/chart.js`: bars and lines on a canvas, stacked or not, legend with totals, tooltip, average, peak, zoom slider, a second span to compare, PNG; no library). `ak-drop` and `ak-upload` are not needed as tags: `ak-files`
 takes dropped files and sends them.
 
 Choices are written the same way everywhere: `<option value="...">` children, or the `options`

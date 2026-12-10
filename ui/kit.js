@@ -6,6 +6,7 @@ import { Color, DateField } from './elements/pick.js';
 import { Crop } from './elements/crop.js';
 import { Meter, Table, Tiles, Split } from './elements/show.js';
 import { Dialog } from './elements/overlay.js';
+import { Chart } from './elements/chart.js';
 import { Icon, Spinner, Progress, Empty, Banner, Theme } from './elements/status.js';
 import { EventPicker } from './components/event-picker.js';
 import { Live } from './components/live.js';
@@ -22,4 +23,4 @@ export { openPopup } from './core/popup.js';
 export { toast, confirmDialog } from './elements/overlay.js';
 
 /** Every element and component, for the docs and the gallery. Elements first, then the camera components. */
-export const all = [Switch, Check, Seg, Radio, Tabs, Field, NumberField, Slider, Select, Menu, Color, DateField, Crop, Dialog, Icon, Spinner, Progress, Meter, Tiles, Table, Split, Empty, Banner, Theme, Status, EventLog, Live, Ptz, Draw, Params, Log, Files, EventPicker];
+export const all = [Switch, Check, Seg, Radio, Tabs, Field, NumberField, Slider, Select, Menu, Color, DateField, Crop, Dialog, Icon, Spinner, Progress, Meter, Tiles, Table, Split, Chart, Empty, Banner, Theme, Status, EventLog, Live, Ptz, Draw, Params, Log, Files, EventPicker];

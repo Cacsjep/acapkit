@@ -200,6 +200,9 @@ needs a port of its own: change it there when another app has the same.
   example (`<ak-switch>`, `<ak-select>`, `<ak-field>`, `<ak-number>`, `<ak-slider>`, `<ak-seg>`,
   `<ak-tabs>`, `<ak-menu>`, `<ak-crop>`, `<ak-dialog>`, `<ak-empty>`, `<ak-banner>`, `<ak-event-picker>`,
   `<ak-ptz>` ...)
+- Figures over time or over names: `<ak-chart time stacked zoom>` with `chart.data = { x, series }`
+  (bars or lines, legend with totals, tooltip, zoom slider, `compare` for a second span, `png()`).
+  Give it the camera's zone with `time-zone` when the figures are meant in the camera's time.
   and the helpers of `./kit/kit.js` (`get`, `send`, `watch`, `toast`, `confirmDialog`, `data-tip`,
   `data-confirm`). Exact attributes and events: `acapkit/docs/components.json`. Do not build a
   control by hand that the kit has; if one is missing, add it to the kit.

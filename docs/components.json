@@ -1541,6 +1541,163 @@
       "example": "<ak-split value=\"30\" min=\"20\" max=\"60\"><div>List</div><div>Picture</div></ak-split>"
     },
     {
+      "tag": "ak-chart",
+      "kind": "element",
+      "purpose": "Figures over time or over names, as bars or lines: one or several series in one scale, stacked or not, with a legend that carries each series' total, a tooltip, an average line, a mark on the peak, a slider that zooms into a part, a second series on a time axis of its own for comparing two spans, and a picture to save. Drawn on a canvas: thousands of bars are fine.",
+      "level": "viewer",
+      "crate": "none",
+      "routes": [],
+      "attributes": [
+        {
+          "name": "type",
+          "type": "\"bar\" | \"line\"",
+          "default": "bar",
+          "description": "Bars or lines."
+        },
+        {
+          "name": "stacked",
+          "type": "boolean",
+          "description": "The series are laid on each other, so the height is their sum. For figures that add up (counts). Without it bars stand side by side and lines cross. Do not stack averages."
+        },
+        {
+          "name": "time",
+          "type": "boolean",
+          "description": "The places along the bottom (`data.x`) are times in milliseconds since 1970. They are labelled as times of the day and days, as fits the span that is seen."
+        },
+        {
+          "name": "time-zone",
+          "type": "string",
+          "description": "The time zone the times are shown in, such as \"Europe/Vienna\". Without it the browser's. A camera's figures are usually meant in the camera's zone, which may not be the viewer's."
+        },
+        {
+          "name": "unit",
+          "type": "string",
+          "description": "Stands after every figure: \"km/h\", \"s\"."
+        },
+        {
+          "name": "decimals",
+          "type": "number",
+          "description": "Digits after the point in the legend and the tooltip. Without it as many as the size of the figure needs."
+        },
+        {
+          "name": "total",
+          "type": "\"sum\" | \"mean\" | \"none\"",
+          "default": "sum",
+          "description": "The figure each legend entry carries, over the part that is seen: the sum of the series, its mean, or none."
+        },
+        {
+          "name": "average",
+          "type": "boolean",
+          "description": "A dashed line at the mean of what the chart draws as its height: the sum of the shown series when stacked or with one series, else nothing."
+        },
+        {
+          "name": "peak",
+          "type": "boolean",
+          "description": "A mark with its figure on the highest place of the same sum."
+        },
+        {
+          "name": "zoom",
+          "type": "boolean",
+          "description": "A slider under the chart with the whole data in small. Its window is the part the chart shows: drag the window, drag its ends, or use the arrow keys on them. Two presses on it show all again."
+        },
+        {
+          "name": "no-legend",
+          "type": "boolean",
+          "description": "No legend. For one series whose name stands elsewhere."
+        },
+        {
+          "name": "loading",
+          "type": "boolean",
+          "description": "The data is being read: the chart is dimmed and says so."
+        },
+        {
+          "name": "empty-text",
+          "type": "string",
+          "default": "Nothing to show",
+          "description": "What stands in the chart when there are no figures."
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "default": "Chart",
+          "description": "The accessible name."
+        }
+      ],
+      "properties": [
+        {
+          "name": "data",
+          "type": "{ x: (number | string)[], series: Series[] }",
+          "description": "The figures. `x` names the places along the bottom: times in milliseconds with `time`, else texts or numbers shown as they are. Series: { id, label, values: (number | null)[], color? }. `values` has one figure per place, 0 or more; null is a place without a figure (a gap in a line, no bar). Without `color` a series takes the next of eight colours by its place in the list, so a series keeps its colour when others are hidden; a ninth and later are grey: fold them into \"Other\" before. Setting data with as many places as before keeps the zoom, else all is shown."
+        },
+        {
+          "name": "compare",
+          "type": "{ label, x: (number | string)[], values: (number | null)[], color? } | null",
+          "description": "One more series with places of its own, drawn as a dashed line across the whole width over what is seen: its first figure at the left edge, its last at the right. For laying another span of time over this one (yesterday over today). It shares the scale of the figures and has its own labels under the chart's. The app chooses the span and sets it again when the zoom changes."
+        },
+        {
+          "name": "range",
+          "type": "[number, number] | null",
+          "description": "The part that is seen, as the first and the last place (counted from 0) of `data.x`. null is all."
+        },
+        {
+          "name": "hidden",
+          "type": "string[]",
+          "description": "The ids of the series the user switched off in the legend."
+        },
+        {
+          "name": "format",
+          "type": "((value: number) => string) | null",
+          "description": "Writes a figure for the legend, the tooltip and the scale in the app's own way, such as a duration. Without it the number with `decimals` and `unit`."
+        }
+      ],
+      "methods": [
+        {
+          "name": "png({ title, width, height, scale })",
+          "returns": "Promise<Blob>",
+          "description": "The chart as it is seen now as a PNG, with a title above it and the legend below. Without width and height the size on the page; scale 2 without it."
+        },
+        {
+          "name": "reset()",
+          "description": "Shows all of the data again."
+        }
+      ],
+      "events": [
+        {
+          "name": "rangechange",
+          "detail": "{ from, to, all }",
+          "description": "The part that is seen changed, by the slider or by code: first and last place, and whether that is everything. Comes while the user drags."
+        },
+        {
+          "name": "serieschange",
+          "detail": "string[]",
+          "description": "The user switched a series on or off in the legend. The detail is `hidden`."
+        },
+        {
+          "name": "pick",
+          "detail": "{ index, x }",
+          "description": "The user pressed on a place of the chart."
+        }
+      ],
+      "slots": [],
+      "parts": [],
+      "states": [
+        "bars of one series",
+        "stacked bars with a legend",
+        "bars side by side",
+        "lines",
+        "stacked lines",
+        "with average and peak",
+        "with a zoom slider",
+        "compared with another span",
+        "names instead of times",
+        "two thousand bars",
+        "being read",
+        "nothing to show"
+      ],
+      "keyboard": "Tab reaches the legend entries (Enter or Space switches a series), the chart (arrow keys walk from place to place and say its figures, Home and End jump, Escape hides the tooltip) and the slider: its window (arrow keys move it) and both ends (arrow keys change them; with Shift in larger steps).",
+      "example": "<ak-chart time stacked zoom unit=\"objects\"></ak-chart>"
+    },
+    {
       "kind": "element",
       "level": "viewer",
       "crate": "none",

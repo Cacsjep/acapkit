@@ -6,6 +6,8 @@
     --text: #fff; --sec: #a1a1a8; --on-bg: #fff; --on-fg: #000;
     --accent: #ffcc33; --fill: #ffcc33; --fill-hover: #ffd75c; --on-fill: #000; --danger: #c4001a; --on-danger: #fff;
     --orange: #ff9f0a; --red: #ff6961; --green: #5ed88a; --blue: #64d2ff;
+    /* The series of a chart, in this order. Chosen for the dark surface. */
+    --chart-1: #338ced; --chart-2: #e76624; --chart-3: #00a888; --chart-4: #d28e05; --chart-5: #e24d8b; --chart-6: #0aac23; --chart-7: #9887ef; --chart-8: #eb6263;
     --gap: 12px; --inset: 5px; --r: 14px; --pr: 22px;
     /* Density: the heights of controls and rows. Set density="comfortable" or "compact" on any
        element; everything inside follows, also inside components. */
@@ -23,6 +25,7 @@
     --sep: #dedee3; --field: #fff; --label: #fff; --strip: #fff; --strip-hover: #f0f0f4;
     --text: #000; --sec: #636368; --on-bg: #1c1c1e; --on-fg: #fff;
     --accent: #8a6500; --orange: #a84e00; --red: #c4001a; --green: #1a7f4b; --blue: #0058b8;
+    --chart-1: #257de0; --chart-2: #f47230; --chart-3: #00b894; --chart-4: #f2a600; --chart-5: #ee7fac; --chart-6: #008a17; --chart-7: #6a4ce2; --chart-8: #ec4647;
     --shadow: 0 8px 28px rgba(0, 0, 0, 0.16), 0 0 0 1px var(--sep);
     color-scheme: light;
   }

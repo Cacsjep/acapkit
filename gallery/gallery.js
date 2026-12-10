@@ -74,6 +74,17 @@ const demos = {
     { title: 'Rows that can be pressed, compact', html: '<ak-table class="grow" selectable density="compact" label="Devices"><table><thead><tr><th data-key="name">Device</th><th data-key="ip" data-mono>Address</th><th data-key="state">State</th></tr></thead><tbody><tr><td>Front door</td><td>front-door.local</td><td>Recording</td></tr><tr><td>Car park</td><td>car-park.local</td><td>Idle</td></tr></tbody></table></ak-table>' },
     { title: 'No rows', html: '<ak-table class="grow" empty="No recordings yet"><table><thead><tr><th data-key="name">Name</th><th data-key="size" data-align="end">Size</th></tr></thead><tbody></tbody></table></ak-table>' },
   ],
+  'ak-chart': [
+    { title: 'Bars of one series over a day', note: 'time: the places are times. Move over the bars, or focus the chart and use the arrow keys.', html: '<ak-chart class="grow" id="c-one" time unit="objects" no-legend label="Objects per hour"></ak-chart>' },
+    { title: 'Stacked, with average, peak and zoom', note: 'stacked average peak zoom: the legend carries each series\' sum over the part that is seen and switches a series off; the slider shows a part (drag the window or its ends, two presses show all).', html: '<div class="grow stack"><ak-chart id="c-stack" time stacked average peak zoom></ak-chart><output id="c-stack-out" class="said"></output></div>' },
+    { title: 'Side by side', note: 'Without stacked the bars of a place stand beside each other. Names instead of times.', html: '<ak-chart class="grow" id="c-side"></ak-chart>' },
+    { title: 'Lines', note: 'type="line" total="mean" unit="km/h" decimals="1": the legend carries means; a place without a figure is a gap.', html: '<ak-chart class="grow" id="c-line" type="line" time total="mean" unit="km/h" decimals="1"></ak-chart>' },
+    { title: 'Stacked lines', html: '<ak-chart class="grow" id="c-area" type="line" time stacked></ak-chart>' },
+    { title: 'Compared with another span', note: 'compare: one more series with times of its own, dashed, over the whole width; its times stand under the chart\'s and in the tooltip. Here today over yesterday.', html: '<ak-chart class="grow" id="c-compare" time unit="objects"></ak-chart>' },
+    { title: 'Two thousand bars', note: 'A week in steps of five minutes, with a figure written by the app (format).', html: '<ak-chart class="grow" id="c-many" time zoom average></ak-chart>' },
+    { title: 'Being read, and nothing to show', html: '<ak-chart class="grow short" id="c-loading" time loading></ak-chart><ak-chart class="grow short" id="c-empty" empty-text="No objects in this time"></ak-chart>' },
+    { title: 'Saved as a picture', note: 'png({ title }) gives the chart as it is seen, with a title and the legend.', html: '<button class="pill small" data-chart-png="c-stack">Make the picture</button><img id="c-png" class="shot" alt="The chart as a picture" hidden>' },
+  ],
   'ak-split': [
     { title: 'Side by side, with limits', note: 'Drag the bar, or focus it and use the arrow keys. A double click puts it back.', html: '<ak-split class="grow tall" value="35" min="20" max="70" label="Resize the list"><div class="pane-demo">List</div><div class="pane-demo">Picture</div></ak-split>' },
     { title: 'One above the other', html: '<ak-split class="grow tall" orientation="vertical" value="60"><div class="pane-demo">Picture</div><div class="pane-demo">Details</div></ak-split>' },
@@ -423,6 +434,17 @@ document.addEventListener('statechange', (e) => {
   if (out) out.textContent = 'statechange: ' + JSON.stringify(e.detail);
 });
 document.addEventListener('click', (e) => {
+  const png = e.target.closest?.('[data-chart-png]');
+  if (png) {
+    document.getElementById(png.dataset.chartPng).png({ title: 'Objects per quarter of an hour' }).then((blob) => {
+      const img = document.getElementById('c-png');
+      if (img.src) URL.revokeObjectURL(img.src);
+      img.src = URL.createObjectURL(blob);
+      img.dataset.bytes = String(blob.size);
+      img.hidden = false;
+    });
+    return;
+  }
   const tint = e.target.closest?.('[data-filter]');
   if (tint) {
     const live = document.getElementById(tint.dataset.filter);
@@ -491,6 +513,37 @@ function presetSurface() {
 }
 addEventListener('hashchange', () => setTimeout(presetSurface));
 setTimeout(presetSurface);
+// The charts get their figures when their page is drawn. The figures are worked out, not drawn
+// by chance, so the checks can count on them.
+function presetCharts() {
+  const one = document.getElementById('c-one');
+  if (!one || one.data.x.length) return;
+  const day = Date.UTC(2026, 11, 9, 0, 0);
+  const wave = (i, n, phase = 0) => Math.max(0, Math.sin(((i + phase) / n) * Math.PI * 2 - 1.6)) ** 1.5;
+  const noise = (i, k) => ((i * 2654435761 + k * 40503) >>> 0) % 100 / 100;
+  const hours = Array.from({ length: 24 }, (_, i) => day + i * 3600e3);
+  const classes = [['Human', 60], ['Car', 110], ['Bike', 22], ['Truck', 14]];
+  const perHour = classes.map(([label, top], k) => ({ id: label.toLowerCase(), label, values: hours.map((_, i) => Math.round(top * (0.08 + wave(i, 24, k)) + noise(i, k) * top * 0.1)) }));
+  one.data = { x: hours, series: [perHour[0]] };
+  for (const el of document.querySelectorAll('#c-one, #c-stack, #c-line, #c-area, #c-compare, #c-many, #c-loading')) el.setAttribute('time-zone', 'UTC');
+  const stack = document.getElementById('c-stack');
+  const quarters = Array.from({ length: 96 }, (_, i) => day + i * 900e3);
+  stack.data = { x: quarters, series: classes.map(([label, top], k) => ({ id: label.toLowerCase(), label, values: quarters.map((_, i) => Math.round((top / 4) * (0.08 + wave(i, 96, k * 3)) + noise(i, k) * top * 0.03)) })) };
+  const out = document.getElementById('c-stack-out');
+  for (const name of ['rangechange', 'serieschange', 'pick']) stack.addEventListener(name, (e) => { out.textContent = `${name}: ${JSON.stringify(e.detail)}`; });
+  document.getElementById('c-side').data = { x: ['North gate', 'South gate', 'Car park', 'Ramp'], series: [{ id: 'in', label: 'In', values: [420, 310, 180, 95] }, { id: 'out', label: 'Out', values: [390, 335, 160, 120] }] };
+  document.getElementById('c-line').data = { x: hours, series: [{ id: 'avg', label: 'Average', values: hours.map((_, i) => (i === 3 || i === 4 ? null : 32 + 9 * Math.sin(i / 3.2) + noise(i, 1) * 3)) }, { id: 'v85', label: 'V85', values: hours.map((_, i) => (i === 3 || i === 4 ? null : 44 + 11 * Math.sin(i / 3.2) + noise(i, 2) * 4)) }] };
+  document.getElementById('c-area').data = { x: hours, series: perHour.slice(0, 3) };
+  const cmp = document.getElementById('c-compare');
+  cmp.data = { x: hours, series: [{ id: 'today', label: 'Today', values: perHour[1].values }] };
+  cmp.compare = { label: 'Yesterday', x: hours.map((t) => t - 86400e3), values: perHour[1].values.map((v, i) => Math.round(v * (0.75 + noise(i, 7) * 0.4))), color: '#ffb340' };
+  const many = document.getElementById('c-many');
+  const week = Array.from({ length: 2016 }, (_, i) => day - 6 * 86400e3 + i * 300e3);
+  many.format = (v) => `${Math.round(v)} obj`;
+  many.data = { x: week, series: [{ id: 'all', label: 'Objects', values: week.map((_, i) => Math.round(40 * (0.05 + wave(i % 288, 288)) * (0.6 + 0.4 * noise(Math.floor(i / 288), 3)) + noise(i, 5) * 4)) }] };
+}
+addEventListener('hashchange', () => setTimeout(presetCharts));
+setTimeout(presetCharts);
 // The buttons of the overlay examples.
 document.addEventListener('click', async (e) => {
   const b = e.target.closest?.('button');
