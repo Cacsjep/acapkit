@@ -65,6 +65,10 @@ ${complaints}`); }
     if (!p) throw new Error('element not found: ' + el);
     return p;
   };
+  const hover = async (el) => {
+    const p = await point(el);
+    await send('Input.dispatchMouseEvent', { type: 'mouseMoved', ...p });
+  };
   const click = async (el) => {
     const p = await point(el);
     await send('Input.dispatchMouseEvent', { type: 'mouseMoved', ...p });
@@ -419,6 +423,17 @@ ${complaints}`); }
     await click(`${dlg}.querySelector('[data-close=save]')`);
     await until(`!${dlg}.isOpen && ${said('ak-dialog')} === 'close: "save"'`, 'the save button closing the dialog');
     check(true, 'a button of the dialog closes it with its result');
+    const wide = `${Q('#widedlg')}`;
+    const pressed = Q('[data-open=widedlg]');
+    const calm = await ev(`getComputedStyle(${pressed}).backgroundColor`);
+    await click(pressed);
+    await until(`${wide}.isOpen`, 'the wide dialog');
+    check(await ev(`${wide}.querySelector('dialog').offsetWidth === Math.min(1400, document.documentElement.clientWidth - 32)`), 'a wide dialog takes the width of the page');
+    await click(`${wide}.querySelector('footer [data-close]')`);
+    await until(`!${wide}.isOpen`, 'the wide dialog to close');
+    await hover(pressed);
+    await sleep(300);
+    check(await ev(`${pressed}.matches(':hover') && getComputedStyle(${pressed}).backgroundColor === ${JSON.stringify(calm)}`), 'a pressed button stays readable under the pointer');
     await click(Q('[data-ask]'));
     await until(`document.querySelector('body > ak-dialog')?.isOpen`, 'the question');
     await click(`document.querySelector('body > ak-dialog [data-close=ok]')`);
