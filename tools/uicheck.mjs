@@ -488,7 +488,7 @@ ${complaints}`); }
 
     console.log('Live view');
     await ev(`location.hash = '#ak-live'`);
-    await until(`document.querySelectorAll('ak-live').length === 9`, 'the live page');
+    await until(`document.querySelectorAll('ak-live').length === 10`, 'the live page');
     const L = (i) => `document.querySelectorAll('ak-live')[${i}]`;
     const LS = (i, sel) => `${L(i)}.shadowRoot.querySelector(${JSON.stringify(sel)})`;
     await until(`${L(0)}.state === 'playing' && ${L(0)}.size.width === 1280`, 'the test picture');
@@ -550,6 +550,8 @@ ${complaints}`); }
     await until(`${LS(7, '.menu')}.matches(':popover-open')`, 'the source list again');
     check(await ev(`${L(7)}.shadowRoot.querySelectorAll('.menu [data-set=resolution]').length === 2`), 'the sizes follow the codec that plays');
     await key('Escape');
+    await until(`${L(9)}.state === 'playing'`, 'the veiled picture');
+    check(await ev(`(() => { const r = ${L(9)}.shadowRoot; const shot = r.querySelector('[part=picture]'); return !!shot.querySelector('canvas, img, video') && !shot.contains(r.querySelector('slot[name=overlay]')) && getComputedStyle(shot).filter.includes('blur') && getComputedStyle(r.querySelector('.over')).filter === 'none' && getComputedStyle(${L(0)}.shadowRoot.querySelector('[part=picture]')).filter === 'none'; })()`), 'the part "picture" takes a look of its own and the overlay keeps its own');
 
     console.log('Draw');
     await ev(`location.hash = '#ak-draw'`);
