@@ -186,6 +186,8 @@ needs a port of its own: change it there when another app has the same.
 - Live video: `<ak-live resolutions="camera" codecs="camera">` asks the camera which sizes and
   codecs it has. Shapes on the picture: `<ak-draw slot="overlay">` inside it, with `bar="below"`
   on the live view so the controls do not cover the drawing.
+  A look for the video alone (blurred, grey, darker) is CSS on its part:
+  `ak-live::part(picture) { filter: blur(6px); }`; what lies in the overlay keeps its own look.
 - A page: plain HTML, CSS and modules in `page/`. Paths are relative: `../api/view/...`.
 - Every control comes from the kit. Read `acapkit/docs/llms.txt` first: it lists each tag with an
   example (`<ak-switch>`, `<ak-select>`, `<ak-field>`, `<ak-number>`, `<ak-slider>`, `<ak-seg>`,

@@ -29,7 +29,8 @@ const styles = sheet(`
   :host([bar='below']) .frame:not(:fullscreen) .bar { top: 100%; bottom: auto; padding: 10px 0 0; background: none; opacity: 1; transform: none; pointer-events: auto; }
   :host([bar='below']) .frame:not(:fullscreen).idle { cursor: auto; }
   .pic.moving { transition: transform var(--t2) var(--ease-out); }
-  .pic > canvas, .pic > img, .pic > video { position: absolute; inset: 0; width: 100%; height: 100%; display: block; object-fit: fill; user-select: none; -webkit-user-drag: none; }
+  .shot { position: absolute; inset: 0; }
+  .shot > canvas, .shot > img, .shot > video { position: absolute; inset: 0; width: 100%; height: 100%; display: block; object-fit: fill; user-select: none; -webkit-user-drag: none; }
   .over { position: absolute; inset: 0; }
   .frame.zoomed { cursor: grab; }
   .frame.zoomed.panning { cursor: grabbing; }
@@ -149,10 +150,11 @@ export class Live extends Base {
     ],
     parts: [
       { name: 'frame', description: 'The box around the picture.' },
+      { name: 'picture', description: 'The picture itself, without what lies over it. For a look of the video alone, such as `ak-live::part(picture) { filter: blur(6px); }` for a scene that must not be recognised, or a grey and darker picture under coloured marks. What is in the slot "overlay" stays as it is.' },
       { name: 'controls', description: 'The bar of controls.' },
       { name: 'stats', description: 'The box of figures.' },
     ],
-    states: ['playing', 'controls below', 'connecting', 'stream lost and trying again', 'not allowed', 'codec not supported', 'stopped', 'with figures', 'with figures of the app', 'zoomed', 'with an overlay', 'without controls'],
+    states: ['playing', 'controls below', 'connecting', 'stream lost and trying again', 'not allowed', 'codec not supported', 'stopped', 'with figures', 'with figures of the app', 'zoomed', 'with an overlay', 'without controls', 'a look for the picture alone'],
     keyboard: 'Tab reaches the picture and each control. On the picture: Space plays or stops, F full screen, S figures, + and - zoom, 0 shows all, arrow keys move a zoomed picture.',
     example: '<ak-live resolutions="camera" codecs="camera"></ak-live>',
   };
@@ -197,7 +199,7 @@ export class Live extends Base {
     root.innerHTML = `
       <div class="frame" part="frame" tabindex="0" role="group">
         <div class="view">
-          <div class="pic"><div class="over"><slot name="overlay"></slot></div></div>
+          <div class="pic"><div class="shot" part="picture"></div><div class="over"><slot name="overlay"></slot></div></div>
           <div class="state" role="status"></div>
         </div>
         <dl class="stats" part="stats" hidden></dl>
@@ -214,7 +216,7 @@ export class Live extends Base {
         </div>
         <div class="menu" role="menu" popover="manual"></div>
       </div>`;
-    for (const name of ['frame', 'pic', 'state', 'stats', 'bar', 'live', 'menu']) this.#$[name] = root.querySelector('.' + name);
+    for (const name of ['frame', 'pic', 'shot', 'state', 'stats', 'bar', 'live', 'menu']) this.#$[name] = root.querySelector('.' + name);
     const $ = this.#$;
     $.frame.addEventListener('click', (e) => this.#click(e));
     $.frame.addEventListener('keydown', (e) => this.#key(e));
@@ -488,7 +490,7 @@ export class Live extends Base {
     this.#canvas = document.createElement('canvas');
     this.#canvas.width = 16;
     this.#canvas.height = 9;
-    this.#$.pic.prepend(this.#canvas);
+    this.#$.shot.prepend(this.#canvas);
     this.#worker = new Worker(new URL('./live/worker.js', import.meta.url), { type: 'module' });
     this.#worker.onmessage = (e) => this.#heard(e.data);
     this.#worker.onerror = () => this.#set('unsupported', 'The part that decodes the video could not be started');
@@ -524,7 +526,7 @@ export class Live extends Base {
         return this.#lost(why);
       },
     });
-    this.#$.pic.prepend(video);
+    this.#$.shot.prepend(video);
   }
 
   #useImg() {
@@ -542,7 +544,7 @@ export class Live extends Base {
       this.#paintStats();
     });
     img.addEventListener('error', () => { if (img.getAttribute('src')) this.#lost('The camera sent no picture'); });
-    this.#$.pic.prepend(img);
+    this.#$.shot.prepend(img);
   }
 
   #heard(m) {
