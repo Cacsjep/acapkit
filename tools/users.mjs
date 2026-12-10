@@ -118,9 +118,11 @@ export async function camask(dirArg, args) {
   // A body is JSON: given as text (--data) or read from a file (--data-file), sent with POST, or with PUT (--put).
   const method = args.includes('--put') ? 'PUT' : 'POST';
   const body = args.includes('--data-file') ? ['-X', method, '-H', 'Content-Type: application/json', '--data-binary', '@' + resolve(flag('data-file', ''))] : args.includes('--data') ? ['-X', method, '-H', 'Content-Type: application/json', '-d', flag('data', '{}')] : null;
-  const answer = ask(who, `https://${cam.ip}${path}`, [...(body ?? (args.includes('--put') ? ['-X', 'PUT'] : args.includes('--post') ? ['-X', 'POST'] : args.includes('--delete') ? ['-X', 'DELETE'] : [])), '-w', '\n%{http_code}']);
-  const lines = answer.split(/\r?\n/);
+  const answer = ask(who, `https://${cam.ip}${path}`, [...(body ?? (args.includes('--put') ? ['-X', 'PUT'] : args.includes('--post') ? ['-X', 'POST'] : args.includes('--delete') ? ['-X', 'DELETE'] : [])), ...(args.includes('--head') ? ['-i'] : []), '-w', '\n%{http_code}']);
+  let lines = answer.split(/\r?\n/);
   const status = lines.pop();
+  // With --head the headers come first. The login round's own answer (401) is left out: only the last one counts.
+  if (args.includes('--head')) lines = lines.slice(lines.findLastIndex((l) => l.startsWith('HTTP/')));
   const most = Number(flag('lines', '30'));
   const hide = (text) => text.replaceAll(cam.ip, '<camera>').replace(/\b[0-9A-F]{12}\b/g, '<serial>');
   console.log(`${level}: ${status}`);

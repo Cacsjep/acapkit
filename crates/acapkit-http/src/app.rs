@@ -394,6 +394,39 @@ mod tests {
     }
 
     #[test]
+    fn a_response_carries_headers_of_the_app() {
+        let mut out = Vec::new();
+        crate::write(&mut out, &Response::new(200, "application/octet-stream", vec![1, 2, 3]).header("X-Demo-Progress", "20/42").header("X-Demo-Sample", " 8 ")).unwrap();
+        let text = String::from_utf8_lossy(&out).into_owned();
+        let (head, _) = text.split_once("\r\n\r\n").unwrap();
+        assert!(head.contains("\r\nX-Demo-Progress: 20/42\r\nX-Demo-Sample: 8\r\n"), "{head}");
+        // The server's own headers are still there, once each.
+        assert_eq!(head.matches("Cache-Control: no-store").count(), 1, "{head}");
+        assert_eq!(head.matches("Content-Length: 3").count(), 1, "{head}");
+    }
+
+    #[test]
+    fn a_value_cannot_start_a_header_of_its_own() {
+        let mut out = Vec::new();
+        crate::write(&mut out, &Response::json(200, "{}").header("X-Demo-Name", "a\r\nSet-Cookie: x=1")).unwrap();
+        let head = String::from_utf8(out).unwrap();
+        assert!(head.contains("X-Demo-Name: a  Set-Cookie: x=1\r\n"), "{head}");
+        assert!(!head.contains("\r\nSet-Cookie"), "{head}");
+    }
+
+    #[test]
+    #[should_panic(expected = "written by the server itself")]
+    fn the_servers_own_headers_cannot_be_set() {
+        let _ = Response::json(200, "{}").header("cache-control", "max-age=60");
+    }
+
+    #[test]
+    #[should_panic(expected = "must be letters, digits")]
+    fn a_header_name_is_plain() {
+        let _ = Response::json(200, "{}").header("X Demo: y", "1");
+    }
+
+    #[test]
     fn nothing_is_cached() {
         let mut out = Vec::new();
         crate::write(&mut out, &Response::json(200, "{}")).unwrap();
