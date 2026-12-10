@@ -281,6 +281,10 @@ GLib main loop (every call into the library is made on that thread; the first is
 `g_idle_add`). `folder()` is the app's folder or a sentence for the user. `Files::following` of
 `acapkit-data` asks for the folder with every request, and `Limits.reserve` keeps room free.
 `App::group("storage")` makes the build write the group into the manifest.
+Without more, a storage the device asks back (`AX_STORAGE_EXITING_EVENT`: an unmount or a format in
+the camera's settings) is given back at once, while the app may still have files open on it. With
+`hold_while_leaving(most)` the kit keeps it in the state `Leaving` until `let_go()` or until `most` is
+over, so the app closes them first; a card that is pulled out is gone at once all the same.
 
 Measured with the example app on the dev camera (AXIS P3265-V, AXIS OS 12.11, a 128 GB card,
 December 2026):
