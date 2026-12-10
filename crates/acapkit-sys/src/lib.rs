@@ -1,6 +1,8 @@
 //! What the system tells about load: CPU time per thread of this process, CPU of the whole device,
 //! memory of this process and of the whole device, and temperatures where a file gives one. Linux
 //! only; elsewhere empty.
+//!
+//! [`log`] writes a line to the camera's log with a level, and [`stop`] hears the request to stop.
 
 use std::collections::HashMap;
 
@@ -182,6 +184,91 @@ pub fn space(_folder: &std::path::Path) -> Option<(u64, u64)> {
     None
 }
 
+/// Lines for the camera's log, each with a level.
+///
+/// The camera runs an app as a service and keeps what the app writes to stderr, per app
+/// (`systemlog.cgi?appname=<app>`, `<ak-log>`, `node tools/acap.mjs logs`). A line that starts
+/// with `<3>` or `<4>` is kept as an error or a warning, and every other line, such as one of
+/// `eprintln!`, as information. So a level costs nothing but its mark, and no library is opened.
+///
+/// Measured on an AXIS P3265-V with AXIS OS 12.11.147: the three lines of the example below come
+/// back from the camera's log as `[ INFO ]`, `[ WARNING ]` and `[ ERR ]`. Other devices and AXIS OS
+/// versions were not tried.
+///
+/// Why the level matters: `<ak-log>` shows warnings and errors in their colours and can show them
+/// alone. Write an error for what the owner must see after the fact (the app ran out of room, a
+/// part could not be opened), a warning for what went wrong and was handled, and information
+/// for what merely happened.
+///
+/// ```
+/// acapkit_sys::log::info("the card is ready");
+/// acapkit_sys::log::warn("the card is nearly full");
+/// acapkit_sys::log::error(&format!("the index could not be written: {}", "No space left on device"));
+/// ```
+///
+/// On a PC (started from a terminal, in a test) the same lines go to stderr with the word
+/// `warning:` or `error:` in front, and information as it is.
+pub mod log {
+    use std::io::Write;
+
+    /// How much a line matters.
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    pub enum Level {
+        /// Something happened.
+        Info,
+        /// Something went wrong and was handled.
+        Warn,
+        /// Something went wrong and the owner must know.
+        Error,
+    }
+
+    /// Something happened.
+    pub fn info(text: &str) {
+        write(Level::Info, text);
+    }
+
+    /// Something went wrong and was handled.
+    pub fn warn(text: &str) {
+        write(Level::Warn, text);
+    }
+
+    /// Something went wrong and the owner must know.
+    pub fn error(text: &str) {
+        write(Level::Error, text);
+    }
+
+    /// Writes one message with its level. A message of several lines stays one message.
+    pub fn write(level: Level, text: &str) {
+        // A service's stderr leads to the system's log, which says so with this variable.
+        let service = std::env::var_os("JOURNAL_STREAM").is_some();
+        // One write, so that lines of two threads do not run into each other.
+        let _ = std::io::stderr().lock().write_all(lines(level, text, service).as_bytes());
+    }
+
+    /// The text as it is written: for a service every line with the mark of its level (syslog's
+    /// numbers: 3 error, 4 warning, 6 information), elsewhere with a word in front.
+    pub(crate) fn lines(level: Level, text: &str, service: bool) -> String {
+        let mark = match (service, level) {
+            (true, Level::Error) => "<3>",
+            (true, Level::Warn) => "<4>",
+            (true, Level::Info) => "<6>",
+            (false, Level::Error) => "error: ",
+            (false, Level::Warn) => "warning: ",
+            (false, Level::Info) => "",
+        };
+        let mut out = String::new();
+        for (i, line) in text.trim_end_matches(['\r', '\n']).split('\n').enumerate() {
+            // Only the first line of a PC's message carries the word; the log needs the mark on each.
+            if service || i == 0 {
+                out.push_str(mark);
+            }
+            out.push_str(line.trim_end_matches('\r'));
+            out.push('\n');
+        }
+        out
+    }
+}
+
 /// The request to stop. The camera sends SIGTERM when the app is stopped, updated or removed.
 pub mod stop {
     use std::sync::atomic::{AtomicBool, Ordering};
@@ -269,6 +356,26 @@ mod tests {
         assert_eq!(meminfo("MemTotal: many kB\nMemAvailable: 5 kB\n"), None);
         // Never more available than there is.
         assert_eq!(meminfo("MemTotal: 1024 kB\nMemAvailable: 4096 kB\n").map(|m| m.available_mb), Some(1.0));
+    }
+
+    #[test]
+    fn a_service_marks_every_line_with_its_level() {
+        use log::{lines, Level};
+        assert_eq!(lines(Level::Error, "the card is gone", true), "<3>the card is gone\n");
+        assert_eq!(lines(Level::Warn, "nearly full\n", true), "<4>nearly full\n");
+        assert_eq!(lines(Level::Info, "ready", true), "<6>ready\n");
+        // A message of several lines: each line carries the mark, or the log would take the rest as information.
+        assert_eq!(lines(Level::Error, "could not open\r\nNo such file", true), "<3>could not open\n<3>No such file\n");
+        assert_eq!(lines(Level::Info, "", true), "<6>\n");
+    }
+
+    #[test]
+    fn a_pc_gets_a_word_instead_of_the_mark() {
+        use log::{lines, Level};
+        assert_eq!(lines(Level::Error, "the card is gone", false), "error: the card is gone\n");
+        assert_eq!(lines(Level::Warn, "nearly full", false), "warning: nearly full\n");
+        assert_eq!(lines(Level::Info, "ready", false), "ready\n");
+        assert_eq!(lines(Level::Warn, "one\ntwo", false), "warning: one\ntwo\n");
     }
 
     #[test]

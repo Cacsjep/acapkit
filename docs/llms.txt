@@ -557,7 +557,7 @@ Route: PUT api/admin/settings answers Body: { key: value } with the keys to chan
 
 ### <ak-log>
 
-What the app wrote to the camera's log (with eprintln!), read again every few seconds. With a search, a choice of warnings or errors, pause and copy. The camera's host name is not shown.
+What the app wrote to the camera's log (with eprintln!, or with a level through acapkit_sys::log), read again every few seconds. With a search, a choice of warnings or errors, pause and copy. The camera's host name is not shown.
 
 Level: admin. Crate: none.
 

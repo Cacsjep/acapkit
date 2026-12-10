@@ -160,7 +160,7 @@ export class Log extends Light {
 
   static describe = {
     tag: 'ak-log',
-    purpose: 'What the app wrote to the camera\'s log (with eprintln!), read again every few seconds. With a search, a choice of warnings or errors, pause and copy. The camera\'s host name is not shown.',
+    purpose: 'What the app wrote to the camera\'s log (with eprintln!, or with a level through acapkit_sys::log), read again every few seconds. With a search, a choice of warnings or errors, pause and copy. The camera\'s host name is not shown.',
     level: 'admin',
     crate: 'none',
     routes: [{ method: 'GET', path: '/axis-cgi/admin/systemlog.cgi?appname=<app>', answer: 'The camera\'s own: the log lines of one app as text. Only an administrator may read it. It takes no other query.' }],
