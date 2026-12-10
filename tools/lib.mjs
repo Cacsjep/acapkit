@@ -1,5 +1,5 @@
 // What the kit's tools share: where the repository is, and a server for its files.
-import { createServer } from 'node:http';
+import { createServer, request } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { join, extname, dirname, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -15,9 +15,11 @@ const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; ch
  * Serves the repository's files, or those of another folder. Nothing is cached, as on a camera.
  * `find`, when given, says which file an address is: it gets the path (a folder already ends in
  * index.html) and returns [folder, path inside it], a text to redirect to, or nothing for "not found".
+ * `pass`, when given, is asked first: it answers a request itself and returns true, or leaves it.
  */
-export function serve(port, dir = root, find = null) {
+export function serve(port, dir = root, find = null, pass = null) {
   const server = createServer(async (req, res) => {
+    if (pass && pass(req, res)) return;
     let path = decodeURIComponent(new URL(req.url, 'http://x').pathname);
     if (path === '/' && dir === root && !find) { res.writeHead(302, { Location: '/gallery/' }); return res.end(); }
     if (path.endsWith('/')) path += 'index.html';
@@ -40,4 +42,26 @@ export function serve(port, dir = root, find = null) {
     }
   });
   return new Promise((ok, fail) => server.once('error', fail).listen(port, '127.0.0.1', () => ok(server)));
+}
+
+/**
+ * Passes a request on to a backend on this machine and its answer back, piece by piece as it
+ * comes, so that a stream of events arrives as it is sent. The backend gets the path as it came
+ * and, like behind a camera's proxy, the host the browser used as X-Forwarded-Host.
+ */
+export function passOn(req, res, backend) {
+  const to = new URL(backend);
+  const headers = { ...req.headers, host: to.host, 'x-forwarded-host': req.headers.host || '' };
+  const out = request({ host: to.hostname, port: to.port || 80, method: req.method, path: req.url, headers }, (answer) => {
+    res.writeHead(answer.statusCode, answer.headers);
+    answer.pipe(res);
+  });
+  out.on('error', (e) => {
+    if (res.headersSent) return res.destroy();
+    res.writeHead(502, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+    res.end(JSON.stringify({ error: `The app does not answer on ${to.host} (${e.code || e.message}). Start it on this machine first.` }));
+  });
+  // The browser went away (a closed page, an event stream that ended): let go of the backend too.
+  res.on('close', () => out.destroy());
+  req.pipe(out);
 }

@@ -11,7 +11,7 @@ import { execFileSync, execSync, spawnSync } from 'node:child_process';
 import { cp, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { existsSync, readFileSync } from 'node:fs';
 import { basename, dirname, join, relative, resolve } from 'node:path';
-import { root, serve } from './lib.mjs';
+import { root, serve, passOn } from './lib.mjs';
 
 const BUILDER = 'acapkit-builder';
 const IMAGE = 'acapkit-build';
@@ -92,24 +92,38 @@ async function assemble(dir) {
 
 /**
  * Serves an app's pages on this machine as the camera would: at /local/<app>/ui/, with the kit
- * beside them as kit/, under the camera's content policy. There is no backend: the page answers
- * its own requests with setFake() from kit.js, which is how every state of a page is built and
- * looked at before a camera is involved. Files are read anew with every request.
+ * beside them as kit/, under the camera's content policy. Files are read anew with every request.
+ *
+ * Without a backend the page answers its own requests with setFake() from kit.js, which is how
+ * every state of a page is built and looked at before a camera is involved.
+ *
+ * With "--backend http://127.0.0.1:<port>" what the page asks under /local/<app>/api/ goes to
+ * the app itself, started on this machine ("cargo run -- --addr 127.0.0.1:<port>"): the real page
+ * on the real app, with the stand-ins its crates have for a PC. Streams of events pass as they come.
  */
-export async function page(dirArg, portArg) {
+export async function page(dirArg, args = []) {
   const dir = resolve(dirArg || '.');
   const c = await config(dir);
   if (!existsSync(join(dir, 'page', 'index.html'))) throw new Error(`${join(dir, 'page')} needs an index.html`);
-  const port = Number(portArg) || 5181;
+  const at = args.indexOf('--backend');
+  const backend = at < 0 ? '' : String(args[at + 1] || '');
+  if (at >= 0 && !/^http:\/\/[^/]+\/?$/.test(backend)) throw new Error('Use: page <app folder> [port] --backend http://127.0.0.1:<port of the app on this machine>');
+  const port = Number(args.find((a, i) => /^\d+$/.test(a) && i !== at + 1)) || 5181;
   const mount = `/local/${c.name}/ui/`;
-  await serve(port, dir, (path) => {
-    if (path === '/index.html') return mount;
-    if (!path.startsWith(mount)) return null;
-    const rest = path.slice(mount.length);
-    return rest.startsWith('kit/') ? [join(root, 'ui'), rest.slice(4)] : [join(dir, 'page'), rest];
-  });
+  const api = `/local/${c.name}/api/`;
+  await serve(
+    port,
+    dir,
+    (path) => {
+      if (path === '/index.html') return mount;
+      if (!path.startsWith(mount)) return null;
+      const rest = path.slice(mount.length);
+      return rest.startsWith('kit/') ? [join(root, 'ui'), rest.slice(4)] : [join(dir, 'page'), rest];
+    },
+    backend ? (req, res) => req.url.startsWith(api) && (passOn(req, res, backend), true) : null
+  );
   console.log(`The page of ${c.name} is on http://localhost:${port}${mount}  (Ctrl+C stops it)
-It has no backend here: let the page answer itself with setFake() from ./kit/kit.js.`);
+${backend ? `What it asks under ${api} goes to the app on ${backend}.` : 'It has no backend here: let the page answer itself with setFake() from ./kit/kit.js.'}`);
 }
 
 function manifest(c, described) {
