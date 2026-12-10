@@ -1,4 +1,4 @@
-// <ak-draw>: shapes over a picture. Points, lines with a direction, rectangles and polygons, drawn
+// <ak-draw>: shapes over a picture. Points, lines (also with bends) with a direction, rectangles and polygons, drawn
 // and changed with the pointer or the keyboard. Every coordinate is a fraction of the picture
 // (0 to 1), so a shape means the same on every stream size. Put it in the overlay slot of
 // <ak-live> and it lies on the picture exactly, also when that has bars or is zoomed.
@@ -79,11 +79,12 @@ export class Draw extends Base {
       { name: 'max', type: 'number', description: 'The most shapes there can be. Once reached, nothing new is drawn.' },
       { name: 'aspect', type: 'number', description: 'Width divided by height that rectangles keep, in pixels of the picture: 1 for a square, 1.778 for 16:9.' },
       { name: 'direction', type: 'boolean', description: 'New lines get a direction: an arrow across the line that a press turns around. For counting what crosses.' },
+      { name: 'line-points', type: 'number', default: '2', description: 'The most points a line may have, 2 to 64. Above 2 a line can get bends: it is drawn by dragging as before, and the selected line shows a small dot on the middle of each part; dragging that dot makes a new point there. Two presses on a point, or Delete on it, take it out again. A line that is set with more points than this keeps them and gets no more.' },
       { name: 'filled', type: 'boolean', description: 'Rectangles and polygons are filled faintly in their colour. Without it only their edges are drawn, so the picture inside stays clear. A shape with `fill: true` or `fill: false` decides for itself.' },
       { name: 'label', type: 'string', default: 'Shapes on the picture', description: 'The accessible name.' },
     ],
     properties: [
-      { name: 'value', type: 'Shape[]', description: 'The shapes. { id, type: "point", x, y } | { id, type: "line", points: [[x, y], [x, y]], dir?: 1 | -1 | 0 } | { id, type: "rect", x, y, w, h } | { id, type: "polygon", points: [[x, y], ...] }. Each may carry `label` (a badge above the shape), `notes` ({ top, right, bottom, left }, each a text or { text, tone } with the tone "on", "warn" or "bad": badges at the sides of the shape, each with its arc towards the shape; without a tone the arc of a badge has the colour of the shape), `color` and `fill` (true or false: filled faintly or not, whatever the element says). All numbers are fractions of the picture.' },
+      { name: 'value', type: 'Shape[]', description: 'The shapes. { id, type: "point", x, y } | { id, type: "line", points: [[x, y], [x, y], ...] (two or more, see `line-points`), dir?: 1 | -1 | 0 (which way of crossing counts: with 1 the arrow points to the right of the line as seen from its first point towards its last, with -1 to the left, with 0 both ways; it holds for every part of a line with bends) } | { id, type: "rect", x, y, w, h } | { id, type: "polygon", points: [[x, y], ...] }. Each may carry `label` (a badge above the shape), `notes` ({ top, right, bottom, left }, each a text or { text, tone } with the tone "on", "warn" or "bad": badges at the sides of the shape, each with its arc towards the shape; without a tone the arc of a badge has the colour of the shape), `color` and `fill` (true or false: filled faintly or not, whatever the element says). All numbers are fractions of the picture.' },
       { name: 'selected', type: 'string | null', description: 'The id of the selected shape.' },
       { name: 'canUndo', type: 'boolean', readonly: true, description: 'Whether there is a step to take back.' },
       { name: 'canRedo', type: 'boolean', readonly: true, description: 'Whether a step that was taken back can be done again.' },
@@ -100,12 +101,12 @@ export class Draw extends Base {
     ],
     slots: [],
     parts: [],
-    states: ['empty with a tool', 'with every kind of shape', 'one selected', 'drawing a polygon', 'read only', 'with labels and colours', 'filled', 'with notes at the sides'],
-    keyboard: 'Tab reaches each shape, then the corners of the selected one. Arrow keys move a shape or a corner (with Shift in larger steps). Delete removes it. D turns the direction of a line. Enter ends a polygon, Escape gives up drawing or deselects. Ctrl+Z takes back, Ctrl+Y does again.',
+    states: ['empty with a tool', 'with every kind of shape', 'one selected', 'drawing a polygon', 'read only', 'with labels and colours', 'filled', 'with notes at the sides', 'a line with bends'],
+    keyboard: 'Tab reaches each shape, then the corners of the selected one. Arrow keys move a shape or a corner (with Shift in larger steps). Delete removes it; on a corner of a polygon or a point of a line with bends it removes that point. D turns the direction of a line. Enter ends a polygon, Escape gives up drawing or deselects. Ctrl+Z takes back, Ctrl+Y does again.',
     example: '<ak-live><ak-draw slot="overlay" tool="polygon" max="4"></ak-draw></ak-live>',
   };
 
-  static observedAttributes = ['tool', 'readonly', 'max', 'aspect', 'direction', 'label', 'filled'];
+  static observedAttributes = ['tool', 'readonly', 'max', 'aspect', 'direction', 'label', 'filled', 'line-points'];
 
   #svg = null;
   #shapes = [];
@@ -200,6 +201,10 @@ export class Draw extends Base {
   #newId() { return `s${++this.#ids}`; }
   #off() { return this.hasAttribute('readonly'); }
   #full() { return this.hasAttribute('max') && this.#shapes.length >= Number(this.getAttribute('max')); }
+  /** The most points a line may have. */
+  #linePoints() { return Math.max(2, Math.min(64, Math.floor(Number(this.getAttribute('line-points')) || 2))); }
+  /** The fewest points a shape keeps, or 0 for a shape whose points cannot be taken out. */
+  #fewest(s) { return s?.type === 'polygon' ? 3 : s?.type === 'line' ? 2 : 0; }
   #tool() { return this.#off() || this.#full() ? '' : this.getAttribute('tool') || ''; }
 
   /** Remembers the shapes as they are, before a change. */
@@ -344,7 +349,7 @@ export class Draw extends Base {
     return this.#after();
   }
 
-  /** Two presses on a corner of a polygon take it out; two presses while drawing end the polygon. */
+  /** Two presses on a corner of a polygon or a point of a line with bends take it out; two presses while drawing end the polygon. */
   #twice(e) {
     if (this.#off()) return;
     if (this.#draft) {
@@ -358,7 +363,8 @@ export class Draw extends Base {
 
   #dropCorner(id, i) {
     const s = this.#shapes.find((x) => x.id === id);
-    if (!s || s.type !== 'polygon' || s.points.length <= 3) return;
+    const fewest = this.#fewest(s);
+    if (!fewest || s.points.length <= fewest) return;
     this.#keep();
     s.points.splice(i, 1);
     this.#after();
@@ -395,7 +401,7 @@ export class Draw extends Base {
     }
     if (k === 'Delete' || k === 'Backspace') {
       e.preventDefault();
-      if (handle && s.type === 'polygon' && s.points.length > 3) return this.#dropCorner(s.id, Number(handle.dataset.h));
+      if (handle && this.#fewest(s) && s.points.length > this.#fewest(s)) return this.#dropCorner(s.id, Number(handle.dataset.h));
       return this.remove(s.id);
     }
     if (k.toLowerCase() === 'd' && s.type === 'line' && 'dir' in s) {
@@ -437,16 +443,25 @@ export class Draw extends Base {
       }
       else if (s.type === 'polygon') body = `<polygon class="s" points="${pts.map(px).join(' ')}"/>`;
       else {
-        body = `<line class="hit" x1="${pts[0][0] * W}" y1="${pts[0][1] * H}" x2="${pts[1][0] * W}" y2="${pts[1][1] * H}"/><line class="s thin" x1="${pts[0][0] * W}" y1="${pts[0][1] * H}" x2="${pts[1][0] * W}" y2="${pts[1][1] * H}"/>`;
+        const path = pts.map(px).join(' ');
+        body = `<polyline class="hit" points="${path}"/><polyline class="s thin" points="${path}"/>`;
         if ('dir' in s) {
-          // Arrows across the line at its middle say which way of crossing counts.
-          const ax = (pts[1][0] - pts[0][0]) * W;
-          const ay = (pts[1][1] - pts[0][1]) * H;
+          // Arrows across the line say which way of crossing counts. They stand at the middle of
+          // the line's length, across the part that lies there.
+          const lens = pts.slice(1).map((q, i) => Math.hypot((q[0] - pts[i][0]) * W, (q[1] - pts[i][1]) * H));
+          let rest = lens.reduce((sum, l) => sum + l, 0) / 2;
+          let part = 0;
+          while (part < lens.length - 1 && rest > lens[part]) { rest -= lens[part]; part++; }
+          const from = pts[part];
+          const to = pts[part + 1];
+          const share = lens[part] ? rest / lens[part] : 0.5;
+          const ax = (to[0] - from[0]) * W;
+          const ay = (to[1] - from[1]) * H;
           const len = Math.hypot(ax, ay) || 1;
           const nx = -ay / len;
           const ny = ax / len;
-          const mx = ((pts[0][0] + pts[1][0]) / 2) * W;
-          const my = ((pts[0][1] + pts[1][1]) / 2) * H;
+          const mx = (from[0] + (to[0] - from[0]) * share) * W;
+          const my = (from[1] + (to[1] - from[1]) * share) * H;
           const arrow = (sign) => {
             const tipX = mx + nx * 22 * sign;
             const tipY = my + ny * 22 * sign;
@@ -472,7 +487,9 @@ export class Draw extends Base {
       const label = '';
       parts.push(`<g data-id="${esc(s.id)}" data-key="g:${esc(s.id)}" class="${[on ? 'on' : '', (s.fill ?? this.hasAttribute('filled')) ? 'full' : ''].filter(Boolean).join(' ')}"${off ? '' : ` tabindex="0" role="button" aria-label="${esc(name)}${on ? ', selected' : ''}"`}>${body}${label}</g>`);
       if (on && s.type !== 'point') {
-        if (s.type === 'polygon') pts.forEach((p, i) => { const q = pts[(i + 1) % pts.length]; parts.push(`<circle class="h mid" data-id="${esc(s.id)}" data-h="${i}" data-mid="1" cx="${((p[0] + q[0]) / 2) * W}" cy="${((p[1] + q[1]) / 2) * H}" r="4.5"/>`); });
+        // A dot on the middle of an edge makes a new corner there: every edge of a polygon, and the parts of a line that may still get points.
+        const edges = s.type === 'polygon' ? pts.length : s.type === 'line' && pts.length < this.#linePoints() ? pts.length - 1 : 0;
+        for (let i = 0; i < edges; i++) { const p = pts[i]; const q = pts[(i + 1) % pts.length]; parts.push(`<circle class="h mid" data-id="${esc(s.id)}" data-h="${i}" data-mid="1" cx="${((p[0] + q[0]) / 2) * W}" cy="${((p[1] + q[1]) / 2) * H}" r="4.5"/>`); }
         pts.forEach((p, i) => parts.push(`<circle class="h" data-id="${esc(s.id)}" data-h="${i}" data-key="h:${esc(s.id)}:${i}" tabindex="0" role="button" aria-label="Corner ${i + 1} of ${esc(name)}" cx="${p[0] * W}" cy="${p[1] * H}" r="6.5"/>`));
       }
     }

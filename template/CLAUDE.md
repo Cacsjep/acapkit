@@ -187,6 +187,7 @@ needs a port of its own: change it there when another app has the same.
 - Live video: `<ak-live resolutions="camera" codecs="camera">` asks the camera which sizes and
   codecs it has. Shapes on the picture: `<ak-draw slot="overlay">` inside it, with `bar="below"`
   on the live view so the controls do not cover the drawing.
+  A line may get bends: `line-points="8"` lets the user add points on a selected line.
   A look for the video alone (blurred, grey, darker) is CSS on its part:
   `ak-live::part(picture) { filter: blur(6px); }`; what lies in the overlay keeps its own look.
   A canvas the page draws itself (lines, a heat map) goes into `slot="surface"`, which is not

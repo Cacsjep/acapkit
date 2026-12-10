@@ -2313,6 +2313,12 @@
           "description": "New lines get a direction: an arrow across the line that a press turns around. For counting what crosses."
         },
         {
+          "name": "line-points",
+          "type": "number",
+          "default": "2",
+          "description": "The most points a line may have, 2 to 64. Above 2 a line can get bends: it is drawn by dragging as before, and the selected line shows a small dot on the middle of each part; dragging that dot makes a new point there. Two presses on a point, or Delete on it, take it out again. A line that is set with more points than this keeps them and gets no more."
+        },
+        {
           "name": "filled",
           "type": "boolean",
           "description": "Rectangles and polygons are filled faintly in their colour. Without it only their edges are drawn, so the picture inside stays clear. A shape with `fill: true` or `fill: false` decides for itself."
@@ -2328,7 +2334,7 @@
         {
           "name": "value",
           "type": "Shape[]",
-          "description": "The shapes. { id, type: \"point\", x, y } | { id, type: \"line\", points: [[x, y], [x, y]], dir?: 1 | -1 | 0 } | { id, type: \"rect\", x, y, w, h } | { id, type: \"polygon\", points: [[x, y], ...] }. Each may carry `label` (a badge above the shape), `notes` ({ top, right, bottom, left }, each a text or { text, tone } with the tone \"on\", \"warn\" or \"bad\": badges at the sides of the shape, each with its arc towards the shape; without a tone the arc of a badge has the colour of the shape), `color` and `fill` (true or false: filled faintly or not, whatever the element says). All numbers are fractions of the picture."
+          "description": "The shapes. { id, type: \"point\", x, y } | { id, type: \"line\", points: [[x, y], [x, y], ...] (two or more, see `line-points`), dir?: 1 | -1 | 0 (which way of crossing counts: with 1 the arrow points to the right of the line as seen from its first point towards its last, with -1 to the left, with 0 both ways; it holds for every part of a line with bends) } | { id, type: \"rect\", x, y, w, h } | { id, type: \"polygon\", points: [[x, y], ...] }. Each may carry `label` (a badge above the shape), `notes` ({ top, right, bottom, left }, each a text or { text, tone } with the tone \"on\", \"warn\" or \"bad\": badges at the sides of the shape, each with its arc towards the shape; without a tone the arc of a badge has the colour of the shape), `color` and `fill` (true or false: filled faintly or not, whatever the element says). All numbers are fractions of the picture."
         },
         {
           "name": "selected",
@@ -2388,9 +2394,10 @@
         "read only",
         "with labels and colours",
         "filled",
-        "with notes at the sides"
+        "with notes at the sides",
+        "a line with bends"
       ],
-      "keyboard": "Tab reaches each shape, then the corners of the selected one. Arrow keys move a shape or a corner (with Shift in larger steps). Delete removes it. D turns the direction of a line. Enter ends a polygon, Escape gives up drawing or deselects. Ctrl+Z takes back, Ctrl+Y does again.",
+      "keyboard": "Tab reaches each shape, then the corners of the selected one. Arrow keys move a shape or a corner (with Shift in larger steps). Delete removes it; on a corner of a polygon or a point of a line with bends it removes that point. D turns the direction of a line. Enter ends a polygon, Escape gives up drawing or deselects. Ctrl+Z takes back, Ctrl+Y does again.",
       "example": "<ak-live><ak-draw slot=\"overlay\" tool=\"polygon\" max=\"4\"></ak-draw></ak-live>"
     },
     {
