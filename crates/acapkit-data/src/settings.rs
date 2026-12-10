@@ -27,6 +27,9 @@ pub struct Field {
     group: String,
     kind: Kind,
     default: Value,
+    /// The default as the app gave it, before it was put onto the step: a step set afterwards puts it
+    /// onto that one, so the order of `default` and `step` does not matter.
+    asked: Option<Value>,
     read_only: bool,
     /// The field is shown only while another field has one of these values.
     when: Option<(String, Vec<String>)>,
@@ -36,7 +39,7 @@ impl Field {
     fn new(key: &str, label: &str, kind: Kind, default: Value) -> Field {
         // A dot is for the full path of a camera parameter: root.Brand.ProdShortName.
         assert!(!key.is_empty() && key.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '.'), "the key \"{key}\" may hold letters, digits, _ and . only");
-        Field { key: key.into(), label: label.into(), hint: String::new(), group: String::new(), kind, default, read_only: false, when: None }
+        Field { key: key.into(), label: label.into(), hint: String::new(), group: String::new(), kind, default, asked: None, read_only: false, when: None }
     }
 
     /// A line of text, 200 characters at most unless [`Field::max`] says otherwise.
@@ -153,7 +156,8 @@ impl Field {
         if let Kind::Number { step, .. } = &mut self.kind {
             *step = by;
         }
-        self
+        let asked = self.asked.take().unwrap_or_else(|| self.default.clone());
+        self.default(asked)
     }
 
     /// What a number counts: "fps", "s", "%".
@@ -168,7 +172,7 @@ impl Field {
     pub fn default(mut self, value: impl Into<Value>) -> Field {
         let value = value.into();
         match self.check(&value) {
-            Ok(value) => self.default = value,
+            Ok(checked) => (self.default, self.asked) = (checked, Some(value)),
             Err(why) => panic!("the default of {} does not fit: {why}", self.key),
         }
         self
@@ -508,6 +512,16 @@ mod tests {
             Field::choice("mode", "Mode", &[("day", "Day"), ("night", "Night")]).hint("When it runs"),
             Field::text("note", "Note").lines(3),
         ]
+    }
+
+    #[test]
+    fn a_default_stays_whatever_comes_first_default_or_step() {
+        let first = Settings::new(vec![Field::number("speed", "Speed", 0.001, 1.0).default(0.02).step(0.005)]);
+        let then = Settings::new(vec![Field::number("speed", "Speed", 0.001, 1.0).step(0.005).default(0.02)]);
+        assert_eq!(first.number("speed"), 0.021);
+        assert_eq!(then.number("speed"), 0.021);
+        let plain = Settings::new(vec![Field::number("n", "N", 2.0, 9.0).step(0.5)]);
+        assert_eq!(plain.number("n"), 2.0);
     }
 
     #[test]
