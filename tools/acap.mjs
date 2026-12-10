@@ -81,7 +81,7 @@ async function docs() {
     '- `setFake(fn)`: answers requests from fake data, for building a page without a camera.',
     '- `toast(text, { kind, action, stay })`: a short message at the bottom. `kind` is "ok", "warn" or "bad".',
     '- `confirmDialog(question, { title, ok, cancel, danger })`: asks with a dialog; resolves to true or false.',
-    '- `data-tip="text"` on any element: a tooltip, under the pointer and with the keyboard focus.',
+    '- `data-tip="text"` on any element: a tooltip, under the pointer and with the keyboard focus. Above the element, or on the side `data-tip-side` names: `top`, `bottom`, `right`, `left` (it flips when there is no room).',
     '- `data-confirm="Really delete?"` on a button: it must be pressed twice; the first press shows the question on it.',
     '- `openPopup(panel, anchor, options)`: places a panel beside an element, above everything.',
     '- `icon(name)`: an icon as an SVG string.',

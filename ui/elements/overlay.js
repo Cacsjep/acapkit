@@ -208,7 +208,8 @@ export function toast(text, { kind = '', action = null, stay } = {}) {
 
 /**
  * Shows the text of `data-tip` beside the element under the pointer (after half a second) or
- * with the keyboard focus (at once). Runs once, when the kit is imported.
+ * with the keyboard focus (at once), above it, or on the side `data-tip-side` names (top,
+ * bottom, right, left). Runs once, when the kit is imported.
  */
 function watchTips() {
   let tip = null;
@@ -235,7 +236,8 @@ function watchTips() {
     target = el;
     tip.textContent = el.getAttribute('data-tip');
     el.setAttribute('aria-describedby', tip.id);
-    shut = openPopup(tip, el, { side: 'top', align: 'center', gap: 8, onClose: hide });
+    const side = ['top', 'bottom', 'right', 'left'].includes(el.getAttribute('data-tip-side')) ? el.getAttribute('data-tip-side') : 'top';
+    shut = openPopup(tip, el, { side, align: 'center', gap: 8, onClose: hide });
   };
   document.addEventListener('pointerover', (e) => {
     const el = e.target.closest?.('[data-tip]');
