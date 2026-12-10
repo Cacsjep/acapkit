@@ -416,6 +416,9 @@ services (this app's own API, the VAPIX service-account address 127.0.0.12) trus
 - Working directory: the app's own folder. `localdata/` relative to it is "the part that survives
   updates" (microapp/crates/host/src/main.rs:53-54). It is "readable by the app only"
   (cameravms/CLAUDE.md:89). Details in `storage-and-params.md`.
+- The proxy passes on a response header of the app's own (measured on a P3265-V with AXIS OS
+  12.11.147 with acapkit's `examples/events`: `X-Akevents-Progress` of `api/view/demo/bytes`
+  arrives over HTTPS beside the proxy's own headers).
 - Log levels: a line on stderr that starts with `<3>` comes back as `[ ERR ]`, one with `<4>` as
   `[ WARNING ]`, every other as `[ INFO ]` (measured on a P3265-V with AXIS OS 12.11.147, with
   `examples/events` of acapkit and its route `demo/log`). `acapkit_sys::log` writes these marks

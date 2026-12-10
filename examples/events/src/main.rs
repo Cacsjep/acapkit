@@ -22,6 +22,7 @@
 //!   GET  api/view/overlays     what the overlays are doing
 //!   POST api/op/demo/mark      shows (on=true) or hides the demo mark in the middle of the video
 //!   POST api/op/demo/log       writes one line to the camera's log: level=info, warn or error
+//!   GET  api/view/demo/bytes   three bytes with a header of the app's own beside them
 //!   GET  api/view/card         how the SD card stands
 //!   GET  api/admin/card        the user's files on the SD card, as api/admin/files
 //!   GET  api/admin/files       the user's files, for <ak-files>; PUT, POST and DELETE change them
@@ -31,7 +32,7 @@ use acapkit_data::{Field, Files, Folder, Limits, Settings};
 use acapkit_param::{Params, Type};
 use acapkit_storage::{Storage, SD_CARD};
 use acapkit_event::{Events, Source};
-use acapkit_http::{document, error, ok, App, Level};
+use acapkit_http::{document, error, ok, Answer, App, Level, Response};
 use acapkit_json as json;
 use acapkit_vapix::Vapix;
 use std::sync::atomic::{AtomicI32, Ordering};
@@ -173,6 +174,9 @@ fn main() {
                 Ok(()) => ok(),
                 Err(why) => error(502, &format!("The event was not sent: {why}")),
             }
+        })
+        .get(Level::Viewer, "demo/bytes", "Answers three bytes with a header of the app's own (X-Akevents-Progress), to see that it reaches the page.", |_, _| {
+            Answer::Full(Response::new(200, "application/octet-stream", vec![1u8, 2, 3]).header("X-Akevents-Progress", "20/42"))
         })
         .post(Level::Operator, "demo/log", "Writes one line to the camera's log with a level (level=info, warn or error), to see it in the log.", |r, _| {
             match r.param("level").as_deref() {

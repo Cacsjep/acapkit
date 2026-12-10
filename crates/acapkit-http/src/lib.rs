@@ -68,17 +68,51 @@ pub struct Response {
     pub encoding: Option<&'static str>,
     /// May the browser keep it? Only files whose name changes with their content.
     pub keep: bool,
+    /// Headers of the app's own, in the order they were added. Set them with [`Response::header`].
+    headers: Vec<(String, String)>,
 }
+
+/// The headers the server writes itself. An app cannot set them: what they say follows from the
+/// response (its length, its kind) or is a rule of the kit (nothing is cached).
+const OWN_HEADERS: [&str; 7] = ["Content-Type", "Content-Length", "Content-Encoding", "Transfer-Encoding", "Cache-Control", "Connection", "X-Content-Type-Options"];
 
 impl Response {
     pub fn new(status: u16, content_type: &'static str, body: impl Into<Vec<u8>>) -> Response {
-        Response { status, content_type, body: body.into(), encoding: None, keep: false }
+        Response { status, content_type, body: body.into(), encoding: None, keep: false, headers: Vec::new() }
     }
     pub fn json(status: u16, body: impl Into<Vec<u8>>) -> Response {
         Response::new(status, "application/json", body)
     }
     pub fn text(status: u16, body: &str) -> Response {
         Response::new(status, "text/plain; charset=utf-8", body)
+    }
+
+    /// Adds a header of the app's own, for a fact about the answer that does not fit into its
+    /// body: how far a piece of work is when the body is a picture or packed numbers, for example.
+    /// Name it `X-<App>-<What>`. The page reads it with `response.headers.get(..)`.
+    ///
+    /// The name is letters, digits and `-`, and none of the headers the server writes itself
+    /// (`Content-Type`, `Content-Length`, `Content-Encoding`, `Transfer-Encoding`, `Cache-Control`,
+    /// `Connection`, `X-Content-Type-Options`): both are mistakes in the app's code and stop it with
+    /// a sentence. A line break or another control character in the value becomes a space, so a
+    /// value that came from outside cannot start a header of its own.
+    ///
+    /// ```
+    /// use acapkit_http::Response;
+    /// let r = Response::new(200, "application/octet-stream", vec![1, 2, 3]).header("X-Demo-Progress", "20/42");
+    /// assert_eq!(r.headers().collect::<Vec<_>>(), [("X-Demo-Progress", "20/42")]);
+    /// ```
+    pub fn header(mut self, name: &str, value: &str) -> Response {
+        assert!(!name.is_empty() && name.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-'), "the header name {name:?} must be letters, digits and \"-\"");
+        assert!(!OWN_HEADERS.iter().any(|own| own.eq_ignore_ascii_case(name)), "the header {name} is written by the server itself and cannot be set");
+        let value: String = value.trim().chars().map(|c| if c.is_control() { ' ' } else { c }).collect();
+        self.headers.push((name.to_string(), value));
+        self
+    }
+
+    /// The headers of the app's own, in the order they were added: (name, value).
+    pub fn headers(&self) -> impl Iterator<Item = (&str, &str)> {
+        self.headers.iter().map(|(n, v)| (n.as_str(), v.as_str()))
     }
 }
 
@@ -226,17 +260,23 @@ pub(crate) fn write(stream: &mut impl Write, r: &Response) -> std::io::Result<()
     // no-store by default: after an update of the app the browser must not show the old page.
     // Files with a content hash in their name can be kept for good: a new build has new names.
     let head = format!(
-        "HTTP/1.1 {} {}\r\nContent-Type: {}\r\nContent-Length: {}\r\n{}Cache-Control: {}\r\nX-Content-Type-Options: nosniff\r\nConnection: close\r\n\r\n",
+        "HTTP/1.1 {} {}\r\nContent-Type: {}\r\nContent-Length: {}\r\n{}{}Cache-Control: {}\r\nX-Content-Type-Options: nosniff\r\nConnection: close\r\n\r\n",
         r.status,
         reason,
         r.content_type,
         r.body.len(),
         r.encoding.map(|e| format!("Content-Encoding: {e}\r\n")).unwrap_or_default(),
+        own_headers(r),
         if r.keep { "public, max-age=31536000, immutable" } else { "no-store" }
     );
     stream.write_all(head.as_bytes())?;
     stream.write_all(&r.body)?;
     stream.flush()
+}
+
+/// The lines of the app's own headers, each ended.
+fn own_headers(r: &Response) -> String {
+    r.headers.iter().map(|(name, value)| format!("{name}: {value}\r\n")).collect()
 }
 
 /// Percent-decoding of a path or a query value: every %XX becomes its byte. Bytes that do not form
