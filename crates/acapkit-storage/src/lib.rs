@@ -18,6 +18,12 @@
 //!
 //! File work is plain `std::fs` inside that folder. Ask for the folder again before each piece of
 //! work and do not keep it: after a card was taken out, the old path leads nowhere.
+//!
+//! An app that keeps files open on the storage (a database, a file it appends to) closes them
+//! before the storage goes: with [`Storage::hold_while_leaving`] the device's request to remove it
+//! (an unmount, a format) makes the state `Leaving` first, and the storage is given back when the
+//! app calls [`Storage::let_go`], or after the time given. A storage that is pulled out is gone at
+//! once all the same.
 
 use acapkit_dl::{library, symbol};
 use acapkit_glib::{glib, main_loop, on_main_loop, take_error, take_string, GError};
@@ -132,6 +138,27 @@ struct Inner {
     subscription: c_uint,
     /// The app is ending: nothing is set up any more.
     ending: bool,
+    /// How long a storage the device wants back is kept for the app to close its files.
+    hold: Option<Duration>,
+    /// The handle kept while leaving, until `let_go` or the end of `hold`; 0 when there is none.
+    kept: usize,
+}
+
+/// What to do with the handle when the storage cannot be used any more: (give back now, keep).
+/// It is kept only when the device asks for it back (`exiting`) and the app holds it.
+fn leaving(handle: usize, exiting: bool, hold: Option<Duration>) -> (usize, usize) {
+    if exiting && hold.is_some() { (0, handle) } else { (handle, 0) }
+}
+
+/// Gives back what is kept while leaving. On the main loop's thread only.
+unsafe fn release_kept(native: &Native, slot: &Slot) {
+    let kept = std::mem::take(&mut slot.inner().kept);
+    if kept != 0 {
+        let mut error = std::ptr::null_mut();
+        if (native.lib.ax_storage_release_async)(kept as Ptr, on_release, std::ptr::null_mut(), &mut error) == 0 {
+            eprintln!("storage: the {} could not be given back: {}", slot.name(), take_error(error).1);
+        }
+    }
 }
 
 struct Slot {
@@ -192,7 +219,8 @@ pub fn give_back(wait: Duration) {
             let (held, subscription) = {
                 let mut inner = slot.inner();
                 inner.ending = true;
-                (std::mem::take(&mut inner.handle), std::mem::take(&mut inner.subscription))
+                let (handle, kept) = (std::mem::take(&mut inner.handle), std::mem::take(&mut inner.kept));
+                (if handle != 0 { handle } else { kept }, std::mem::take(&mut inner.subscription))
             };
             // Give back first; the subscription ends when the device has answered
             // (`on_last_release`), which gets its number as its data.
@@ -243,7 +271,7 @@ unsafe extern "C" fn on_last_release(data: Ptr, error: *mut GError) {
 pub struct Storage(&'static Slot);
 
 fn slot(id: &str, state: State) -> &'static Slot {
-    Box::leak(Box::new(Slot { id: id.to_string(), c_id: CString::new(id.replace('\0', "")).unwrap_or_default(), inner: Mutex::new(Inner { state, handle: 0, full: false, subscription: 0, ending: false }), listeners: Mutex::new(Vec::new()) }))
+    Box::leak(Box::new(Slot { id: id.to_string(), c_id: CString::new(id.replace('\0', "")).unwrap_or_default(), inner: Mutex::new(Inner { state, handle: 0, full: false, subscription: 0, ending: false, hold: None, kept: 0 }), listeners: Mutex::new(Vec::new()) }))
 }
 
 impl Storage {
@@ -306,6 +334,26 @@ impl Storage {
     /// (bytes that can still be written, bytes in all) of the storage, when it is ready.
     pub fn space(&self) -> Option<(u64, u64)> {
         acapkit_sys::space(&self.folder().ok()?)
+    }
+
+    /// When the device wants the storage back (an unmount, a format in its settings), keeps it for
+    /// up to `most` in the state `Leaving`, so the app can close what it has open there, and gives
+    /// it back at [`Storage::let_go`]. Without this it is given back at once. A pulled card is gone
+    /// at once all the same. Call it once, right after `watch`.
+    pub fn hold_while_leaving(&self, most: Duration) {
+        self.0.inner().hold = Some(most);
+    }
+
+    /// Gives back a storage kept while leaving (see [`Storage::hold_while_leaving`]). Nothing when
+    /// none is kept. The app's files there must be closed: the device removes it then.
+    pub fn let_go(&self) {
+        let slot = self.0;
+        if slot.inner().kept == 0 {
+            return;
+        }
+        if let Ok(native) = native() {
+            let _ = on_main_loop(move || unsafe { release_kept(native, slot) });
+        }
     }
 
     /// Calls `listener` with the new state whenever it changes. It runs on the thread of the
@@ -408,11 +456,27 @@ unsafe fn look(native: &Native, slot: &Slot) {
     let (available, writable, exiting) = (status(native, slot, AVAILABLE), status(native, slot, WRITABLE), status(native, slot, EXITING));
     let full = available && status(native, slot, FULL);
     if exiting || !available || !writable {
-        let held = {
+        let (held, hold) = {
             let mut inner = slot.inner();
             inner.full = full;
-            std::mem::take(&mut inner.handle)
+            let (now, keep) = leaving(std::mem::take(&mut inner.handle), exiting, inner.hold);
+            if keep != 0 {
+                inner.kept = keep;
+            }
+            (now, inner.hold.filter(|_| keep != 0))
         };
+        if let Some(most) = hold {
+            // The app hears `Leaving` below and closes its files; given back then, or when `most` is over.
+            let id = slot.id.clone();
+            let _ = std::thread::Builder::new().name("storage-hold".into()).spawn(move || {
+                std::thread::sleep(most);
+                // Slots live as long as the process: the watched one of this id.
+                let found = WATCHED.lock().unwrap_or_else(|e| e.into_inner()).iter().copied().find(|s| s.id == id);
+                if let (Some(slot), Ok(native)) = (found, crate::native()) {
+                    let _ = on_main_loop(move || unsafe { release_kept(native, slot) });
+                }
+            });
+        }
         slot.set(if exiting {
             State::Leaving
         } else if !available {
@@ -534,6 +598,18 @@ mod tests {
         assert_eq!(card.folder(), Ok(folder));
         assert_eq!(card.note(), "");
         assert!(card.to_json().starts_with("{\"id\":\"SD_DISK\",\"state\":\"ready\",\"note\":\"\",\"full\":false,"), "{}", card.to_json());
+    }
+
+    #[test]
+    fn only_a_storage_the_device_asks_back_is_kept() {
+        let most = Some(Duration::from_secs(10));
+        assert_eq!(leaving(7, true, most), (0, 7), "asked back and held: kept");
+        assert_eq!(leaving(7, true, None), (7, 0), "not held: given back at once");
+        assert_eq!(leaving(7, false, most), (7, 0), "pulled out or read-only: gone at once");
+        let card = Storage::stand_in("Kept", "somewhere");
+        card.hold_while_leaving(Duration::from_secs(1));
+        card.let_go(); // nothing kept: nothing happens
+        assert_eq!(card.0.inner().hold, Some(Duration::from_secs(1)));
     }
 
     #[test]

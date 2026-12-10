@@ -125,6 +125,9 @@ needs a port of its own: change it there when another app has the same.
   `file_routes_at(app, read, write, "card", files)` and `<ak-files src="../api/admin/card">`.
   Add `.group("storage")` to the `App`. `acapkit_storage::route(app, Level::Viewer, "card",
   card.clone())` adds a route that says how the card stands.
+  An app with files open there (one it appends to): `card.hold_while_leaving(Duration::from_secs(10))`
+  once; when the camera wants the card back (unmount, format) the state is `Leaving` while the card
+  is still there: close the files, then `card.let_go()`.
 - Drawing into the video: `acapkit-axo`. `Layers::open(1)` once, then
   `layers.add(Layer::at(0.02, 0.04).size(0.3, 0.08), |c, w, h| { ... })` with a closure that draws
   in pixels of its own size (`c.round_rect`, `c.fill`, `c.text_in`, colours with `c.hex("#rrggbbaa")`).
