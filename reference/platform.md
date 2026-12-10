@@ -416,6 +416,10 @@ services (this app's own API, the VAPIX service-account address 127.0.0.12) trus
 - Working directory: the app's own folder. `localdata/` relative to it is "the part that survives
   updates" (microapp/crates/host/src/main.rs:53-54). It is "readable by the app only"
   (cameravms/CLAUDE.md:89). Details in `storage-and-params.md`.
+- Log levels: a line on stderr that starts with `<3>` comes back as `[ ERR ]`, one with `<4>` as
+  `[ WARNING ]`, every other as `[ INFO ]` (measured on a P3265-V with AXIS OS 12.11.147, with
+  `examples/events` of acapkit and its route `demo/log`). `acapkit_sys::log` writes these marks
+  when the app runs as a service (the variable `JOURNAL_STREAM` is set).
 - Log: the apps write to stderr with `eprintln!` (Rust) or `log.Printf` (Go, with
   `log.SetFlags(0)` because "syslog adds the time"), and read it back at
   `https://<camera>/axis-cgi/admin/systemlog.cgi?appname=<appName>`

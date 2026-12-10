@@ -178,6 +178,9 @@ needs a port of its own: change it there when another app has the same.
   ARTPEC-8 and ARTPEC-9 ones: an Ambarella chip (CV25, CV75) takes another model file (`.bin`)
   under another device name, and ARTPEC-6 runs no model at all. The first load of a model can
   take minutes. The processor is shared with the device's own analytics, so a run may wait. All of it: `acapkit/reference/larod.md`.
+- A line for the log with a level: `acapkit_sys::log::info(..)`, `warn(..)`, `error(..)`. The
+  camera keeps the level, and `<ak-log>` shows warnings and errors in colour and alone. A line of
+  `eprintln!` is information.
 - The app's log on a page: `<ak-log app="__NAME__">`. The app writes with `eprintln!`; only an
   administrator may read it.
 - Live video: `<ak-live resolutions="camera" codecs="camera">` asks the camera which sizes and

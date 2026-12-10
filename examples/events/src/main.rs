@@ -21,6 +21,7 @@
 //!   GET  api/admin/param       one camera parameter by name, the app's own or any of the device; POST sets it
 //!   GET  api/view/overlays     what the overlays are doing
 //!   POST api/op/demo/mark      shows (on=true) or hides the demo mark in the middle of the video
+//!   POST api/op/demo/log       writes one line to the camera's log: level=info, warn or error
 //!   GET  api/view/card         how the SD card stands
 //!   GET  api/admin/card        the user's files on the SD card, as api/admin/files
 //!   GET  api/admin/files       the user's files, for <ak-files>; PUT, POST and DELETE change them
@@ -172,6 +173,15 @@ fn main() {
                 Ok(()) => ok(),
                 Err(why) => error(502, &format!("The event was not sent: {why}")),
             }
+        })
+        .post(Level::Operator, "demo/log", "Writes one line to the camera's log with a level (level=info, warn or error), to see it in the log.", |r, _| {
+            match r.param("level").as_deref() {
+                Some("error") => acapkit_sys::log::error("akevents demo: a line that is an error"),
+                Some("warn") => acapkit_sys::log::warn("akevents demo: a line that is a warning"),
+                Some("info") | None => acapkit_sys::log::info("akevents demo: a line that is information"),
+                Some(_) => return error(422, "The level is info, warn or error"),
+            }
+            ok()
         })
         .post(Level::Operator, "demo/pulse", "Lets the app's demo event without a state happen, with a running count.", move |_, _| {
             let Some(pulse) = &pulse else { return error(503, "The app cannot send events on this device") };
