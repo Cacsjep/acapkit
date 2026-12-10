@@ -486,6 +486,7 @@ mod tests {
             Answer::Full(r) => (r.status, String::from_utf8_lossy(&r.body).to_string()),
             Answer::File(p) => (200, format!("file {}", p.file_name().unwrap().to_string_lossy())),
             Answer::Stream(_) => (200, "stream".into()),
+            Answer::Pieces(..) => (200, "pieces".into()),
         };
         assert_eq!(text(ask("PUT", "admin/files/my%20clip.mp4?at=0&size=3", b"abc")), (200, "{\"have\":3}".to_string()));
         assert_eq!(text(ask("PUT", "view/files/x.mp4?at=0&size=3", b"abc")).0, 405, "a viewer cannot write");

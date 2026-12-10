@@ -419,6 +419,8 @@ services (this app's own API, the VAPIX service-account address 127.0.0.12) trus
 - The proxy passes on a response header of the app's own (measured on a P3265-V with AXIS OS
   12.11.147 with acapkit's `examples/events`: `X-Akevents-Progress` of `api/view/demo/bytes`
   arrives over HTTPS beside the proxy's own headers).
+- The proxy passes on a body that the app sends in pieces (chunked transfer; measured the same
+  way: 300,000 lines, 6.2 MB, of `api/view/demo/rows` arrive whole over HTTP/2).
 - Log levels: a line on stderr that starts with `<3>` comes back as `[ ERR ]`, one with `<4>` as
   `[ WARNING ]`, every other as `[ INFO ]` (measured on a P3265-V with AXIS OS 12.11.147, with
   `examples/events` of acapkit and its route `demo/log`). `acapkit_sys::log` writes these marks

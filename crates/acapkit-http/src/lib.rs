@@ -26,13 +26,15 @@ pub struct Request {
     query: String,
     headers: Vec<(String, String)>,
     pub body: Vec<u8>,
+    /// The request came as HTTP/1.0, which knows no body in pieces.
+    old: bool,
 }
 
 impl Request {
     /// A request made by hand, for tests and for calling a handler directly. `target` is the path with its query.
     pub fn new(method: &str, target: &str, headers: &[(&str, &str)], body: &[u8]) -> Request {
         let (path, query) = target.split_once('?').unwrap_or((target, ""));
-        Request { method: method.into(), path: decode(path), query: query.into(), headers: headers.iter().map(|(n, v)| (n.to_string(), v.to_string())).collect(), body: body.to_vec() }
+        Request { method: method.into(), path: decode(path), query: query.into(), headers: headers.iter().map(|(n, v)| (n.to_string(), v.to_string())).collect(), body: body.to_vec(), old: false }
     }
 
     /// A query parameter, percent-decoded.
@@ -116,7 +118,8 @@ impl Response {
     }
 }
 
-/// What a handler answers: a whole response, or a stream it writes itself.
+/// What a handler answers: a whole response, a body it writes piece by piece, a stream of events,
+/// or a file.
 pub enum Answer {
     Full(Response),
     /// The handler gets the socket after the response head was sent (Server-Sent Events).
@@ -125,6 +128,111 @@ pub enum Answer {
     /// has to fit into memory. It is always sent as bytes to keep (never as a page the browser
     /// would show), whatever its name says: a file a user brought must not run as a page of the camera.
     File(std::path::PathBuf),
+    /// A body the handler writes piece by piece, for an answer that is too large to be built in
+    /// memory first or whose length is not known when it starts: an export of many rows. Make it
+    /// with [`pieces`]. The response gives the status, the kind and the headers of the app's own;
+    /// its body is not used.
+    Pieces(Response, PiecesRun),
+}
+
+/// The work that writes a body piece by piece. See [`pieces`].
+pub type PiecesRun = Box<dyn FnOnce(&mut dyn Write) -> std::io::Result<()> + Send>;
+
+/// An answer whose body is written piece by piece (chunked transfer). `run` writes to what it is
+/// given, as much and as often as it likes; nothing has to fit into memory at once. About every
+/// 16 KB go out as one piece, and `flush()` sends what is there at once.
+///
+/// When `run` returns an error, or the reader has gone away (then a write fails: return its
+/// error), the answer ends without its closing piece, so the reader knows it is not whole.
+///
+/// ```
+/// use std::io::Write;
+/// let answer = acapkit_http::pieces("text/csv; charset=utf-8", |out| {
+///     writeln!(out, "id,seconds")?;
+///     for row in 0..100_000 {
+///         writeln!(out, "{row},{}", row * 2)?;
+///     }
+///     Ok(())
+/// });
+/// ```
+///
+/// For a download with a name, or another fact beside the body, give a response of your own:
+/// `Answer::Pieces(Response::new(200, "text/csv; charset=utf-8", "").header("Content-Disposition", "attachment; filename=\"tracks.csv\""), Box::new(|out| ..))`.
+pub fn pieces(content_type: &'static str, run: impl FnOnce(&mut dyn Write) -> std::io::Result<()> + Send + 'static) -> Answer {
+    Answer::Pieces(Response::new(200, content_type, Vec::new()), Box::new(run))
+}
+
+/// Writes a body as pieces of a chunked transfer: what is written is gathered and sent as one
+/// piece when about 16 KB are there, on `flush`, and at the end.
+struct Chunks<W: Write> {
+    out: W,
+    held: Vec<u8>,
+    /// Without the frame of pieces: for a reader that speaks HTTP/1.0, where the end of the
+    /// connection ends the body.
+    plain: bool,
+}
+
+const PIECE: usize = 16 * 1024;
+
+impl<W: Write> Chunks<W> {
+    fn new(out: W, plain: bool) -> Chunks<W> {
+        Chunks { out, held: Vec::with_capacity(PIECE), plain }
+    }
+
+    fn send(&mut self) -> std::io::Result<()> {
+        if self.held.is_empty() {
+            return Ok(());
+        }
+        if self.plain {
+            self.out.write_all(&self.held)?;
+        } else {
+            write!(self.out, "{:x}\r\n", self.held.len())?;
+            self.out.write_all(&self.held)?;
+            self.out.write_all(b"\r\n")?;
+        }
+        self.held.clear();
+        Ok(())
+    }
+
+    /// Sends what is left and the piece of length zero that ends the body.
+    fn finish(mut self) -> std::io::Result<()> {
+        self.send()?;
+        if !self.plain {
+            self.out.write_all(b"0\r\n\r\n")?;
+        }
+        self.out.flush()
+    }
+}
+
+impl<W: Write> Write for Chunks<W> {
+    fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+        self.held.extend_from_slice(bytes);
+        if self.held.len() >= PIECE {
+            self.send()?;
+        }
+        Ok(bytes.len())
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        self.send()?;
+        self.out.flush()
+    }
+}
+
+/// Writes the head of an answer in pieces, runs the work, and ends the body when the work did.
+fn write_pieces(stream: &mut impl Write, head: &Response, old: bool, run: PiecesRun) -> std::io::Result<()> {
+    let text = format!(
+        "HTTP/1.1 {} {}\r\nContent-Type: {}\r\n{}{}Cache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nConnection: close\r\n\r\n",
+        head.status,
+        reason(head.status),
+        head.content_type,
+        if old { "" } else { "Transfer-Encoding: chunked\r\n" },
+        own_headers(head)
+    );
+    stream.write_all(text.as_bytes())?;
+    let mut body = Chunks::new(stream, old);
+    run(&mut body)?;
+    body.finish()
 }
 
 pub fn serve<H>(addr: &str, handler: H) -> std::io::Result<()>
@@ -164,6 +272,7 @@ fn connection(mut stream: TcpStream, handler: &dyn Fn(Request) -> Answer) {
             return;
         }
     };
+    let old = request.old;
     match handler(request) {
         Answer::Full(response) => {
             let _ = write(&mut stream, &response);
@@ -176,6 +285,11 @@ fn connection(mut stream: TcpStream, handler: &dyn Fn(Request) -> Answer) {
             if stream.write_all(head.as_bytes()).is_ok() {
                 run(&mut stream);
             }
+        }
+        Answer::Pieces(head, run) => {
+            // A reader that stops taking data must not hold the work, and what it reads from, forever.
+            let _ = stream.set_write_timeout(Some(Duration::from_secs(30)));
+            let _ = write_pieces(&mut stream, &head, old, run);
         }
         Answer::File(path) => {
             let opened = std::fs::File::open(&path).and_then(|file| file.metadata().map(|meta| (file, meta)));
@@ -212,6 +326,7 @@ fn read(stream: &TcpStream) -> Result<Request, u16> {
     next(&mut reader, &mut line)?;
     let mut parts = line.split_whitespace();
     let (method, target) = (parts.next().ok_or(400u16)?.to_string(), parts.next().ok_or(400u16)?.to_string());
+    let old = parts.next() == Some("HTTP/1.0");
     let (path, query) = target.split_once('?').unwrap_or((&target, ""));
     let (path, query) = (decode(path), query.to_string());
     let mut headers = Vec::new();
@@ -224,7 +339,7 @@ fn read(stream: &TcpStream) -> Result<Request, u16> {
         let (name, value) = l.split_once(':').ok_or(400u16)?;
         headers.push((name.trim().to_string(), value.trim().to_string()));
     }
-    let mut request = Request { method, path, query, headers, body: Vec::new() };
+    let mut request = Request { method, path, query, headers, body: Vec::new(), old };
     if request.header("Transfer-Encoding").is_some() {
         return Err(411);
     }
@@ -240,8 +355,9 @@ fn read(stream: &TcpStream) -> Result<Request, u16> {
     Ok(request)
 }
 
-pub(crate) fn write(stream: &mut impl Write, r: &Response) -> std::io::Result<()> {
-    let reason = match r.status {
+/// The words that follow a status in the first line of an answer.
+fn reason(status: u16) -> &'static str {
+    match status {
         200 => "OK",
         400 => "Bad Request",
         401 => "Unauthorized",
@@ -256,7 +372,11 @@ pub(crate) fn write(stream: &mut impl Write, r: &Response) -> std::io::Result<()
         503 => "Service Unavailable",
         507 => "Insufficient Storage",
         _ => "Error",
-    };
+    }
+}
+
+pub(crate) fn write(stream: &mut impl Write, r: &Response) -> std::io::Result<()> {
+    let reason = reason(r.status);
     // no-store by default: after an update of the app the browser must not show the old page.
     // Files with a content hash in their name can be kept for good: a new build has new names.
     let head = format!(
@@ -332,4 +452,117 @@ pub fn send_event(stream: &mut TcpStream, event: Option<&str>, data: &str) -> st
     text.push('\n');
     stream.write_all(text.as_bytes())?;
     stream.flush()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The body of an answer in pieces, put together again, and whether its closing piece came.
+    fn joined(mut rest: &[u8]) -> (Vec<u8>, bool) {
+        let mut out = Vec::new();
+        loop {
+            let Some(end) = rest.windows(2).position(|w| w == b"\r\n") else { return (out, false) };
+            let size = usize::from_str_radix(std::str::from_utf8(&rest[..end]).unwrap(), 16).unwrap();
+            rest = &rest[end + 2..];
+            if size == 0 {
+                return (out, rest == b"\r\n");
+            }
+            out.extend_from_slice(&rest[..size]);
+            assert_eq!(&rest[size..size + 2], b"\r\n");
+            rest = &rest[size + 2..];
+        }
+    }
+
+    fn split(answer: &[u8]) -> (String, &[u8]) {
+        let at = answer.windows(4).position(|w| w == b"\r\n\r\n").unwrap();
+        (String::from_utf8_lossy(&answer[..at]).into_owned(), &answer[at + 4..])
+    }
+
+    #[test]
+    fn a_body_in_pieces_arrives_whole() {
+        let mut out = Vec::new();
+        let head = Response::new(200, "text/csv; charset=utf-8", "").header("Content-Disposition", "attachment; filename=\"rows.csv\"");
+        write_pieces(&mut out, &head, false, Box::new(|body| {
+            for row in 0..20_000 {
+                writeln!(body, "{row},{}", row * 2)?;
+            }
+            Ok(())
+        }))
+        .unwrap();
+        let (head, rest) = split(&out);
+        assert!(head.starts_with("HTTP/1.1 200 OK\r\nContent-Type: text/csv; charset=utf-8\r\nTransfer-Encoding: chunked\r\n"), "{head}");
+        assert!(head.contains("Content-Disposition: attachment; filename=\"rows.csv\"") && head.contains("Cache-Control: no-store") && !head.contains("Content-Length"), "{head}");
+        let (body, ended) = joined(rest);
+        assert!(ended);
+        let want: String = (0..20_000).map(|row| format!("{row},{}\n", row * 2)).collect();
+        assert_eq!(body, want.as_bytes());
+        // Many small writes became few pieces of about 16 KB.
+        assert!(rest.len() < want.len() + 200, "{} bytes of frame", rest.len() - want.len());
+    }
+
+    #[test]
+    fn an_empty_body_and_a_flush_are_right() {
+        let mut out = Vec::new();
+        write_pieces(&mut out, &Response::new(200, "text/plain; charset=utf-8", ""), false, Box::new(|_| Ok(()))).unwrap();
+        assert_eq!(split(&out).1, b"0\r\n\r\n");
+        let mut out = Vec::new();
+        write_pieces(&mut out, &Response::new(200, "text/plain; charset=utf-8", ""), false, Box::new(|body| {
+            body.write_all(b"one")?;
+            body.flush()?; // sent at once, as a piece of its own
+            body.flush()?; // nothing to send: no empty piece, which would end the body
+            body.write_all(b"two")
+        }))
+        .unwrap();
+        assert_eq!(split(&out).1, b"3\r\none\r\n3\r\ntwo\r\n0\r\n\r\n");
+    }
+
+    #[test]
+    fn work_that_fails_leaves_the_body_open() {
+        let mut out = Vec::new();
+        let done = write_pieces(&mut out, &Response::new(200, "text/plain; charset=utf-8", ""), false, Box::new(|body| {
+            body.write_all(b"half")?;
+            body.flush()?;
+            Err(std::io::Error::other("the card is gone"))
+        }));
+        assert!(done.is_err());
+        let (body, ended) = joined(split(&out).1);
+        assert_eq!((body.as_slice(), ended), (&b"half"[..], false));
+    }
+
+    #[test]
+    fn an_old_reader_gets_the_body_without_pieces() {
+        let mut out = Vec::new();
+        write_pieces(&mut out, &Response::new(200, "text/plain; charset=utf-8", ""), true, Box::new(|body| body.write_all(b"plain text"))).unwrap();
+        let (head, rest) = split(&out);
+        assert!(!head.contains("Transfer-Encoding"), "{head}");
+        assert_eq!(rest, b"plain text");
+    }
+
+    #[test]
+    fn a_request_over_a_real_socket_is_answered_in_pieces() {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let addr = listener.local_addr().unwrap();
+        std::thread::spawn(move || {
+            let (stream, _) = listener.accept().unwrap();
+            connection(stream, &|request| {
+                let n: usize = request.param("rows").unwrap().parse().unwrap();
+                pieces("text/plain; charset=utf-8", move |out| {
+                    for row in 0..n {
+                        writeln!(out, "row {row}")?;
+                    }
+                    Ok(())
+                })
+            });
+        });
+        let mut client = TcpStream::connect(addr).unwrap();
+        client.write_all(b"GET /rows?rows=5000 HTTP/1.1\r\nHost: x\r\n\r\n").unwrap();
+        let mut answer = Vec::new();
+        client.read_to_end(&mut answer).unwrap();
+        let (head, rest) = split(&answer);
+        assert!(head.contains("Transfer-Encoding: chunked"), "{head}");
+        let (body, ended) = joined(rest);
+        assert!(ended);
+        assert_eq!(body.split(|b| *b == b'\n').count(), 5001);
+    }
 }
