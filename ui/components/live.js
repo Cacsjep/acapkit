@@ -49,8 +49,11 @@ const styles = sheet(`
   .spin { animation: turn 0.8s linear infinite; }
 
   /* The bar of controls: over the lower edge, away while the picture plays and nothing moves. */
-  .bar { position: absolute; left: 0; right: 0; bottom: 0; display: flex; align-items: center; gap: 6px; padding: 28px 10px 10px; background: linear-gradient(to top, rgba(0, 0, 0, 0.7), rgba(0, 0, 0, 0)); transition: opacity var(--t2) var(--ease), transform var(--t2) var(--ease); }
-  .frame.idle .bar { opacity: 0; transform: translateY(6px); pointer-events: none; }
+  .bar { position: absolute; left: 0; right: 0; bottom: 0; display: flex; align-items: center; gap: 6px; padding: 28px 10px 10px; background: linear-gradient(to top, rgba(0, 0, 0, 0.7), rgba(0, 0, 0, 0)); transition: opacity var(--t2) var(--ease), transform var(--t2) var(--ease); pointer-events: none; }
+  /* Only the controls take presses: the strip between them belongs to the picture and to what lies on it, such as the corners of a shape at the lower edge. */
+  .bar > :not(.gap) { pointer-events: auto; }
+  .frame.idle .bar, .frame.idle .bar > * { pointer-events: none; }
+  .frame.idle .bar { opacity: 0; transform: translateY(6px); }
   .frame.idle { cursor: none; }
   .gap { flex: 1; }
   .b { flex: none; height: var(--ctl-s); min-width: var(--ctl-s); box-sizing: border-box; padding: 0 12px; border-radius: calc(var(--ctl-s) / 2); background: rgba(40, 40, 44, 0.78); backdrop-filter: blur(10px); display: inline-flex; align-items: center; justify-content: center; gap: 6px; font-weight: 600; white-space: nowrap; transition: background var(--t1) var(--ease), transform var(--t1) var(--ease-spring); }
