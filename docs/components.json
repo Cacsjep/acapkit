@@ -2065,6 +2065,10 @@
           "description": "The box around the picture."
         },
         {
+          "name": "picture",
+          "description": "The picture itself, without what lies over it. For a look of the video alone, such as `ak-live::part(picture) { filter: blur(6px); }` for a scene that must not be recognised, or a grey and darker picture under coloured marks. What is in the slot \"overlay\" stays as it is."
+        },
+        {
           "name": "controls",
           "description": "The bar of controls."
         },
@@ -2085,7 +2089,8 @@
         "with figures of the app",
         "zoomed",
         "with an overlay",
-        "without controls"
+        "without controls",
+        "a look for the picture alone"
       ],
       "keyboard": "Tab reaches the picture and each control. On the picture: Space plays or stops, F full screen, S figures, + and - zoom, 0 shows all, arrow keys move a zoomed picture.",
       "example": "<ak-live resolutions=\"camera\" codecs=\"camera\"></ak-live>"

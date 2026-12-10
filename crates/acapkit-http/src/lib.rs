@@ -630,11 +630,10 @@ mod tests {
         });
         let first = std::thread::spawn(move || get(addr, "/hold"));
         let second = std::thread::spawn(move || get(addr, "/hold"));
-        // Both are inside their handlers now (the second waits for the first to let go of the receiver, which is as good).
+        // Wait until both are inside their handlers (each says so before it waits), and ask nothing
+        // in between: a request sent while one place is still free would take it.
         arrived.recv().unwrap();
-        while crate::tests::waiting(addr) < 2 {
-            std::thread::sleep(Duration::from_millis(10));
-        }
+        arrived.recv().unwrap();
         let third = get(addr, "/quick");
         assert!(third.starts_with("HTTP/1.1 503 Service Unavailable"), "{third}");
         assert!(third.ends_with("{\"error\":\"The app is busy with other requests. Try again in a moment.\"}"), "{third}");
@@ -651,11 +650,6 @@ mod tests {
             std::thread::sleep(Duration::from_millis(10));
         }
         assert!(after.ends_with("done"), "{after}");
-    }
-
-    /// How many requests the server at `addr` is answering, seen from outside: a quick request is refused when both places are taken.
-    fn waiting(addr: std::net::SocketAddr) -> usize {
-        if get(addr, "/quick").starts_with("HTTP/1.1 503") { 2 } else { 0 }
     }
 
     #[test]
