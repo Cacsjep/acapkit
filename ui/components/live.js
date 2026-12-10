@@ -32,6 +32,8 @@ const styles = sheet(`
   .shot { position: absolute; inset: 0; }
   .shot > canvas, .shot > img, .shot > video { position: absolute; inset: 0; width: 100%; height: 100%; display: block; object-fit: fill; user-select: none; -webkit-user-drag: none; }
   .over { position: absolute; inset: 0; }
+  /* Over the whole frame and never zoomed. It takes no presses itself, so the picture below is still moved and zoomed; an app's element in it may ask for them (pointer-events: auto). */
+  .surf { position: absolute; inset: 0; pointer-events: none; }
   .frame.zoomed { cursor: grab; }
   .frame.zoomed.panning { cursor: grabbing; }
 
@@ -124,7 +126,7 @@ export class Live extends Base {
       { name: 'stats', type: '{ path, codec, width, height, fps, kbps, delayMs, decodeMs, queue, dropped, reconnects } | null', readonly: true, description: 'The figures of the last second.' },
       { name: 'showsFigures', type: 'boolean', readonly: true, description: 'Whether the box of figures is open.' },
       { name: 'figures', type: '{ label, value, unit? }[]', description: 'Figures of the app, shown in the box of figures above those of the stream, a line between them: what the app does with the picture, such as how many pictures a second it works on. Set the whole list again when a value changed.' },
-      { name: 'size', type: '{ width, height, x, y, w, h, zoom }', readonly: true, description: 'The picture\'s size in its own pixels, and where it lies in the element in CSS pixels.' },
+      { name: 'size', type: '{ width, height, x, y, w, h, zoom, view }', readonly: true, description: 'The picture\'s size in its own pixels (width, height), where it lies in the element in CSS pixels (x, y, w, h; larger than the element when zoomed), the zoom, and `view`: the part of the picture that is seen, { x, y, w, h } as fractions of the picture ({ 0, 0, 1, 1 } is all of it).' },
       { name: 'error', type: 'string', readonly: true, description: 'A sentence that says why there is no picture, or empty.' },
     ],
     methods: [
@@ -140,12 +142,13 @@ export class Live extends Base {
       { name: 'sourcechange', detail: '{ channel, resolution, codec, profile, fps }', description: 'What is asked from the camera changed, by the user or by other code.' },
       { name: 'stats', detail: 'object', description: 'Once a second while it plays: the figures of that second.' },
       { name: 'figureschange', detail: 'boolean', description: 'The user opened or closed the box of figures; the detail says whether it is open now. For an app that shows more on the picture while the figures are asked for.' },
-      { name: 'resize', detail: '{ width, height, x, y, w, h, zoom }', description: 'The picture got another size or lies elsewhere in the element: a new resolution, a resized element, zoom.' },
+      { name: 'resize', detail: '{ width, height, x, y, w, h, zoom, view }', description: 'The picture got another size or lies elsewhere in the element: a new resolution, a resized element, zoom, a zoomed picture that was moved. The detail is `size`. A zoom set by a button or by zoom() glides to its place; the event comes once, at the start, with where the picture will lie.' },
       { name: 'snapshot', detail: 'Blob', description: 'The user pressed the snapshot button. Unless the event is cancelled, the picture is saved as a file.' },
       { name: 'error', detail: 'string', description: 'The stream could not be shown. The detail is a sentence for the user.' },
     ],
     slots: [
       { name: 'overlay', description: 'A layer that lies exactly over the picture, also when it has bars or is zoomed. For <ak-draw> or an app\'s own marks.' },
+      { name: 'surface', description: 'A layer over the whole frame that is not zoomed with the picture. For what an app draws itself in pixels of the screen, such as a canvas with lines or a heat map: zoomed with the picture (the slot "overlay") it would be drawn enlarged and soft. Draw the part of the picture that `size.view` names, and again on every `resize`. That part fills the layer when the picture fills the frame; where the picture has bars it lies from (max(0, x), max(0, y)) of `size`, `view.w * w` wide and `view.h * h` high. The layer takes no presses, so the picture is still moved and zoomed; give an element in it `pointer-events: auto` when it must take them.' },
       { name: 'controls', description: 'An app\'s own buttons in the bar.' },
     ],
     parts: [
@@ -154,7 +157,7 @@ export class Live extends Base {
       { name: 'controls', description: 'The bar of controls.' },
       { name: 'stats', description: 'The box of figures.' },
     ],
-    states: ['playing', 'controls below', 'connecting', 'stream lost and trying again', 'not allowed', 'codec not supported', 'stopped', 'with figures', 'with figures of the app', 'zoomed', 'with an overlay', 'without controls', 'a look for the picture alone'],
+    states: ['playing', 'controls below', 'connecting', 'stream lost and trying again', 'not allowed', 'codec not supported', 'stopped', 'with figures', 'with figures of the app', 'zoomed', 'with an overlay', 'without controls', 'a look for the picture alone', 'with a layer that is not zoomed'],
     keyboard: 'Tab reaches the picture and each control. On the picture: Space plays or stops, F full screen, S figures, + and - zoom, 0 shows all, arrow keys move a zoomed picture.',
     example: '<ak-live resolutions="camera" codecs="camera"></ak-live>',
   };
@@ -181,6 +184,7 @@ export class Live extends Base {
   #figures = [];
   #pic = { width: 0, height: 0 };
   #box = { x: 0, y: 0, w: 0, h: 0 };
+  #seen = { x: 0, y: 0, w: 1, h: 1 };
   #zoom = { z: 1, x: 0.5, y: 0.5 };
   #idle = null;
   #watch = null;
@@ -200,6 +204,7 @@ export class Live extends Base {
       <div class="frame" part="frame" tabindex="0" role="group">
         <div class="view">
           <div class="pic"><div class="shot" part="picture"></div><div class="over"><slot name="overlay"></slot></div></div>
+          <div class="surf"><slot name="surface"></slot></div>
           <div class="state" role="status"></div>
         </div>
         <dl class="stats" part="stats" hidden></dl>
@@ -287,7 +292,7 @@ export class Live extends Base {
   get source() {
     return { channel: Number(this.getAttribute('channel')) || 1, resolution: this.getAttribute('resolution') || '', codec: (this.getAttribute('codec') || 'h264').toLowerCase(), profile: this.getAttribute('profile') || '', fps: Number(this.getAttribute('fps')) || 0 };
   }
-  get size() { return { width: this.#pic.width, height: this.#pic.height, ...this.#box, zoom: this.#zoom.z }; }
+  get size() { return { width: this.#pic.width, height: this.#pic.height, ...this.#box, zoom: this.#zoom.z, view: { ...this.#seen } }; }
 
   play() {
     this.#wanted = true;
@@ -615,6 +620,10 @@ export class Live extends Base {
     $.frame.classList.toggle('zoomed', z > 1);
     this.shadowRoot.querySelector('[data-do="zoom"]').hidden = z === 1 || this.#off('zoom');
     const box = { x: tx, y: ty, w: w * z, h: h * z };
+    // The part of the picture that lies inside the frame, as fractions of the picture.
+    const left = Math.max(0, -box.x) / box.w;
+    const top = Math.max(0, -box.y) / box.h;
+    this.#seen = { x: left, y: top, w: Math.min(box.w, fw - box.x) / box.w - left, h: Math.min(box.h, fh - box.y) / box.h - top };
     const b = this.#box;
     if (box.x !== b.x || box.y !== b.y || box.w !== b.w || box.h !== b.h) {
       this.#box = box;

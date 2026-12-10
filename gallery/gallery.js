@@ -134,6 +134,7 @@ const demos = {
     { title: 'Sizes and codecs from the camera', note: 'resolutions="camera" codecs="camera": the camera is asked what the channel has. H.265 has fewer sizes here.', html: '<ak-live class="half" id="fromcam" demo="playing" resolutions="camera" codecs="camera" resolution="1280x720"></ak-live>' },
     { title: 'With figures of the app', note: 'The app sets figures of its own: the box of figures (the chart button, or S) shows them above those of the stream.', html: '<ak-live class="half" id="figured" demo="playing" resolution="640x360" hide="source snapshot"></ak-live>' },
     { title: 'A look for the picture alone', note: 'The part "picture" is the video without what lies over it: here ak-live::part(picture) is blurred, grey and darker, and the mark in the overlay stays sharp and in its colour.', html: '<ak-live class="half" id="veiled" demo="playing" resolution="640x360" hide="source snapshot"><div slot="overlay" class="mark"></div></ak-live>' },
+    { title: 'A layer that is not zoomed', note: 'The slot "surface" covers the frame and keeps its size. The cross is drawn by the page on a canvas, one screen pixel wide, at the middle of the mark; the mark lies in the slot "overlay" and is zoomed with the picture. Zoom in (double click, the wheel with Ctrl, + and -): the mark grows, the cross stays as fine and stays on its place.', html: '<ak-live class="half" id="surfaced" demo="playing" resolution="640x360" hide="source snapshot"><div slot="overlay" class="mark"></div><canvas slot="surface" class="layer"></canvas></ak-live>' },
   ],
   'ak-draw': [
     { title: 'Drawing on the live picture', note: 'Choose a tool and press or drag on the picture. A polygon grows by a corner per press; Enter, a double press or a press on its first corner ends it.', html: '<div class="grow stack"><div class="wrap"><ak-seg id="drawtool" value="rect" label="Tool"><option value="">Change only</option><option value="point">Point</option><option value="line">Line</option><option value="rect">Rectangle</option><option value="polygon">Polygon</option></ak-seg><button class="pill small" data-draw="undo">Undo</button><button class="pill small" data-draw="redo">Redo</button><button class="pill small" data-draw="clear" data-confirm="Remove all?">Clear</button></div><ak-live demo="playing" resolution="1280x720" hide="source snapshot stats" bar="below"><ak-draw slot="overlay" id="draw" tool="rect" direction></ak-draw></ak-live></div>' },
@@ -448,6 +449,36 @@ function presetFigures() {
 }
 addEventListener('hashchange', () => setTimeout(presetFigures));
 setTimeout(presetFigures);
+// The layer that is not zoomed: a cross at the middle of the mark (0.41, 0.45 of the picture),
+// drawn in pixels of the screen for the part of the picture that is seen.
+function presetSurface() {
+  const live = document.getElementById('surfaced');
+  const canvas = live?.querySelector('canvas');
+  if (!canvas || canvas.dataset.wired) return;
+  canvas.dataset.wired = '1';
+  const draw = () => {
+    const { view } = live.size;
+    const ratio = devicePixelRatio || 1;
+    canvas.width = Math.round(canvas.clientWidth * ratio);
+    canvas.height = Math.round(canvas.clientHeight * ratio);
+    const x = Math.round(((0.41 - view.x) / view.w) * canvas.width) + 0.5;
+    const y = Math.round(((0.45 - view.y) / view.h) * canvas.height) + 0.5;
+    const c = canvas.getContext('2d');
+    c.strokeStyle = '#ffd75c';
+    c.lineWidth = 1;
+    c.beginPath();
+    c.moveTo(x - 14 * ratio, y);
+    c.lineTo(x + 14 * ratio, y);
+    c.moveTo(x, y - 14 * ratio);
+    c.lineTo(x, y + 14 * ratio);
+    c.stroke();
+    canvas.dataset.at = `${x / ratio},${y / ratio}`;
+  };
+  live.addEventListener('resize', draw);
+  draw();
+}
+addEventListener('hashchange', () => setTimeout(presetSurface));
+setTimeout(presetSurface);
 // The buttons of the overlay examples.
 document.addEventListener('click', async (e) => {
   const b = e.target.closest?.('button');
