@@ -81,6 +81,8 @@ pub struct App {
     dlpu: bool,
     /// Topic, the apps that may read it.
     data_hub_topics: Vec<(String, Vec<String>)>,
+    /// How many requests are answered at once.
+    connections: usize,
 }
 
 /// `{"error": "<sentence>"}` with a status. The sentence is shown to the user as it is.
@@ -101,7 +103,7 @@ pub fn document(body: impl Into<Vec<u8>>) -> Answer {
 impl App {
     /// `name` is the app's name in the manifest (`appName`): the part of the address after `/local/`.
     pub fn new(name: &str, version: &str, port: u16) -> App {
-        App { name: name.into(), version: version.into(), port, pages: None, routes: Vec::new(), dbus: Vec::new(), overlay: false, groups: Vec::new(), params: Vec::new(), data_hub: false, dlpu: false, data_hub_topics: Vec::new() }
+        App { name: name.into(), version: version.into(), port, pages: None, routes: Vec::new(), dbus: Vec::new(), overlay: false, groups: Vec::new(), params: Vec::new(), data_hub: false, dlpu: false, data_hub_topics: Vec::new(), connections: crate::MOST_CONNECTIONS }
     }
 
     /// A D-Bus method of the camera the app calls. The build lists it in the manifest
@@ -165,6 +167,16 @@ impl App {
     /// (`resources.overlay.enabled`), which every app that opens the overlay library has.
     pub fn overlay(mut self) -> App {
         self.overlay = true;
+        self
+    }
+
+    /// How many requests the app answers at once (64 unless set). Each is a thread: a page holds
+    /// one for every stream of events it listens to and a few for what it reads. One request more
+    /// is answered with 503 and a sentence at once. Lower it on a device with little memory, raise
+    /// it for an app whose pages are open in many browsers at the same time.
+    pub fn connections(mut self, most: usize) -> App {
+        assert!(most > 0, "an app must answer at least one request at a time");
+        self.connections = most;
         self
     }
 
@@ -285,7 +297,8 @@ impl App {
         }
         let addr = args.iter().position(|a| a == "--addr").and_then(|i| args.get(i + 1)).cloned().unwrap_or_else(|| format!("127.0.0.1:{}", self.port));
         eprintln!("{} {} listens on {addr}", self.name, self.version);
-        crate::serve(&addr, move |request| self.handle(request))
+        let most = self.connections;
+        crate::serve_at_most(&addr, most, move |request| self.handle(request))
     }
 }
 
