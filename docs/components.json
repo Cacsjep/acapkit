@@ -834,6 +834,11 @@
           "description": "Colours to pick with one press, as hex values with spaces between."
         },
         {
+          "name": "swatch",
+          "type": "boolean",
+          "description": "Shows only the round swatch, without the value and the arrow: for a place beside or inside another field, such as a name with its colour."
+        },
+        {
           "name": "disabled",
           "type": "boolean",
           "description": "It cannot be opened."
