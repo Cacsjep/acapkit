@@ -127,12 +127,24 @@ export async function page(dirArg, args = []) {
 ${backend ? `What it asks under ${api} goes to the app on ${backend}.` : 'It has no backend here: let the page answer itself with setFake() from ./kit/kit.js.'}`);
 }
 
-function manifest(c, described) {
+/** Whether acap.json names this D-Bus method as one the manifest schema does not list ("dbusUnlisted": beginnings of names). */
+const unlisted = (c, method) => (c.dbusUnlisted || []).some((start) => method.startsWith(start));
+
+/**
+ * The manifest. Without `all` it leaves out the D-Bus methods acap.json names in "dbusUnlisted":
+ * that one is what the SDK checks against its schema, the one with all of them goes into the package.
+ */
+function manifest(c, described, all = true) {
   // What the app says it calls over D-Bus joins what acap.json asks for.
   const resources = structuredClone(c.resources || {});
   if (described.dbus?.length) {
     resources.dbus ||= {};
     resources.dbus.requiredMethods = [...new Set([...(resources.dbus.requiredMethods || []), ...described.dbus])];
+  }
+  if (!all && resources.dbus?.requiredMethods) {
+    resources.dbus.requiredMethods = resources.dbus.requiredMethods.filter((m) => !unlisted(c, m));
+    if (!resources.dbus.requiredMethods.length) delete resources.dbus.requiredMethods;
+    if (!Object.keys(resources.dbus).length) delete resources.dbus;
   }
   if (described.overlay) resources.overlay = { enabled: true };
   if (described.groups?.length) {
@@ -207,6 +219,13 @@ export async function build(dirArg, args = []) {
     await rm(join(out, 'stage'), { recursive: true, force: true });
     await mkdir(join(out, 'stage/html'), { recursive: true });
     await writeFile(join(out, 'stage/manifest.json'), JSON.stringify(manifest(c, described), null, 2) + '\n');
+    // The schema of the SDK lists the D-Bus methods an app may ask for. A method of the device that
+    // is not in the list ("dbusUnlisted" in acap.json) would fail that check, though the device
+    // itself takes it: so the manifest is checked without those, and packed with them unchecked.
+    const full = JSON.stringify(manifest(c, described));
+    const checked = JSON.stringify(manifest(c, described, false));
+    const hasUnlisted = full !== checked;
+    if (hasUnlisted) await writeFile(join(out, 'stage/manifest.checked.json'), JSON.stringify(manifest(c, described, false), null, 2) + '\n');
     for (const f of await readdir(join(root, 'tools/html'))) {
       const text = (await readFile(join(root, 'tools/html', f), 'utf8')).replaceAll('{{friendlyName}}', c.friendlyName);
       await writeFile(join(out, 'stage/html', f), text);
@@ -239,7 +258,11 @@ TARGET=${target}
 ${notices}
 cd /tmp/stage
 . /opt/axis/acapsdk/environment-setup* >/dev/null
-acap-build --build no-build . >/dev/null
+${hasUnlisted ? `mkdir /tmp/check && mv manifest.checked.json /tmp/check/manifest.json && cp LICENSE /tmp/check/ && cp -r html /tmp/check/ && cp ${c.name} /tmp/check/
+(cd /tmp/check && acap-build --build no-build --disable-package-creation . >/dev/null) || { echo "error: the manifest is not valid, also without the D-Bus methods of dbusUnlisted" >&2; exit 1; }
+rm -rf /tmp/check
+echo "== D-Bus methods the manifest schema does not list (dbusUnlisted in acap.json): packed without the schema's check" >&2
+acap-build --build no-build --disable-manifest-validation . >/dev/null` : 'acap-build --build no-build . >/dev/null'}
 ls -l /tmp/stage/*.eap >&2
 `);
     const eap = inBuilder('ls /tmp/stage/*.eap', { quiet: true }).trim().split('\n')[0];

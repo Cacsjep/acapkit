@@ -151,6 +151,24 @@ the camera for a service account and call the camera's own API from inside
 microapp shows its `vapix` package as not available (microapp/crates/host/src/packages/vapix.rs:273).
 The call itself is described in vapix-inside-app.md.
 
+**Methods the schema does not list.** Schema 2 lists the D-Bus names an app may ask for (2.2.0:
+`Graphics2`, `HTTPConf1...GetCredentials`, `Overlay2`, `RecordingNotify1`, `RecordingPlayback1`,
+`RecordingSearch1`), and `acap-build` refuses any other. Schema 1 took any name. The device is
+less strict than the SDK: tried on an AXIS P3265-V (ARTPEC-8, AXIS OS 12.11 or later) with the
+video object detection library (`libvideo-object-detection-subscriber.so.0`, in the SDK's sysroot
+and on the device, but in no list of APIs for new apps):
+
+- without an entry, `video_object_detection_subscriber_subscribe` returns -5 (not authorised);
+- a manifest of schema 2.2.0 with `com.axis.VideoObjectDetection1.Scene.SubscribeSocket`,
+  `.UnsubscribeSocket` and `.GetAll`, packed with `acap-build --disable-manifest-validation`,
+  installs, and the library delivers its scenes;
+- the same app with a manifest of schema 1.11.0 (no `vendorId`, no `compatibleOsVersions`,
+  `embeddedSdkVersion` 3.0) was refused at the upload with error 27, with and without those methods.
+
+The kit does this with `"dbusUnlisted": ["com.axis.VideoObjectDetection1."]` in `acap.json`: the
+manifest is checked without the methods that begin so and packed with them. Not tried: another
+device, AXIS OS 13, a signed package (Axis may refuse to sign one).
+
 ### resources.deviceDataHub
 
 microservices only (microapp/app/manifest.json:19-49): `enabled: true` and one access control entry
