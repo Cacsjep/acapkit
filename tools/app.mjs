@@ -45,7 +45,8 @@ const docker = (args, opts = {}) => execFileSync('docker', args, { encoding: 'ut
 function inBuilder(script, { quiet = false } = {}) {
   const r = spawnSync('docker', ['exec', '-i', '-w', '/src', builder, 'bash', '-leo', 'pipefail', '-s'], { input: script, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, env: { ...process.env, MSYS_NO_PATHCONV: '1' } });
   if (!quiet && r.stderr) process.stderr.write(r.stderr);
-  if (r.status !== 0) throw new Error(`The build step failed (exit ${r.status}).${quiet && r.stderr ? '\n' + r.stderr : ''}`);
+  // What the step printed before it failed says which test or file it was.
+  if (r.status !== 0) throw new Error(`The build step failed (exit ${r.status}).${r.stdout ? '\n' + r.stdout.trimEnd() : ''}${quiet && r.stderr ? '\n' + r.stderr : ''}`);
   return r.stdout;
 }
 
@@ -193,7 +194,7 @@ export async function build(dirArg, args = []) {
     if (!described) {
       // The tests run on the build machine, so once is enough for every architecture.
       console.log('== tests, and the route table of the app');
-      inBuilder('cargo test -q --offline --workspace 2>&1 | grep -E "test result|FAILED|error" | sort | uniq -c');
+      inBuilder('cargo test -q --offline --workspace 2>&1 | grep -E "test result|FAILED|panicked|error" | sort | uniq -c');
       described = JSON.parse(inBuilder(`cargo run -q --offline -p ${c.package} -- --describe`));
       if (described.name !== c.name) throw new Error(`acap.json says "${c.name}", the app says "${described.name}". They must be the same.`);
       // On GitHub a release tag must be the version of the app.
