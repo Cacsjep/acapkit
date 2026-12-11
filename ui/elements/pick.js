@@ -102,7 +102,7 @@ export function toHex({ h, s, v, a = 1 }, alpha = false) {
 }
 
 export class Color extends Panel {
-  static observedAttributes = ['value', 'label', 'alpha', 'swatches', 'disabled'];
+  static observedAttributes = ['value', 'label', 'alpha', 'swatches', 'swatch', 'disabled'];
   #c = { h: 0, s: 0, v: 0, a: 1 };
   #before = '';
 
@@ -260,6 +260,7 @@ export class Color extends Panel {
       { name: 'label', type: 'string', description: 'The caption above. Inside a settings row it is not shown but still names the control.' },
       { name: 'alpha', type: 'boolean', description: 'Also lets the opacity be chosen; the value then has four pairs.' },
       { name: 'swatches', type: 'string', description: 'Colours to pick with one press, as hex values with spaces between.' },
+      { name: 'swatch', type: 'boolean', description: 'Shows only the round swatch, without the value and the arrow: for a place beside or inside another field, such as a name with its colour.' },
       { name: 'disabled', type: 'boolean', description: 'It cannot be opened.' },
     ],
     properties: [

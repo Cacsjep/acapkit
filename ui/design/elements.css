@@ -257,6 +257,10 @@
   .ak-cpanel input[type='range']::-moz-range-thumb { width: 18px; height: 18px; border: 0; border-radius: 50%; background: #fff; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.35), 0 1px 3px rgba(0, 0, 0, 0.4); }
   .ak-cpanel input[type='range']:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 3px var(--accent); }
   .ak-cpanel input[type='range']:focus-visible::-moz-range-thumb { box-shadow: 0 0 0 3px var(--accent); }
+  /* Only the swatch: the colour of something that has its own field beside it. */
+  ak-color[swatch] .ak-sel { width: var(--ctl); padding: 0; justify-content: center; gap: 0; background: none; box-shadow: none; }
+  ak-color[swatch] .ak-sel:focus-visible { box-shadow: inset 0 0 0 2px var(--accent); }
+  ak-color[swatch] .ak-sv, ak-color[swatch] .ak-chev { display: none; }
   .ak-cpanel .ak-fb { height: var(--ctl-s); background: var(--field); }
   .ak-hex { font-family: var(--mono); font-size: 13px; }
   .ak-sws { display: flex; flex-wrap: wrap; gap: 8px; }

@@ -258,7 +258,7 @@ Level: viewer. Crate: none.
 <ak-color label="Text colour" value="#ffcc00" swatches="#ffffff #000000 #ffcc00 #e5484d"></ak-color>
 ```
 
-Attributes: value (string), label (string), alpha (boolean), swatches (string), disabled (boolean).
+Attributes: value (string), label (string), alpha (boolean), swatches (string), swatch (boolean), disabled (boolean).
 Properties: value, disabled.
 Methods: open(), close(), focus().
 Events: input, change, open, close.
