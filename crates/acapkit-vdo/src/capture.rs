@@ -11,6 +11,11 @@
 //!   must be made anew.
 //! - [`Capture`] is one stream: started, read, and gone for good after its first error.
 //!
+//! Raw pictures are NV12, grey or RGB; [`Pixels::Jpeg`] gives the pictures of the camera's JPEG
+//! encoder instead. A running stream changes its frame rate ([`Feed::set_fps`]) and, for JPEG, its
+//! compression ([`Feed::set_jpeg`]) without being opened again. [`Frame::planes`] gives the planes as
+//! whole rows, and every frame carries the time it was taken.
+//!
 //! ```no_run
 //! use acapkit_vdo::{Feed, Next, Pixels, Want};
 //! use std::time::Duration;
@@ -32,7 +37,9 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 // vdo-types.h: VdoFormat, VdoBufferStrategy. vdo-error.h: the codes.
+const VDO_FORMAT_JPEG: u32 = 2;
 const VDO_FORMAT_YUV: u32 = 3;
+const VDO_FORMAT_RGB: u32 = 8;
 const VDO_BUFFER_STRATEGY_INFINITE: u32 = 4;
 /// No picture right now: ask again. The only error after which a stream lives on.
 pub const ERROR_NO_DATA: u32 = 13;
@@ -61,7 +68,14 @@ library! {
         fn vdo_buffer_get_frame(Ptr) -> Ptr;
         fn vdo_frame_get_size(Ptr) -> usize;
         fn vdo_frame_get_sequence_nbr(Ptr) -> c_uint;
+        fn vdo_frame_get_timestamp(Ptr) -> u64;
+        fn vdo_frame_get_custom_timestamp(Ptr) -> i64;
         fn vdo_error_is_expected(*mut *mut GError) -> c_int;
+    }
+    optional {
+        // Changes of a running stream. In vdo-stream.h of SDK 12.11.0; since when is not known.
+        fn vdo_stream_set_framerate(Ptr, f64, *mut *mut GError) -> c_int;
+        fn vdo_stream_set_settings(Ptr, Ptr, *mut *mut GError) -> c_int;
     }
 }
 
@@ -90,6 +104,11 @@ pub enum Pixels {
     Nv12,
     /// Brightness only, one byte per pixel: subformat "Y800".
     Grey,
+    /// Three bytes per pixel, red, green, blue. Axis lists it for ARTPEC-9 and Ambarella CV
+    /// chips only; open a stream to find out whether a device gives it.
+    Rgb,
+    /// A JPEG picture of the camera's encoder: [`Frame::data`] is the whole file, there are no rows.
+    Jpeg,
 }
 
 /// The stream an app asks for.
@@ -108,12 +127,17 @@ pub struct Want {
     /// Whether the pictures carry the overlays of the camera and of apps. Off by default: an app
     /// that draws into the video would otherwise get its own drawing back.
     pub overlays: bool,
+    /// JPEG only: the compression on Axis's scale of 0 to 100, where more is smaller and worse.
+    /// None leaves the camera's own.
+    pub compression: Option<u32>,
+    /// JPEG only: a grey picture.
+    pub monochrome: bool,
 }
 
 impl Want {
     /// 640 x 360 pictures of a channel, 15 a second, as NV12, without overlays.
     pub fn channel(channel: u32) -> Want {
-        Want { channel, width: 640, height: 360, fps: 15.0, pixels: Pixels::Nv12, overlays: false }
+        Want { channel, width: 640, height: 360, fps: 15.0, pixels: Pixels::Nv12, overlays: false, compression: None, monochrome: false }
     }
     pub fn size(mut self, width: u32, height: u32) -> Want {
         self.width = width;
@@ -130,6 +154,12 @@ impl Want {
     }
     pub fn overlays(mut self, on: bool) -> Want {
         self.overlays = on;
+        self
+    }
+    /// JPEG only: the compression (0 to 100, more is smaller) and a grey picture.
+    pub fn jpeg(mut self, compression: Option<u32>, monochrome: bool) -> Want {
+        self.compression = compression.map(|c| c.min(100));
+        self.monochrome = monochrome;
         self
     }
 }
@@ -217,10 +247,18 @@ pub struct Frame {
     pub height: u32,
     pub pitch: u32,
     pub pixels: Pixels,
+    /// When the picture was taken, in microseconds of the device's monotonic clock
+    /// (CLOCK_MONOTONIC, vdo_frame_get_timestamp).
+    pub captured_us: u64,
+    /// When the picture was taken, in microseconds since 1970 (vdo_frame_get_custom_timestamp,
+    /// which is the device's wall clock unless the stream asked for another kind).
+    pub wall_us: i64,
 }
 
-// The memory is the frame's own until it is dropped.
+// The memory is the frame's own until it is dropped, and it is only read: one frame may be read by
+// several threads at once (an Arc<Frame> handed to several readers), and the last one gives it back.
 unsafe impl Send for Frame {}
+unsafe impl Sync for Frame {}
 
 impl Frame {
     /// The whole picture as the camera laid it out.
@@ -232,6 +270,23 @@ impl Frame {
     pub fn luma(&self) -> Plane<'_> {
         let end = layout(self.size, self.width, self.height, self.pitch).map(|l| l.luma).unwrap_or(0);
         Plane { data: &self.data()[..end], width: self.width, height: self.height, pitch: self.pitch }
+    }
+
+    /// The planes as whole rows, the way they are sent on: NV12 gives two (brightness,
+    /// `pitch * height` bytes, then colour, `pitch * height / 2`), grey and RGB one
+    /// (`pitch * height`), JPEG one (the whole file). None when the picture holds fewer bytes.
+    pub fn planes(&self) -> Option<Vec<&[u8]>> {
+        let data = self.data();
+        let rows = self.pitch as usize * self.height as usize;
+        match self.pixels {
+            Pixels::Jpeg => (!data.is_empty()).then(|| vec![data]),
+            Pixels::Grey | Pixels::Rgb => (data.len() >= rows).then(|| vec![&data[..rows]]),
+            Pixels::Nv12 => {
+                let l = layout(self.size, self.width, self.height, self.pitch)?;
+                let half = self.pitch as usize * (self.height as usize / 2);
+                (data.len() >= rows && data.len() >= l.chroma + half).then(|| vec![&data[..rows], &data[l.chroma..l.chroma + half]])
+            }
+        }
     }
 
     /// The colour of NV12 pictures: (cb, cr) pairs at half the size. None for grey pictures.
@@ -283,6 +338,16 @@ pub(crate) fn layout(size: usize, width: u32, height: u32, pitch: u32) -> Option
     Some(Layout { luma, chroma: pitch * rows })
 }
 
+/// Whether a picture of `size` bytes can be one of these: the rows of the brightness (or RGB)
+/// plane must lie inside it, a JPEG must have bytes.
+fn fits(pixels: Pixels, size: usize, width: u32, height: u32, pitch: u32) -> bool {
+    match pixels {
+        Pixels::Jpeg => size > 0,
+        Pixels::Rgb => width > 0 && height > 0 && pitch >= width * 3 && size >= pitch as usize * (height as usize - 1) + width as usize * 3,
+        Pixels::Nv12 | Pixels::Grey => layout(size, width, height, pitch).is_some(),
+    }
+}
+
 /// One stream of raw pictures. After its first error it is over: make a new one, or use [`Feed`].
 pub struct Capture {
     stream: Arc<Stream>,
@@ -303,15 +368,37 @@ impl Capture {
         let (lib, glib, gobject) = (Lib::open("libvdostream.so.1").map_err(missing)?, GLib::open("libglib-2.0.so.0").map_err(missing)?, GObject::open("libgobject-2.0.so.0").map_err(missing)?);
         // What the channel gives for raw pictures decides the size. Where it cannot be asked
         // the size goes out as wanted, and the video system says what it thinks of it.
-        let (width, height) = match crate::Vdo::open().and_then(|vdo| vdo.raw_sizes(want.channel)) {
+        // A JPEG is made by the encoder, whose sizes are the channel's resolutions: it goes out as wanted.
+        let sizes = if want.pixels == Pixels::Jpeg { Err(String::new()) } else { crate::Vdo::open().and_then(|vdo| vdo.raw_sizes(want.channel)) };
+        let (width, height) = match sizes {
             Ok((min, max)) => fit((want.width, want.height), min, max),
             Err(_) => (want.width, want.height),
         };
         let want = &Want { width, height, ..*want };
         unsafe {
             let settings = (lib.vdo_map_new)();
-            (lib.vdo_map_set_uint32)(settings, c"format".as_ptr(), VDO_FORMAT_YUV);
-            (lib.vdo_map_set_string)(settings, c"subformat".as_ptr(), if want.pixels == Pixels::Nv12 { c"NV12" } else { c"Y800" }.as_ptr());
+            match want.pixels {
+                Pixels::Nv12 | Pixels::Grey => {
+                    (lib.vdo_map_set_uint32)(settings, c"format".as_ptr(), VDO_FORMAT_YUV);
+                    (lib.vdo_map_set_string)(settings, c"subformat".as_ptr(), if want.pixels == Pixels::Nv12 { c"NV12" } else { c"Y800" }.as_ptr());
+                }
+                Pixels::Rgb => (lib.vdo_map_set_uint32)(settings, c"format".as_ptr(), VDO_FORMAT_RGB),
+                Pixels::Jpeg => {
+                    (lib.vdo_map_set_uint32)(settings, c"format".as_ptr(), VDO_FORMAT_JPEG);
+                    // Without it a later change of the compression is refused with "Either ABR or
+                    // 'dynamic.compression' is required" (seen on ARTPEC-8, AXIS OS 12.11, by the
+                    // Go app this was written for).
+                    (lib.vdo_map_set_boolean)(settings, c"dynamic.compression".as_ptr(), 1);
+                    if let Some(c) = want.compression {
+                        (lib.vdo_map_set_uint32)(settings, c"compression".as_ptr(), c.min(100));
+                    }
+                    if want.monochrome {
+                        (lib.vdo_map_set_boolean)(settings, c"monochrome".as_ptr(), 1);
+                    }
+                }
+            }
+            // Without it a later Capture::set_fps is accepted but changes nothing (vdo-stream.h).
+            (lib.vdo_map_set_boolean)(settings, c"dynamic.framerate".as_ptr(), 1);
             (lib.vdo_map_set_uint32)(settings, c"channel".as_ptr(), want.channel);
             (lib.vdo_map_set_uint32)(settings, c"width".as_ptr(), want.width);
             (lib.vdo_map_set_uint32)(settings, c"height".as_ptr(), want.height);
@@ -345,7 +432,11 @@ impl Capture {
             }
             let number = |name: &CStr, default: u32| (stream.lib.vdo_map_get_uint32)(info, name.as_ptr(), default);
             let (width, height) = (number(c"width", want.width), number(c"height", want.height));
-            let pitch = number(c"pitch", width).max(width);
+            let pitch = match want.pixels {
+                Pixels::Jpeg => 0,
+                Pixels::Rgb => number(c"pitch", width * 3).max(width * 3),
+                Pixels::Nv12 | Pixels::Grey => number(c"pitch", width).max(width),
+            };
             (stream.gobject.g_object_unref)(info);
             let id = (stream.lib.vdo_stream_get_id)(handle);
             Ok(Capture { stream: Arc::new(stream), id, width, height, pitch, pixels: want.pixels })
@@ -366,13 +457,56 @@ impl Capture {
             let data = (s.lib.vdo_buffer_get_data)(buffer) as *const u8;
             let size = if frame.is_null() { 0 } else { (s.lib.vdo_frame_get_size)(frame) };
             let sequence = if frame.is_null() { 0 } else { (s.lib.vdo_frame_get_sequence_nbr)(frame) };
+            let captured_us = if frame.is_null() { 0 } else { (s.lib.vdo_frame_get_timestamp)(frame) };
+            let wall_us = if frame.is_null() { 0 } else { (s.lib.vdo_frame_get_custom_timestamp)(frame) };
             // The frame gives its buffer back when it is dropped, also the one that is refused here.
-            let frame = Frame { stream: s.clone(), buffer, data, size, sequence, width: self.width, height: self.height, pitch: self.pitch, pixels: self.pixels };
-            if data.is_null() || layout(size, self.width, self.height, self.pitch).is_none() {
+            let frame = Frame { stream: s.clone(), buffer, data, size, sequence, width: self.width, height: self.height, pitch: self.pitch, pixels: self.pixels, captured_us, wall_us };
+            if data.is_null() || !fits(self.pixels, size, self.width, self.height, self.pitch) {
                 return Err(Error { code: 0, message: format!("The camera sent a picture of {size} bytes, which is not {} x {} pixels", self.width, self.height), expected: false });
             }
             Ok(Some(frame))
         }
+    }
+
+    /// Changes the pictures a second of the running stream, without opening it again.
+    pub fn set_fps(&self, fps: f64) -> Result<(), Error> {
+        let s = &self.stream;
+        let Some(set) = s.lib.vdo_stream_set_framerate else {
+            return Err(Error { code: 0, message: "This AXIS OS cannot change the frame rate of a running stream".into(), expected: false });
+        };
+        unsafe {
+            let mut error: *mut GError = std::ptr::null_mut();
+            if set(s.stream, fps, &mut error) == 0 {
+                return Err(s.take(error));
+            }
+        }
+        Ok(())
+    }
+
+    /// JPEG only: changes the compression (0 to 100, None leaves it) and grey of the running
+    /// stream, without opening it again.
+    pub fn set_jpeg(&self, compression: Option<u32>, monochrome: bool) -> Result<(), Error> {
+        let s = &self.stream;
+        if self.pixels != Pixels::Jpeg {
+            return Err(Error { code: 0, message: "Only a JPEG stream has a compression".into(), expected: false });
+        }
+        let Some(set) = s.lib.vdo_stream_set_settings else {
+            return Err(Error { code: 0, message: "This AXIS OS cannot change the settings of a running stream".into(), expected: false });
+        };
+        unsafe {
+            let settings = (s.lib.vdo_map_new)();
+            if let Some(c) = compression {
+                (s.lib.vdo_map_set_uint32)(settings, c"compression".as_ptr(), c.min(100));
+            }
+            (s.lib.vdo_map_set_boolean)(settings, c"monochrome".as_ptr(), monochrome as c_int);
+            let mut error: *mut GError = std::ptr::null_mut();
+            let done = set(s.stream, settings, &mut error);
+            (s.gobject.g_object_unref)(settings);
+            if done == 0 {
+                return Err(s.take(error));
+            }
+        }
+        Ok(())
     }
 
     /// The newest picture: waits for one at most `wait`, then skips those that already wait
@@ -560,6 +694,26 @@ impl Feed {
         }
     }
 
+    /// Changes the pictures a second of the running stream without opening it again, and of every
+    /// stream opened after it. Without a running stream it is only kept for the next.
+    pub fn set_fps(&mut self, fps: f64) -> Result<(), Error> {
+        self.want.fps = fps;
+        match &self.capture {
+            Some(capture) => capture.set_fps(fps),
+            None => Ok(()),
+        }
+    }
+
+    /// JPEG only: changes the compression and grey of the running stream without opening it again,
+    /// and of every stream opened after it.
+    pub fn set_jpeg(&mut self, compression: Option<u32>, monochrome: bool) -> Result<(), Error> {
+        self.want = self.want.jpeg(compression, monochrome);
+        match &self.capture {
+            Some(capture) => capture.set_jpeg(self.want.compression, monochrome),
+            None => Ok(()),
+        }
+    }
+
     /// Closes the stream, which frees the camera's scaler: for the time nobody needs pictures.
     /// The next [`Feed::next`] opens it again at once.
     pub fn close(&mut self) {
@@ -588,6 +742,30 @@ mod tests {
         assert_eq!(layout(1000, 640, 360, 640), None);
         assert_eq!(layout(640 * 360, 640, 360, 320), None);
         assert_eq!(layout(0, 0, 0, 0), None);
+    }
+
+    #[test]
+    fn a_picture_fits_its_kind() {
+        assert!(fits(Pixels::Nv12, 640 * 360 * 3 / 2, 640, 360, 640));
+        assert!(fits(Pixels::Grey, 640 * 360, 640, 360, 640));
+        assert!(fits(Pixels::Rgb, 640 * 360 * 3, 640, 360, 1920));
+        // RGB rows shorter than three bytes a pixel, or too few bytes.
+        assert!(!fits(Pixels::Rgb, 640 * 360 * 3, 640, 360, 640));
+        assert!(!fits(Pixels::Rgb, 1000, 640, 360, 1920));
+        // A JPEG has no rows; it only needs bytes.
+        assert!(fits(Pixels::Jpeg, 4, 640, 360, 0));
+        assert!(!fits(Pixels::Jpeg, 0, 640, 360, 0));
+    }
+
+    #[test]
+    fn a_jpeg_want_keeps_its_compression_in_range() {
+        let w = Want::channel(1).pixels(Pixels::Jpeg).jpeg(Some(150), true);
+        assert_eq!((w.compression, w.monochrome), (Some(100), true));
+        let mut feed = Feed::new(Want::channel(1).pixels(Pixels::Jpeg));
+        // Without a running stream the change is kept for the next one.
+        assert!(feed.set_fps(12.5).is_ok());
+        assert!(feed.set_jpeg(Some(20), false).is_ok());
+        assert_eq!((feed.want().fps, feed.want().compression), (12.5, Some(20)));
     }
 
     #[test]
