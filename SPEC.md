@@ -34,7 +34,7 @@ These hold for everything in the repository. A check in the build enforces each 
 | No inline scripts | The camera's content security policy is `script-src 'self'`. Styles of shadow roots use constructable stylesheets. | Built HTML is scanned. |
 | No linked camera library | Every Axis library is opened at run time. A missing library switches one feature off and `api/info` says why. | `readelf` on the binary allows libc, libm, libdl, libpthread, librt, libgcc_s only. |
 | No third-party ACAP wrappers | Bindings are written by hand from the SDK headers; each file names the header and SDK version. | Review. |
-| Few dependencies | No async runtime, no HTTP, error or log crate. No UI framework and no helper library such as Lit. | Dependency lists are compared with an allow list. |
+| Few dependencies | No async runtime, no HTTP, error or log crate. No UI framework and no helper library such as Lit. One exception: `ed25519-dalek` in `acapkit-license`, because a signature check is not written by hand (owner, 2026-12-12). | Dependency lists are compared with an allow list. |
 | Every state is shown | Each component has fake data for every state, and the gallery shows them. Screenshots come from fake data only. | The gallery check opens every state. |
 | Documented or it does not build | A component or public Rust item without a complete description fails the build. | The generator of section 8. |
 | Wording | Plain sentences. No em dashes anywhere: UI texts, docs, comments. Errors are sentences a user can read. | A scan. |
@@ -345,6 +345,7 @@ Based on the best existing copy of each. "Lift" means the code moves almost unch
 | `acapkit-cairo` | Surfaces and drawing for overlays | interstream, microapp | join the symbol lists |
 | `acapkit-storage` | SD card and network share | microapp `storage.rs`, video_acap `card.rs` | redesign |
 | `acapkit-param` | Camera parameters: get, set, add, remove, list, hear changes; as a form for `ak-params` | microapp `param.rs` (get and set only) | new, the whole library |
+| `acapkit-license` | A license key of the app's vendor, checked on the device: Ed25519 signature, app, serial number, end of a demo; kept in the data folder, served to `ak-license`; licensing off for development builds. *Built*, not tried on a device | Composing of the owner's apps (Scene Telemetry, GenICam Bridge), OADM's offline PRO keys | new |
 | `acapkit-datahub` | Device Data Hub: topics, definitions, instances, writers, subscribers, productions; a stand-in for a PC. *Built*, used on the dev camera with `examples/hub` | microapp `datahub.rs` (publish and subscribe only) | new, the whole library |
 
 Decisions taken here (say so if one is wrong):

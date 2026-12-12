@@ -1,0 +1,21 @@
+[package]
+name = "acapkit-license"
+description = "A license key of the app's vendor, checked on the device without calling home: signed, for one app and one device, paid or a demo with an end."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+acapkit-data.workspace = true
+acapkit-http.workspace = true
+acapkit-json.workspace = true
+acapkit-vapix.workspace = true
+# The one exception to "few dependencies" (SPEC.md, rule of the owner of 2026-12-12): checking a
+# signature is not written by hand. Pure Rust, no C, verification only.
+ed25519-dalek = { version = "2", default-features = false }
+
+[features]
+# Licensing off: every state is "off" and the app runs without a key. For development only. A
+# project switches it with "license": "off" in acap.json; the kit's build then names the package
+# *_license_off.eap and refuses to make a release from a tag. Never on by default.
+off = []

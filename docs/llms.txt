@@ -66,6 +66,7 @@ The only file the manifest is written from, together with the route table. Keys:
 - `image`: another build container image. Leave it out.
 - `siteRoutes`: `false` leaves the list of routes and their user levels out of the website. Leave it out to show the list.
 - `resources`: manifest resources the kit has no `App` call for, merged as they are. Prefer an `App` call; add one to the kit when it is missing.
+- `license`: `"off"` builds the app with licensing off (`acapkit-license`): it runs without a key, the package is named `*_license_off_<arch>.eap`, and no release is built from a tag. For development only; leave it out for a release.
 - `dbusUnlisted`: beginnings of names of D-Bus methods (`["com.axis.VideoObjectDetection1."]`) that the app asks for with `App::dbus(..)` and that the manifest schema of the SDK does not list, such as those of a library Axis no longer offers to new apps. The build checks the manifest without them and packs it with them; the device decides whether it takes them. Leave it out.
 
 The local port is the third value of `App::new(name, version, port)`. Every app on one camera needs a port of its own: `new` works one out from the name, `--port <number>` sets it.
@@ -574,6 +575,24 @@ Events: loaded, change, error.
 Route: GET api/admin/settings answers { "fields": [ { "key", "label", "kind": "text" | "number" | "flag" | "choice" | "secret", "readonly"?, "set"? (a secret is kept), "hint"?, "group"?, "when"? ({ "key", "in": [values as text] }: the field is shown only while that other field has one of these values), "default", and per kind: "max", "lines"? | "min", "max", "step", "unit"? | "options": [ { "value", "label" } ] } ], "values": { key: value } }. Added by acapkit_data::routes.
 Route: PUT api/admin/settings answers Body: { key: value } with the keys to change. Answers like GET with the values as they are kept now. 422 with { "error": sentence } when a value does not fit; nothing changes then.
 
+### <ak-license>
+
+Whether the app may run on this device by its vendor's license key: licensed, a demo with its days left, or why not. Shows the serial number the key is made for, with a button to copy it, and a link to the vendor's page for a key or a demo key. An administrator pastes a key or removes it. The app checks the key itself (acapkit-license), offline; the page never decides.
+
+Level: admin. Crate: acapkit-license.
+
+```html
+<ak-license src="../api/admin/license"></ak-license>
+```
+
+Attributes: src (string), readonly (boolean).
+Properties: license.
+Methods: reload().
+Events: loaded, change, error.
+Route: GET api/admin/license answers { "state": "licensed" | "demo" | "missing" | "expired" | "other-device" | "other-app" | "invalid" | "no-serial" | "off" (a development build without licensing), "allowed": boolean, "sentence": string, "kind": "paid" | "demo" | null, "until": "YYYY-MM-DD" | null, "daysLeft": number | null (today counted: 1 on the last day), "issued": "YYYY-MM-DD" | null, "serial": string | null, "app": string, "page": string | null (the vendor's page with this serial filled in), "entered": boolean }. Added by acapkit_license::routes, also at api/view/license.
+Route: PUT api/admin/license answers Body: { "key": "AK1..." }. Answers like GET. 422 with { "error": sentence } when the key does not let the app run on this device; the kept key stays then.
+Route: DELETE api/admin/license answers Forgets the entered key. Answers like GET.
+
 ### <ak-log>
 
 What the app wrote to the camera's log (with eprintln!, or with a level through acapkit_sys::log), read again every few seconds. With a search, a choice of warnings or errors, pause and copy. The camera's host name is not shown.
@@ -663,6 +682,7 @@ Each is added to Cargo.toml as `acapkit-<name> = { path = "acapkit/crates/acapki
 - `acapkit-jpeg`: JPEG pictures with the camera's libjpeg-turbo: pixels into a JPEG file and back. Needs: nothing in the manifest. The library (libturbojpeg.so.0) is on the device but not among the libraries Axis lists for apps: where `Jpeg::open()` fails, go on without pictures and say so in `info`.
 - `acapkit-json`: JSON text written by hand.
 - `acapkit-larod`: Larod, the inference service of AXIS OS: a model runs on the camera's deep learning processor, its input and output are plain bytes. Needs: `.dlpu()` on the App. `Larod::convert` turns a picture of the camera into a model's input (size, RGB, a crop). The names of the devices differ from chip to chip: reference/larod.md.
+- `acapkit-license`: A license key of the app's vendor, checked on the device without calling home: signed, for one app and one device, paid or a demo with an end. Needs: `.dbus(acapkit_vapix::DBUS_METHOD)` on the App (the serial number). The vendor's public key in the app; `"license": "off"` in acap.json builds without licensing, for development only (reference/license.md).
 - `acapkit-param`: The camera's parameters: the app's own and any other of the device, read, set, added, removed, listed and watched. Needs: `.param(name, default, type)` on the App for parameters made at install; nothing to read and set.
 - `acapkit-storage`: The camera's SD card and network share: whether it can be used, the app's folder on it, and how much room there is. Needs: `.group("storage")` on the App.
 - `acapkit-sys`: What the system tells: load, memory, disk space, and the request to stop.

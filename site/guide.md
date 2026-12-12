@@ -187,6 +187,7 @@ An agent does not stop at "it builds". It installs, asks the app's routes, opens
 | The app's own pixels over an area of every stream (a filter, a mask, a picture of its own) | | `acapkit-axo` (`Stage::write`) | `.overlay()` |
 | The same drawn by a shader on the GPU | | `acapkit-gl` (`Stage`, `Gl`) | `.overlay()`, `.group("gpu")`, a GPU |
 | Scene metadata, the device's state, or a channel between two apps | | `acapkit-datahub` (`Hub`, `Topic`, `Writer`, `Subscriber`) | AXIS OS 12.11, `.data_hub()` or `.data_hub_topic(..)` |
+| Sell the app: a license key of yours per device, a demo with an end | `<ak-license>` | `acapkit-license` (`License`, `routes`) | `.dbus(acapkit_vapix::DBUS_METHOD)` |
 | The app's log on a page | `<ak-log>` | nothing | an administrator |
 | What the device has and lacks | `<ak-status>` | `App::info(missing)` | |
 

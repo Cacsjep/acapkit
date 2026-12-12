@@ -111,6 +111,15 @@ needs a port of its own: change it there when another app has the same.
   any), the routes with `acapkit_data::file_routes(app, Level::Viewer, Level::Admin, files)`, and `<ak-files
   src="../api/admin/files">` on the page. `files.path(name)` is where a file lies;
   `files.on_change(..)` tells when the user changed something.
+- Selling the app: a license key of yours per device, or a demo with an end, checked on the
+  device without calling home: `acapkit-license`. Make a key pair once with
+  `node acapkit/tools/acap.mjs license keygen vendor.pem` (never commit the file), then
+  `Arc::new(License::new("__NAME__").key("v1", "<public key>").page("https://<your page>?serial={serial}")
+  .serial_from(serial_from_vapix(vapix)).keep_in(Folder::app()?).open())`, the routes with
+  `acapkit_license::routes(app, Level::Viewer, Level::Admin, license.clone())`, `.dbus(acapkit_vapix::DBUS_METHOD)`
+  on the `App`, `<ak-license src="../api/admin/license">` on the page, and `license.allowed()`
+  before the part that is sold. `"license": "off"` in `acap.json` builds without licensing for
+  development; never for a release. Everything: `acapkit/reference/license.md`.
 - A JPEG file from pixels, or pixels from one: `acapkit-jpeg` (the camera's libjpeg-turbo).
   `let mut jpeg = Jpeg::open()?;` once, then `jpeg.encode(&Picture::rgb(&pixels, width, height), 80)?`
   gives the file's bytes. `.pitch(bytes)` when a row is longer than its pixels, `.fine()` for
