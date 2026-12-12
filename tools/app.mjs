@@ -39,6 +39,10 @@ async function config(dir) {
   // Licensing (acapkit-license) is on unless acap.json says "license": "off", for development.
   if (c.license !== undefined && c.license !== 'on' && c.license !== 'off') throw new Error(`${file}: "license" is "${c.license}". It can be "on" or "off".`);
   c.licenseOff = c.license === 'off';
+  if (c.dbusUnlistedPackage != null) {
+    if (!/^[a-z0-9][a-z0-9-]{0,15}$/.test(String(c.dbusUnlistedPackage))) throw new Error(`${file}: "dbusUnlistedPackage" is "${c.dbusUnlistedPackage}". It is the end of the second package's name: small letters, digits and "-", such as "os12".`);
+    if (!c.dbusUnlisted?.length) throw new Error(`${file}: "dbusUnlistedPackage" makes a second package with the methods of "dbusUnlisted", which is missing.`);
+  }
   return c;
 }
 
@@ -234,6 +238,9 @@ export async function build(dirArg, args = []) {
     const full = JSON.stringify(manifest(c, described));
     const checked = JSON.stringify(manifest(c, described, false));
     const hasUnlisted = full !== checked;
+    // "dbusUnlistedPackage": two packages, the usual one without those methods (checked as any) and
+    // one that ends in that word with them, for the devices that take them (AXIS OS 13 refuses them).
+    const second = hasUnlisted && c.dbusUnlistedPackage ? String(c.dbusUnlistedPackage) : '';
     if (hasUnlisted) await writeFile(join(out, 'stage/manifest.checked.json'), JSON.stringify(manifest(c, described, false), null, 2) + '\n');
     for (const f of await readdir(join(root, 'tools/html'))) {
       const text = (await readFile(join(root, 'tools/html', f), 'utf8')).replaceAll('{{friendlyName}}', c.friendlyName);
@@ -267,19 +274,27 @@ TARGET=${target}
 ${notices}
 cd /tmp/stage
 . /opt/axis/acapsdk/environment-setup* >/dev/null
-${hasUnlisted ? `mkdir /tmp/check && mv manifest.checked.json /tmp/check/manifest.json && cp LICENSE /tmp/check/ && cp -r html /tmp/check/ && cp ${c.name} /tmp/check/
-(cd /tmp/check && acap-build --build no-build --disable-package-creation . >/dev/null) || { echo "error: the manifest is not valid, also without the D-Bus methods of dbusUnlisted" >&2; exit 1; }
+${hasUnlisted ? `rm -rf /tmp/check /tmp/out && mkdir /tmp/check /tmp/out && mv manifest.checked.json /tmp/check/manifest.json && cp LICENSE /tmp/check/ && cp -r html /tmp/check/ && cp ${c.name} /tmp/check/
+(cd /tmp/check && acap-build --build no-build ${second ? '' : '--disable-package-creation'} . >/dev/null) || { echo "error: the manifest is not valid, also without the D-Bus methods of dbusUnlisted" >&2; exit 1; }
+${second ? `for f in /tmp/check/*.eap; do mv "$f" /tmp/out/; done
+echo "== the package without the D-Bus methods of dbusUnlisted, checked against the schema: $(ls /tmp/out)" >&2` : ''}
 rm -rf /tmp/check
 echo "== D-Bus methods the manifest schema does not list (dbusUnlisted in acap.json): packed without the schema's check" >&2
-acap-build --build no-build --disable-manifest-validation . >/dev/null` : 'acap-build --build no-build . >/dev/null'}
-ls -l /tmp/stage/*.eap >&2
+acap-build --build no-build --disable-manifest-validation . >/dev/null
+${second ? `for f in /tmp/stage/*.eap; do mv "$f" "/tmp/out/$(basename "$f" .eap)_${second}.eap"; done
+echo "== the package with them: its name ends in _${second}" >&2` : ''}` : 'acap-build --build no-build . >/dev/null'}
+ls -l ${second ? '/tmp/out' : '/tmp/stage'}/*.eap >&2
 `);
-    const eap = inBuilder('ls /tmp/stage/*.eap', { quiet: true }).trim().split('\n')[0];
-    // A package without licensing says so in its name; the architecture stays last, deploy looks for it.
-    const name = c.licenseOff ? basename(eap).replace(/(_[a-z0-9]+\.eap)$/, '_license_off$1') : basename(eap);
-    docker(['cp', `${builder}:${eap}`, join(out, name)]);
+    const made = inBuilder(`ls ${second ? '/tmp/out' : '/tmp/stage'}/*.eap`, { quiet: true }).trim().split('\n');
+    for (const eap of second ? made : made.slice(0, 1)) {
+      // A package without licensing says so in its name, before the architecture: deploy looks for
+      // "_<arch>.eap" and "_<arch>_<dbusUnlistedPackage>.eap" at the end.
+      const tail = second && eap.endsWith(`_${second}.eap`) ? `_${second}` : '';
+      const name = c.licenseOff ? basename(eap).replace(new RegExp(`(_[a-z0-9]+${tail}\\.eap)$`), '_license_off$1') : basename(eap);
+      docker(['cp', `${builder}:${eap}`, join(out, name)]);
+      console.log(`Built ${join(dir, 'build', name)}`);
+    }
     await rm(join(out, 'stage'), { recursive: true, force: true });
-    console.log(`Built ${join(dir, 'build', name)}`);
   }
 }
 
@@ -321,8 +336,11 @@ export async function deploy(dirArg, args) {
   let device = {};
   try { device = JSON.parse(about).data.propertyList; } catch { throw new Error(`The device did not say what it is. Its answer: ${about.slice(0, 200)}`); }
   console.log(`Device: ${device.ProdShortName}, AXIS OS ${device.Version}, ${device.Soc}, ${device.Architecture}`);
-  eaps = eaps.filter((f) => f.endsWith(`_${device.Architecture}.eap`));
-  if (eaps.length !== 1) throw new Error(`The device is ${device.Architecture}, and ${join(dir, 'build')} has ${eaps.length ? 'more than one' : 'no'} package for it. Run "build ${dirArg || '.'} --arch ${device.Architecture}", or add "${device.Architecture}" to "arch" in acap.json.`);
+  // "--package os12" sends the second package of "dbusUnlistedPackage" instead of the usual one.
+  const word = args.includes('--package') ? String(args[args.indexOf('--package') + 1] || '') : '';
+  if (word && word !== c.dbusUnlistedPackage) throw new Error(`"--package ${word}": acap.json makes no such package. ${c.dbusUnlistedPackage ? `It makes "${c.dbusUnlistedPackage}" ("dbusUnlistedPackage").` : 'Only "dbusUnlistedPackage" makes a second one.'}`);
+  eaps = eaps.filter((f) => f.endsWith(`_${device.Architecture}${word ? `_${word}` : ''}.eap`));
+  if (eaps.length !== 1) throw new Error(`The device is ${device.Architecture}, and ${join(dir, 'build')} has ${eaps.length ? 'more than one' : 'no'} package for it${word ? ` that ends in _${word}` : ''}. Run "build ${dirArg || '.'} --arch ${device.Architecture}", or add "${device.Architecture}" to "arch" in acap.json.`);
   if (!ARCHES[device.Architecture]) throw new Error(`The device is ${device.Architecture}. The kit builds for ${Object.keys(ARCHES).join(' and ')}.`);
   const base = `https://${cam.ip}/axis-cgi/applications`;
   // Few calls on purpose: AXIS OS blocks a client after about five requests to the same address in 30 seconds.
