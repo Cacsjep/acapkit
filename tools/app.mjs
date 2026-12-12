@@ -116,7 +116,7 @@ export async function page(dirArg, args = []) {
   const at = args.indexOf('--backend');
   const backend = at < 0 ? '' : String(args[at + 1] || '');
   if (at >= 0 && !/^http:\/\/[^/]+\/?$/.test(backend)) throw new Error('Use: page <app folder> [port] --backend http://127.0.0.1:<port of the app on this machine>');
-  const port = Number(args.find((a, i) => /^\d+$/.test(a) && i !== at + 1)) || 5181;
+  const port = Number(args.find((a, i) => /^\d+$/.test(a) && (at < 0 || i !== at + 1))) || 5181;
   const mount = `/local/${c.name}/ui/`;
   const api = `/local/${c.name}/api/`;
   await serve(
