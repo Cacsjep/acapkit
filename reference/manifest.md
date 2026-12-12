@@ -167,7 +167,21 @@ and on the device, but in no list of APIs for new apps):
 
 The kit does this with `"dbusUnlisted": ["com.axis.VideoObjectDetection1."]` in `acap.json`: the
 manifest is checked without the methods that begin so and packed with them. Not tried: another
-device, AXIS OS 13, a signed package (Axis may refuse to sign one).
+device, a signed package (Axis may refuse to sign one).
+
+AXIS OS 13 is stricter than 12. Tried on an AXIS Q1726 (ARTPEC-9, AXIS OS 13.0.122) with the
+Developer Mode app installed:
+
+- a package whose manifest names the methods is refused at the install with code 54: the device
+  checks the manifest against schema 2.3.0, which lists the same few methods as the SDK;
+- the same app without them installs, and the library answers -5: at the install the device writes
+  the manifest's `requiredMethods` into a policy of the app that only root can change, and the
+  service looks the caller up there.
+
+So one package cannot ask for such a method and install on AXIS OS 13. `"dbusUnlistedPackage":
+"os12"` in `acap.json` makes the build pack two: the usual one without the methods, checked against
+the schema as any, and `<file>_os12.eap` with them. The app is the same binary in both; it opens
+the library at run time and says so when the service answers -5.
 
 ### resources.deviceDataHub
 
