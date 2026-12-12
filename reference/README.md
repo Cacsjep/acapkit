@@ -27,6 +27,7 @@ copy of the vendor's documentation.
 | [overlay.md](overlay.md) | axoverlay, cairo, the GPU path, redraw models, measured costs and limits, the camera's own overlay API |
 | [vapix-inside-app.md](vapix-inside-app.md) | Calling the camera's API from an app: the service account from D-Bus, the local address, and a catalogue of endpoints with requests |
 | [datahub.md](datahub.md) | The Device Data Hub: what an app needs, topic names and definitions, the topics of the device with their data, writing, reading, every error, all measured on a camera |
+| [license.md](license.md) | License keys of the app's vendor, checked on the device: the format, what is checked, licensing off for development, making keys |
 | [larod.md](larod.md) | Larod: running a model on the deep learning processor, the device names of each chip, what a model must bring, why a run may wait |
 | [versions.md](versions.md) | Read from Axis's documentation and examples, not measured: what each AXIS OS from 11.11 to 13 has, the rules of AXIS OS 13 (signing, Developer Mode, vendorId), which chip has which library, what the manifest schema allows, and the APIs the kit has no crate for |
 | [compatibility.md](compatibility.md) | Per crate and component: the library on the device, the manifest entry and the call that writes it, the lowest AXIS OS, what was tried |

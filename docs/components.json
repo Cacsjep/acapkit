@@ -2646,6 +2646,94 @@
       "example": "<ak-params src=\"../api/admin/settings\"></ak-params>"
     },
     {
+      "tag": "ak-license",
+      "purpose": "Whether the app may run on this device by its vendor's license key: licensed, a demo with its days left, or why not. Shows the serial number the key is made for, with a button to copy it, and a link to the vendor's page for a key or a demo key. An administrator pastes a key or removes it. The app checks the key itself (acapkit-license), offline; the page never decides.",
+      "level": "admin",
+      "crate": "acapkit-license",
+      "routes": [
+        {
+          "method": "GET",
+          "path": "api/admin/license",
+          "answer": "{ \"state\": \"licensed\" | \"demo\" | \"missing\" | \"expired\" | \"other-device\" | \"other-app\" | \"invalid\" | \"no-serial\" | \"off\" (a development build without licensing), \"allowed\": boolean, \"sentence\": string, \"kind\": \"paid\" | \"demo\" | null, \"until\": \"YYYY-MM-DD\" | null, \"daysLeft\": number | null (today counted: 1 on the last day), \"issued\": \"YYYY-MM-DD\" | null, \"serial\": string | null, \"app\": string, \"page\": string | null (the vendor's page with this serial filled in), \"entered\": boolean }. Added by acapkit_license::routes, also at api/view/license."
+        },
+        {
+          "method": "PUT",
+          "path": "api/admin/license",
+          "answer": "Body: { \"key\": \"AK1...\" }. Answers like GET. 422 with { \"error\": sentence } when the key does not let the app run on this device; the kept key stays then."
+        },
+        {
+          "method": "DELETE",
+          "path": "api/admin/license",
+          "answer": "Forgets the entered key. Answers like GET."
+        }
+      ],
+      "attributes": [
+        {
+          "name": "src",
+          "type": "string",
+          "default": "api/admin/license",
+          "description": "Where the license is read and a key entered. From a page in ui/ it is \"../api/admin/license\". A user who may not read it there gets \"../api/view/license\" and sees the state without the form."
+        },
+        {
+          "name": "readonly",
+          "type": "boolean",
+          "description": "Shows the state and lets no key be entered."
+        }
+      ],
+      "properties": [
+        {
+          "name": "license",
+          "type": "object | null",
+          "readonly": true,
+          "description": "The license as the app said it last, as in the answer of GET."
+        }
+      ],
+      "methods": [
+        {
+          "name": "reload()",
+          "returns": "Promise<void>",
+          "description": "Asks the app again, for example after the page was open for a day and a demo may have ended."
+        }
+      ],
+      "events": [
+        {
+          "name": "loaded",
+          "detail": "license",
+          "description": "The app said how its license stands."
+        },
+        {
+          "name": "change",
+          "detail": "license",
+          "description": "A key was entered or removed, and the app kept it. Check `allowed` to switch the page's parts on or off."
+        },
+        {
+          "name": "error",
+          "detail": "string",
+          "description": "Reading failed, or a key was refused. The detail is a sentence for the user; the component shows it too."
+        }
+      ],
+      "slots": [],
+      "parts": [],
+      "states": [
+        "reading",
+        "licensed",
+        "demo with days left",
+        "demo on its last day",
+        "no license",
+        "demo ended",
+        "key for another device",
+        "key not valid",
+        "serial number not known",
+        "licensing off in a development build",
+        "a key refused",
+        "read only",
+        "not allowed",
+        "reading failed"
+      ],
+      "keyboard": "Tab reaches the copy button, the link, the field and the buttons. Enter in the field enters the key. Remove asks by a second press.",
+      "example": "<ak-license src=\"../api/admin/license\"></ak-license>"
+    },
+    {
       "tag": "ak-log",
       "purpose": "What the app wrote to the camera's log (with eprintln!, or with a level through acapkit_sys::log), read again every few seconds. With a search, a choice of warnings or errors, pause and copy. The camera's host name is not shown.",
       "level": "admin",

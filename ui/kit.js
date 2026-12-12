@@ -16,6 +16,7 @@ import { Log } from './components/log.js';
 import { Files } from './components/files.js';
 import { Status, EventLog } from './components/status.js';
 import { Ptz } from './components/ptz.js';
+import { License } from './components/license.js';
 
 export { get, getAllowed, lower, getText, getBytes, send, watch, setFake } from './core/http.js';
 export { icon, iconNames } from './core/icons.js';
@@ -23,4 +24,4 @@ export { openPopup } from './core/popup.js';
 export { toast, confirmDialog } from './elements/overlay.js';
 
 /** Every element and component, for the docs and the gallery. Elements first, then the camera components. */
-export const all = [Switch, Check, Seg, Radio, Tabs, Field, NumberField, Slider, Select, Menu, Color, DateField, Crop, Dialog, Icon, Spinner, Progress, Meter, Tiles, Table, Split, Chart, Empty, Banner, Theme, Status, EventLog, Live, Ptz, Draw, Params, Log, Files, EventPicker];
+export const all = [Switch, Check, Seg, Radio, Tabs, Field, NumberField, Slider, Select, Menu, Color, DateField, Crop, Dialog, Icon, Spinner, Progress, Meter, Tiles, Table, Split, Chart, Empty, Banner, Theme, Status, EventLog, Live, Ptz, Draw, Params, License, Log, Files, EventPicker];

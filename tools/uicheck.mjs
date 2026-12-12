@@ -761,6 +761,46 @@ ${complaints}`); }
     check(await ev(`(() => { const f = ${PA(1)}.querySelector('[data-key=Token] ak-field'); return f.value === '' && f.getAttribute('placeholder').startsWith('Kept') && ${PA(1)}.values.Token === ''; })()`), 'a kept secret is not sent back: the field empties and says one is kept');
 
 
+    console.log('License');
+    await ev(`location.hash = '#ak-license'`);
+    const LI = (n) => `document.querySelectorAll('ak-license')[${n}]`;
+    await until(`document.querySelectorAll('ak-license').length === 14 && ${LI(0)}.dataset.state === 'missing' && !!${LI(12)}.querySelector('[role=alert] button')`, 'the license page');
+    check(await ev(`(() => { const l = ${LI(0)}; const b = l.querySelector('[data-part=state] .badge'); const a = l.querySelector('[data-part=page] a'); return b.textContent === 'No license' && b.classList.contains('bad') && l.querySelector('[data-part=serial] .val').textContent === 'B8A44F000000' && a.getAttribute('target') === '_blank' && a.getAttribute('rel').includes('noopener') && a.href.includes('serial=B8A44F000000') && !!l.querySelector('[data-key] textarea') && !l.querySelector('[data-do=remove]'); })()`), 'without a license: the state, the serial number, the vendor\'s page for this serial number and a field for the key');
+    check(await ev(`(() => { const l = ${LI(1)}; return l.dataset.state === 'licensed' && l.querySelector('.badge').classList.contains('on') && !l.querySelector('[data-part=page]') && l.license.allowed === true && !!l.querySelector('[data-do=remove]'); })()`), 'licensed: a pill in the tone "on", no link to buy, and a key can be removed');
+    check(await ev(`${LI(2)}.querySelector('.badge').textContent === 'Demo' && ${LI(2)}.querySelector('[data-part=state] .sub').textContent === 'Demo, 12 days left' && ${LI(2)}.querySelector('.badge').classList.contains('warn') && ${LI(2)}.querySelector('[data-part=page] .grow').textContent.startsWith('Buy a license') && ${LI(3)}.querySelector('.badge').textContent === 'Last day'`), 'a demo shows its days left and still offers to buy');
+    check(await ev(`${LI(4)}.dataset.state === 'expired' && ${LI(4)}.textContent.includes('Ended after') && ${LI(5)}.dataset.state === 'other-device' && ${LI(6)}.dataset.state === 'invalid' && ${LI(7)}.querySelector('[data-part=serial] .val').textContent === 'Not known' && !${LI(7)}.querySelector('[data-do=copy]')`), 'ended, another device, not valid and no serial number are shown as such');
+    await until(`${LI(10)}.dataset.state === 'demo'`, 'the license of a user of a lower level');
+    check(await ev(`${LI(8)}.dataset.state === 'off' && ${LI(8)}.license.allowed === true && ${LI(8)}.querySelector('.badge').textContent === 'Licensing off' && !${LI(8)}.querySelector('[data-key]') && !${LI(8)}.querySelector('[data-part=page]')`), 'licensing off in a development build: the app runs, the page says so and offers no key field');
+    check(await ev(`!${LI(10)}.querySelector('[data-key]') && !${LI(10)}.querySelector('[role=alert]')`), 'a user who is refused at the administrator\'s address sees the state from a lower level and no field');
+    check(await ev(`${LI(11)}.textContent.includes('may not see the license') && !${LI(11)}.querySelector('button')`), 'a user who may not read it at all is told so');
+    await ev(`window.__lc = []; window.__le = []; ${LI(0)}.addEventListener('change', (e) => window.__lc.push(e.detail)); ${LI(0)}.addEventListener('error', (e) => window.__le.push(e.detail)); ${LI(0)}.scrollIntoView({ block: 'center' })`);
+    await click(`${LI(0)}.querySelector('[data-do=enter]')`);
+    check(await ev(`${LI(0)}.querySelector('[data-said]').textContent === 'Paste a license key first' && window.__lc.length === 0`), 'an empty field is not sent');
+    await click(`${LI(0)}.querySelector('[data-key] textarea')`);
+    await type('not a key');
+    await click(`${LI(0)}.querySelector('[data-do=enter]')`);
+    await until(`window.__le.length === 1`, 'the wrong key refused');
+    check(await ev(`(() => { const r = ${LI(0)}.querySelector('[data-key]'); const s = r.querySelector('.sub'); return r.hasAttribute('data-refused') && s.getAttribute('role') === 'alert' && s.textContent.startsWith('This is not a license key') && r.querySelector('textarea').value === 'notakey' && ${LI(0)}.dataset.state === 'missing'; })()`), 'a refused key says why, as an alert, and stays in the field to be corrected');
+    await ev(`${LI(0)}.querySelector('[data-key] textarea').select()`);
+    await type('AK1.demo-key.signature');
+    await key('Enter');
+    await until(`window.__lc.length === 1`, 'the demo key entered');
+    check(await ev(`${LI(0)}.dataset.state === 'demo' && window.__lc[0].allowed === true && ${LI(0)}.license.daysLeft === 12 && !!${LI(0)}.querySelector('[data-do=remove]')`), 'a key is entered with Enter, and "change" says that the app may run');
+    await shot('license');
+    await click(`${LI(0)}.querySelector('[data-do=remove]')`);
+    check(await ev(`${LI(0)}.dataset.state === 'demo' && ${LI(0)}.querySelector('[data-do=remove]').textContent === 'Remove the key?'`), 'removing asks by a second press');
+    await click(`${LI(0)}.querySelector('[data-do=remove]')`);
+    await until(`window.__lc.length === 2`, 'the key removed');
+    check(await ev(`${LI(0)}.dataset.state === 'missing' && window.__lc[1].allowed === false`), 'the second press removes the key');
+    await ev(`${LI(9)}.scrollIntoView({ block: 'center' })`);
+    await click(`${LI(9)}.querySelector('[data-key] textarea')`);
+    await type('AK1.a.b');
+    await click(`${LI(9)}.querySelector('[data-do=enter]')`);
+    await until(`!!${LI(9)}.querySelector('[data-key][data-refused]')`, 'the key that cannot be kept');
+    check(await ev(`${LI(9)}.querySelector('[data-said]').textContent.includes('No space left on device')`), 'a key that cannot be kept says why');
+    await click(`${LI(12)}.querySelector('[data-do=again]')`);
+    check(await ev(`${LI(12)}.getAttribute('aria-busy') === 'true'`), 'Try again reads again');
+
     console.log('Log');
     await ev(`location.hash = '#ak-log'`);
     const G = (n) => `document.querySelectorAll('ak-log')[${n}]`;
@@ -1161,7 +1201,7 @@ ${complaints}`); }
     check(await ev(`document.querySelectorAll('.crates').length === 4 && !document.body.textContent.includes('{{')`), 'the Rust page lists every crate in four groups');
     await shot('site-rust');
     await send('Page.navigate', { url: site + 'reference/pitfalls.html' });
-    await until(`document.readyState === 'complete' && document.querySelectorAll('#side a').length === 17`, 'the reference');
+    await until(`document.readyState === 'complete' && document.querySelectorAll('#side a').length === 18`, 'the reference');
     const rdead = await ev(`Promise.all([...new Set([...document.querySelectorAll('a[href]')].map((a) => a.getAttribute('href')).filter((h) => !h.includes(':') && !h.startsWith('#') && !h.startsWith('.')).map((h) => h.split('#')[0]))].map((h) => fetch(h).then((r) => (r.ok ? '' : h), () => h))).then((l) => l.filter(Boolean).join(', '))`);
     check(rdead === '' && await ev(`document.querySelector('#side [aria-current]').textContent.length > 3 && !!document.querySelector('main h1') && document.querySelectorAll('main table, main li').length > 5`), 'a reference page is drawn from its text, with the other pages at the left' + (rdead ? ': dead ' + rdead : ''));
     await shot('site-reference');

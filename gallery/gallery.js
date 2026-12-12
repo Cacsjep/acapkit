@@ -8,8 +8,9 @@ import { fakeSettings } from '../ui/fake/settings.js';
 import { fakeLog } from '../ui/fake/log.js';
 import { fakeFiles } from '../ui/fake/files.js';
 import { fakePtz } from '../ui/fake/ptz.js';
+import { fakeLicense } from '../ui/fake/license.js';
 
-setFake(async (method, path, data) => (await fakeEvents(method, path, data)) ?? (await fakePtz(method, path)) ?? (await fakeInfo(method, path, data)) ?? (await fakeSettings(method, path, data)) ?? (await fakeLog(method, path, data)) ?? fakeFiles(method, path, data));
+setFake(async (method, path, data) => (await fakeEvents(method, path, data)) ?? (await fakePtz(method, path)) ?? (await fakeInfo(method, path, data)) ?? (await fakeSettings(method, path, data)) ?? (await fakeLicense(method, path, data)) ?? (await fakeLog(method, path, data)) ?? fakeFiles(method, path, data));
 
 // The states shown per tag. `html` is what an app would write; it is shown as code and run as is.
 const RES = '<option value="2160">3840 x 2160</option><option value="1080">1920 x 1080</option><option value="720">1280 x 720</option><option value="480" disabled>640 x 480</option>';
@@ -156,6 +157,22 @@ const demos = {
     { title: 'Shown only', note: 'readonly: shapes with labels and their own colours; presses go through. A rectangle is solid corners with dotted edges; only the polygon here is filled (fill: true), the attribute filled fills all. What is said about a shape stands at its sides as badges: label above, notes right, below and left.', html: '<div class="canvas"><ak-draw id="shown" readonly></ak-draw></div>' },
     { title: 'Squares, at most two', note: 'aspect="1" keeps the shape in pixels of the picture; max="2" stops after two.', html: '<div class="canvas"><ak-draw id="squares" tool="rect" aspect="1" max="2"></ak-draw></div>' },
     { title: 'A line with bends', note: 'line-points="5": a line is drawn by dragging; the selected line shows a dot on the middle of each part, and dragging it makes a new point there, up to five. Two presses on a point, or Delete, take it out. The arrow stands at the middle of the line and holds for all of it.', html: '<div class="canvas"><ak-draw id="bends" tool="line" direction line-points="5"></ak-draw></div>' },
+  ],
+  'ak-license': [
+    { title: 'No license yet', note: 'Paste a key and press Enter key. Here any text of three parts that starts with AK1. is taken (AK1.x.y); with "demo" in it, it is a demo; with "other" in it, it is refused as a key for another device. A real app checks the signature, the app, the serial number and the day.', html: '<ak-license class="grow" src="fake/license"></ak-license>' },
+    { title: 'Licensed', html: '<ak-license class="grow" src="fake/license-licensed"></ak-license>' },
+    { title: 'A demo', note: 'The vendor\'s page is still offered, to buy a license before the demo ends.', html: '<ak-license class="grow" src="fake/license-demo"></ak-license>' },
+    { title: 'The last day of a demo', html: '<ak-license class="grow" src="fake/license-lastday"></ak-license>' },
+    { title: 'The demo ended', html: '<ak-license class="grow" src="fake/license-expired"></ak-license>' },
+    { title: 'A key for another device', html: '<ak-license class="grow" src="fake/license-other"></ak-license>' },
+    { title: 'A key that is not valid', html: '<ak-license class="grow" src="fake/license-invalid"></ak-license>' },
+    { title: 'The serial number is not known', note: 'On a PC, or when the device did not answer: nothing can be checked, so the part that is sold stays off.', html: '<ak-license class="grow" src="fake/license-noserial"></ak-license>' },
+    { title: 'Licensing off', note: 'A development build ("license": "off" in acap.json): the app runs without a key, and says so. Such a package is named *_license_off.eap, and the build makes no release of it.', html: '<ak-license class="grow" src="fake/license-off"></ak-license>' },
+    { title: 'A key that cannot be kept', html: '<ak-license class="grow" src="fake/license-refuse"></ak-license>' },
+    { title: 'A user of a lower level', note: 'src is the administrator\'s address. This user is refused there, so the state is read from the viewer\'s address and no key can be entered.', html: '<ak-license class="grow" src="fake/admin/license-low"></ak-license>' },
+    { title: 'Not allowed', html: '<ak-license class="grow" src="fake/admin/license-denied"></ak-license>' },
+    { title: 'Reading failed', html: '<ak-license class="grow" src="fake/license-error"></ak-license>' },
+    { title: 'Reading takes long', html: '<ak-license class="grow" src="fake/license-slow"></ak-license>' },
   ],
   'ak-params': [
     { title: 'Settings of every kind', note: 'Change something: it is saved at once. Gain goes onto quarters, as the app keeps it.', html: '<ak-params class="grow" id="params" src="fake/settings"></ak-params>' },

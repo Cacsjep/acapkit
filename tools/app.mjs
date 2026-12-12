@@ -36,6 +36,9 @@ async function config(dir) {
   c.arch = [].concat(c.arch || 'aarch64');
   if (!/^[A-Fa-f0-9]{10}$/.test(String(c.vendorId))) console.warn(`warning: ${file}: "vendorId" is "${c.vendorId}". Manifest schema 2 wants ten hexadecimal digits, the id Axis gives out (ACAP Service Portal, or with the signing service): the SDK's packaging or the signing may refuse this one.`);
   for (const a of c.arch) if (!ARCHES[a]) throw new Error(`${file}: "arch" is "${a}". It can be ${Object.keys(ARCHES).join(' or ')}.`);
+  // Licensing (acapkit-license) is on unless acap.json says "license": "off", for development.
+  if (c.license !== undefined && c.license !== 'on' && c.license !== 'off') throw new Error(`${file}: "license" is "${c.license}". It can be "on" or "off".`);
+  c.licenseOff = c.license === 'off';
   return c;
 }
 
@@ -186,6 +189,12 @@ export async function build(dirArg, args = []) {
   // "--arch armv7hf" or "--arch aarch64,armv7hf" builds for those instead of what acap.json says.
   const arches = args.includes('--arch') ? String(args[args.indexOf('--arch') + 1] || '').split(',') : c.arch;
   for (const a of arches) if (!ARCHES[a]) throw new Error(`"${a}" is no architecture. Use ${Object.keys(ARCHES).join(' or ')}.`);
+  if (c.licenseOff) {
+    if (!/acapkit-license/.test(await readFile(join(dir, 'Cargo.toml'), 'utf8').catch(() => ''))) throw new Error('acap.json says "license": "off", but the app does not use acapkit-license. Remove the key.');
+    // A package without licensing must never become a release.
+    if (process.env.GITHUB_REF_TYPE === 'tag') throw new Error('acap.json says "license": "off". A release is never built without licensing: remove the key, or set it to "on", and tag again.');
+    console.warn('warning: licensing is OFF in this build ("license": "off" in acap.json). The app runs without a key. The package is named *_license_off.eap; never give it to a customer.');
+  }
   console.log(`== pages of ${c.name}`);
   await assemble(dir);
   const out = join(dir, 'build');
@@ -243,7 +252,7 @@ export async function build(dirArg, args = []) {
     const notices = (await readFile(join(root, 'tools/notices.sh'), 'utf8')).replace(/\r/g, '');
     console.log(`== binary (${target})`);
     inBuilder(`
-cargo build --release --offline -p ${c.package} --target ${target} --features embed 2>&1 | tail -3
+cargo build --release --offline -p ${c.package} --target ${target} --features "embed${c.licenseOff ? ' acapkit-license/off' : ''}" 2>&1 | tail -3
 BIN=/target/${target}/release/${c.package}
 echo "== libraries the binary needs (camera libraries are opened at run time, none may be here)" >&2
 NEEDED=$(readelf -d "$BIN" | grep NEEDED || true)
@@ -266,9 +275,11 @@ acap-build --build no-build --disable-manifest-validation . >/dev/null` : 'acap-
 ls -l /tmp/stage/*.eap >&2
 `);
     const eap = inBuilder('ls /tmp/stage/*.eap', { quiet: true }).trim().split('\n')[0];
-    docker(['cp', `${builder}:${eap}`, join(out, basename(eap))]);
+    // A package without licensing says so in its name; the architecture stays last, deploy looks for it.
+    const name = c.licenseOff ? basename(eap).replace(/(_[a-z0-9]+\.eap)$/, '_license_off$1') : basename(eap);
+    docker(['cp', `${builder}:${eap}`, join(out, name)]);
     await rm(join(out, 'stage'), { recursive: true, force: true });
-    console.log(`Built ${join(dir, 'build', basename(eap))}`);
+    console.log(`Built ${join(dir, 'build', name)}`);
   }
 }
 
